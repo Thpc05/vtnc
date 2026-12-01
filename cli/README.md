@@ -244,3 +244,70 @@ antes de comparar.
 Desabilitar e remover são coisas diferentes de propósito (decisão 4.3):
 desabilitar não apaga nada, nem as instâncias nas pages, e religar traz
 tudo de volta como estava.
+
+## O namespace que um plugin declara para si (0.515)
+
+O id de um plugin **é** um namespace da CLI, na mesma gramática de sempre:
+
+| | |
+|---|---|
+| `vtnc shapes list` | os comandos que o plugin declara, com o resumo de cada um |
+| `vtnc shapes beat call` | roda um |
+| `vtnc shapes beat get` | lê o estado de um |
+
+Um plugin só pode declarar **`call` e `get`**. `set` fica em
+`vtnc plugin <id> set`, que grava no arquivo sem a shell no ar (4b.4) —
+deixar o plugin declarar o próprio `set` daria duas grafias para a mesma
+escrita, e a segunda passaria pela shell. E `list` é sempre da shell: ela
+lista o que o manifesto declara, e um plugin não poderia redefini-la sem
+esconder os próprios comandos.
+
+**Os comandos moram no `meta.json` do service**, porque é o service que os
+atende:
+
+```json
+{ "service": "pulse", "title": "Pulse", "component": "Pulse.qml",
+  "commands": [
+    { "name": "beat", "verbs": ["call", "get"], "summary": "Bate uma vez" }
+  ] }
+```
+
+e o service ganha uma porta só para eles:
+
+```qml
+function cli(name, verb, args) { ... }
+```
+
+A shell confere o nome e o verbo contra o manifesto **antes** de chegar
+nessa função, então o plugin não precisa validar — só atender. O que ele
+devolver volta pela CLI como JSON, dentro de `{"ok": ...}`; se a função
+lançar, volta `{"error": ...}` e a shell não cai junto.
+
+Os nomes de comando são únicos **dentro do plugin**, não dentro do
+service: na CLI eles aparecem como `vtnc shapes beat`, sem dizer de que
+service vieram.
+
+### O que acontece se ninguém estiver segurando o service
+
+Um service só vive enquanto um widget visível precisa dele (5.2). Se o
+comando chegar e ninguém o estiver segurando, a chamada **ergue o service
+pela mesma contagem de sempre** e o solta no fim — nada de caminho
+paralelo. Na prática:
+
+- **com um widget na tela:** o comando acha a instância que o widget já
+  segura, e o que ele mudar fica;
+- **sem widget nenhum:** o service é construído para a chamada e desmontado
+  depois, então estado não sobrevive de um comando para o outro.
+
+O segundo é o que o temporizador de inatividade do `oq-service-churn` vai
+mudar quando chegar. Está medido em `tests/cli/plugin-commands.sh` dos dois
+lados, para que a mudança apareça como uma falha de teste e não como
+surpresa.
+
+### Um id que a CLI já usa é recusado
+
+O id de um plugin é o namespace dele, então um plugin chamado `island`,
+`page`, `service`, `plugin`, `help` — qualquer um dos namespaces da 4b.3 —
+**não carrega**, e o motivo fica escrito em `vtnc plugin <id> get`. Deixar o
+embutido ganhar em silêncio seria pior: os comandos do plugin ficariam
+inalcançáveis e nada diria por quê.

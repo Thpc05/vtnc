@@ -110,6 +110,35 @@ QtObject {
         return instances[name] ?? null;
     }
 
+    // 0.515: rodar um comando que um plugin declarou. Quem chama e a IPC,
+    // e o service alvo pode nao estar ligado - a 5.2 so o liga enquanto um
+    // widget visivel precisa dele.
+    //
+    // Por isso a chamada SEGURA o service pela mesma contagem de sempre,
+    // em vez de inventar um caminho paralelo: se ninguem o tinha, ele e
+    // construido para o comando e desmontado depois; se um widget ja o
+    // tinha, a contagem sobe e desce e ele nem percebe. Um service caro
+    // pagaria a construcao a cada comando, e e exatamente isso que o
+    // temporizador de inatividade (oq-service-churn) resolve quando
+    // chegar - a forma ja esta decidida, a medida e que falta.
+    function runCommand(serviceName, command, verb, args) {
+        acquire(serviceName);
+        try {
+            const instance = instances[serviceName];
+            if (!instance)
+                return { error: "service nao ligou: " + serviceName };
+            if (typeof instance.cli !== "function")
+                return { error: "o service " + serviceName + " declara comandos mas nao tem a funcao cli(name, verb, args)" };
+            return { ok: instance.cli(command, verb, args) };
+        } catch (error) {
+            // Um comando de terceiro que lanca nao pode derrubar a IPC da
+            // shell: vira resposta de erro, com a mensagem dele.
+            return { error: "o comando " + command + " falhou: " + error };
+        } finally {
+            release(serviceName);
+        }
+    }
+
     function isRunning(name) {
         return name in instances;
     }

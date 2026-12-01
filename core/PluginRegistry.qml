@@ -156,6 +156,9 @@ QtObject {
     function serviceIds() { return Catalog.serviceIds(root.catalog); }
     function serviceUrl(serviceId) { return Catalog.serviceUrl(root.catalog, serviceId); }
     function serviceTitle(serviceId) { return Catalog.serviceTitle(root.catalog, serviceId); }
+    function commands(pluginId) { return Catalog.commandsOf(root.catalog, pluginId); }
+    function commandEntry(pluginId, name) { return Catalog.commandEntry(root.catalog, pluginId, name); }
+
     function pluginIdOfService(serviceId) {
         const entry = Catalog.serviceEntry(root.catalog, serviceId);
         return entry ? entry.pluginId : "";

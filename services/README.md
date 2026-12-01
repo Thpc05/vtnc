@@ -98,3 +98,28 @@ que é só dele e sobrevive à atualização do plugin.
 O que **não** entra nesse canal, de propósito: nada que deixe o service
 chamar a CLI. Com isso ele escreveria fora da própria subárvore, que é
 justamente o que a fronteira existe para impedir.
+
+## Os comandos de CLI (0.515)
+
+Um service pode declarar comandos no `meta.json` dele, e eles viram o
+namespace de CLI do plugin — `vtnc <plugin> <comando> <verbo>`. A forma
+está em [`cli/README.md`](../cli/README.md); o que interessa aqui é o lado
+do service:
+
+```qml
+function cli(name, verb, args) {
+    if (name === "beat") return { beats: ++service.beats };
+    return { error: "nao conheco " + name };
+}
+```
+
+Uma porta só, e não uma função por comando: a shell já conferiu o nome e o
+verbo contra o manifesto antes de chamar, então o `switch` aqui é sobre
+comandos que existem, e um comando sem `cli` do outro lado vira erro com o
+nome do service dentro.
+
+**A chamada segura o service pela contagem normal.** Se ninguém o estiver
+segurando, ele é construído para o comando e desmontado depois — o que
+significa que estado não sobrevive de uma chamada para a outra enquanto
+nenhum widget estiver na tela. É consequência direta da 5.2, e é o que o
+temporizador de inatividade (`oq-service-churn`) muda quando chegar.

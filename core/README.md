@@ -105,6 +105,13 @@ A base que não conhece ninguém acima dela: nenhum arquivo aqui importa
   conta como habilitado: instalar e o ato de querer. O vtnc nunca entra
   em `disabledPlugins`, porque desabilitar o embutido seria desabilitar a
   tela que o reabilitaria.
+- `plugin-catalog.mjs` ganhou na 0.515 `RESERVED_NAMESPACES`, `catalog.commands`,
+  `commandsOf` e `commandEntry`. A lista de reservados vive AQUI e nao na
+  CLI, e a CLI a importa: e o catalogo que recusa um plugin cujo id caia
+  num desses nomes, e duas copias divergiriam no dia em que um namespace
+  novo entrasse - divergencia que so apareceria quando alguem publicasse
+  um plugin com o nome novo. Um teste de unidade confere que a CLI
+  continua derivando a dela daqui.
 - `shell-url.mjs` (0.513) — uma funcao so, e e a fronteira do plugin
   escrita em codigo: o que esta **dentro** da arvore da shell carrega por
   caminho relativo, o que esta **fora** carrega por URL absoluta. Errar

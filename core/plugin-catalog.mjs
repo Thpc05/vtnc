@@ -33,8 +33,23 @@ function url(root, dir, component) {
     return "file://" + base + "/" + component;
 }
 
+// Os namespaces que a CLI ja usa (decisao 4b.3). Um plugin cujo id caia
+// num destes e RECUSADO inteiro (0.515): o id de um plugin e o namespace
+// dele na CLI, entao um plugin chamado "island" faria `vtnc island ...`
+// deixar de ser inequivoco para sempre. Recusar e melhor do que deixar o
+// embutido ganhar em silencio, porque ai os comandos do plugin ficariam
+// inalcancaveis e nada diria por que.
+//
+// Esta lista e a mesma do `cli/vtnc`. Ela vive aqui porque e o catalogo
+// que recusa, e a CLI a importa daqui - duas copias divergiriam no dia em
+// que um namespace novo entrasse.
+export const RESERVED_NAMESPACES = [
+    "island", "page", "widget", "service", "monitor",
+    "preset", "theme", "autohide", "hyprland", "plugin", "help",
+];
+
 export function emptyCatalog() {
-    return { plugins: [], modules: [], faces: [], services: [], problems: [] };
+    return { plugins: [], modules: [], faces: [], services: [], commands: [], problems: [] };
 }
 
 // Monta o catalogo. Nada aqui lanca excecao: um plugin quebrado vira um
@@ -85,6 +100,13 @@ export function buildCatalog(scanned, options = {}) {
         // desabilitar seria indistinguivel de desinstalar, e o usuario
         // perderia o caminho de volta.
         entry.enabled = !disabled.has(entry.id);
+
+        if (RESERVED_NAMESPACES.includes(entry.id)) {
+            const problem = `o id "${entry.id}" e um namespace que a CLI ja usa, entao nao pode ser o id de um plugin`;
+            entry.problems.push(problem);
+            catalog.problems.push(`${entry.id}: ${problem}`);
+            continue;
+        }
 
         entry.compatible = apiCompatible(manifest.pluginApi);
         if (!entry.compatible) {
@@ -143,8 +165,13 @@ export function buildCatalog(scanned, options = {}) {
         // ServiceRegistry resolvia o nome de um service num switch escrito
         // dentro da shell (decisao 0.502i, que ja dizia que isto viraria um
         // passo proprio quando um service de terceiro precisasse entrar).
+        // Os nomes de comando sao unicos DENTRO do plugin, nao dentro do
+        // service: na CLI eles aparecem como `vtnc <plugin> <nome>`, sem
+        // dizer de que service vieram. Por isso o conjunto atravessa o
+        // laco inteiro.
+        const seenCommands = new Set();
         for (const candidate of (found.services ?? [])) {
-            const problem = serviceProblem(entry, candidate);
+            const problem = serviceProblem(entry, candidate, seenCommands);
             if (problem) {
                 entry.problems.push(problem);
                 catalog.problems.push(`${entry.id}: ${problem}`);
@@ -158,6 +185,15 @@ export function buildCatalog(scanned, options = {}) {
                 meta: candidate.meta,
                 componentUrl: url(entry.root, candidate.dir, candidate.meta.component),
             });
+            for (const command of (candidate.meta.commands ?? [])) {
+                catalog.commands.push({
+                    pluginId: entry.id,
+                    name: command.name,
+                    serviceId: entry.id + "." + candidate.meta.service,
+                    verbs: command.verbs.slice(),
+                    summary: command.summary,
+                });
+            }
         }
 
         entry.loaded = true;
@@ -202,9 +238,9 @@ function moduleProblem(plugin, found) {
     return null;
 }
 
-function serviceProblem(plugin, found) {
+function serviceProblem(plugin, found, seenCommands = new Set()) {
     if (found.error) return `${found.dir}: ${found.error}`;
-    const check = validateServiceMeta(found.meta);
+    const check = validateServiceMeta(found.meta, seenCommands);
     if (!check.ok) return `${found.dir}: ${check.errors.join("; ")}`;
     return null;
 }
@@ -299,6 +335,17 @@ export function isPlaceableModule(catalog, moduleId) {
 export function servicesOf(catalog, moduleId) {
     const meta = moduleMeta(catalog, moduleId);
     return meta && meta.services ? meta.services : [];
+}
+
+// Os comandos que um plugin declara (0.515). A CLI chama isto para saber
+// se um namespace desconhecido e, na verdade, o id de um plugin.
+export function commandsOf(catalog, pluginId) {
+    return catalog.commands.filter((entry) => entry.pluginId === pluginId);
+}
+
+export function commandEntry(catalog, pluginId, name) {
+    return catalog.commands.find(
+        (entry) => entry.pluginId === pluginId && entry.name === name) ?? null;
 }
 
 export function serviceEntry(catalog, serviceId) {

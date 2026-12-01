@@ -562,3 +562,30 @@ id que nao existe, e uma pasta de plugin que e LINK para fora. A terceira
 tem um arquivo de verdade do outro lado do link, e o teste confere que ele
 sobreviveu - quem desenvolve um plugin costuma linka-lo para dentro da
 pasta, e seguir o link apagaria o trabalho dele.
+
+## 0.515 — o namespace de um plugin
+
+`tests/cli/plugin-commands.sh`, 19 medidas. A que importa e esta: duas
+chamadas de `vtnc shapes beat call` ACUMULAM enquanto um widget do plugin
+esta na tela. Se o comando falasse com uma COPIA do service - que e o
+defeito que a fronteira de plugin produz com facilidade, e que a 0.512 ja
+pegou uma vez - cada chamada ergueria a propria instancia e a contagem
+nunca passaria de 1.
+
+O mesmo teste mede o outro lado: sem widget nenhum, o service e erguido
+para a chamada e desmontado depois, entao a contagem volta a zero. Os dois
+comportamentos sao corretos hoje, e o segundo e o que o temporizador de
+inatividade (`oq-service-churn`) vai mudar - medido para que a mudanca
+apareca como falha e nao como surpresa.
+
+O caminho de volta - o widget enxergar o que o comando mudou - NAO esta
+aqui: `island get` devolve a configuracao da island, nao as propriedades
+vivas do widget. Quem prova aquele sentido e o render da 0.514.
+
+### Uma coisa medida que nao estava escrita em lugar nenhum
+
+A IPC do Quickshell recusa uma chamada com quatro argumentos, contando um
+a mais do que a assinatura declara: `4 required but 5 were provided`. Por
+isso o verbo e os argumentos de um comando viajam num argumento so, em
+JSON. Nada no `qs ipc show` avisa disso - a assinatura listada esta certa,
+e a recusa so aparece na chamada.

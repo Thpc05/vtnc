@@ -25,6 +25,7 @@ import {
     servicesOf, serviceIds, serviceUrl, serviceTitle, serviceEntry,
 } from "../../core/plugin-catalog.mjs";
 import { readPlugin, scanPlugins, loadCatalog } from "../../cli/lib/plugins.js";
+import { commandsOf, commandEntry, RESERVED_NAMESPACES } from "../../core/plugin-catalog.mjs";
 import {
     defaultConfig, defaultPluginEntry, pluginEntry, pluginEnabled,
     pluginSettings, disabledPlugins,
@@ -308,6 +309,100 @@ test("uma face pode vestir o module de OUTRO plugin", () => {
             rmSync(other, { recursive: true, force: true });
         }
     });
+});
+
+// ---- o namespace de CLI que um plugin declara para si (0.515) ----
+
+function withCommands(commands, body) {
+    withTempPlugin({}, (root) => {
+        const meta = JSON.parse(readFileSync(join(root, "services/pulse/meta.json"), "utf8"));
+        meta.commands = commands;
+        writeFileSync(join(root, "services/pulse/meta.json"), JSON.stringify(meta));
+        body(buildCatalog([readPlugin(root, false)]));
+    });
+}
+
+test("um comando declarado aparece no catalogo com o service que o atende", () => {
+    withCommands([{ name: "beat", verbs: ["call", "get"], summary: "Bate uma vez" }], (catalog) => {
+        assert.deepEqual(catalog.problems, []);
+        const declared = commandsOf(catalog, "shapes");
+        assert.equal(declared.length, 1);
+        assert.deepEqual(declared[0], {
+            pluginId: "shapes", name: "beat", serviceId: "shapes.pulse",
+            verbs: ["call", "get"], summary: "Bate uma vez",
+        }, "o serviceId e o que diz a quem a shell entrega o comando");
+        assert.equal(commandEntry(catalog, "shapes", "beat").serviceId, "shapes.pulse");
+        assert.equal(commandEntry(catalog, "shapes", "naoexiste"), null);
+        assert.equal(commandEntry(catalog, "outro", "beat"), null,
+            "o comando e do plugin: o mesmo nome noutro plugin e outro comando");
+    });
+});
+
+test("um plugin que declara comando nenhum nao ganha comandos por tabela", () => {
+    withTempPlugin({}, (root) => {
+        const catalog = buildCatalog([readPlugin(root, false)]);
+        assert.deepEqual(commandsOf(catalog, "shapes"), []);
+        assert.deepEqual(catalog.commands, []);
+    });
+});
+
+test("um plugin nao pode declarar set nem list", () => {
+    for (const verb of ["set", "list", "delete", "end"]) {
+        withCommands([{ name: "beat", verbs: [verb], summary: "x" }], (catalog) => {
+            assert.equal(catalog.commands.length, 0, `o verbo ${verb} nao podia entrar`);
+            assert.ok(catalog.problems.some((problem) => problem.includes(verb)),
+                `o motivo tinha de citar "${verb}", e os problemas foram: ${catalog.problems}`);
+        });
+    }
+});
+
+test("o mesmo nome de comando duas vezes no mesmo plugin e recusado", () => {
+    withCommands([
+        { name: "beat", verbs: ["call"], summary: "um" },
+        { name: "beat", verbs: ["get"], summary: "dois" },
+    ], (catalog) => {
+        assert.ok(catalog.problems.some((problem) => problem.includes("duas vezes")),
+            `na CLI um comando aparece como "vtnc shapes beat", sem dizer de que service veio, ` +
+            `entao dois com o mesmo nome seriam indistinguiveis; problemas: ${catalog.problems}`);
+        assert.equal(catalog.commands.length, 0);
+    });
+});
+
+test("um comando sem summary e recusado", () => {
+    withCommands([{ name: "beat", verbs: ["call"] }], (catalog) => {
+        assert.ok(catalog.problems.some((problem) => problem.includes("summary")),
+            "o summary e o que a ajuda mostra: sem ele o comando existe e ninguem descobre o que faz");
+        assert.equal(catalog.commands.length, 0);
+    });
+});
+
+test("um comando com nome qualificado e recusado", () => {
+    withCommands([{ name: "shapes.beat", verbs: ["call"], summary: "x" }], (catalog) => {
+        assert.equal(catalog.commands.length, 0,
+            "o plugin ja e o namespace; repetir o id dentro do nome daria vtnc shapes shapes.beat");
+    });
+});
+
+test("um plugin nao pode tomar um namespace que a CLI ja usa", () => {
+    for (const reserved of RESERVED_NAMESPACES) {
+        withTempPlugin({ id: reserved }, (root) => {
+            const catalog = buildCatalog([readPlugin(root, false)]);
+            assert.deepEqual(moduleIds(catalog), [],
+                `um plugin chamado "${reserved}" nao podia carregar`);
+            assert.equal(catalog.plugins[0].loaded, false);
+            assert.ok(catalog.plugins[0].problems.some((problem) => problem.includes("namespace")),
+                `o motivo tinha de dizer que o id e um namespace; veio: ${catalog.plugins[0].problems}`);
+        });
+    }
+});
+
+test("a lista de reservados cobre todo namespace que a CLI aceita", () => {
+    const source = readFileSync(join(import.meta.dirname, "../../cli/vtnc"), "utf8");
+    // A CLI deriva a lista dela do catalogo. Se alguem voltar a escrever
+    // um Set literal aqui, as duas copias divergem e a divergencia so
+    // aparece no dia em que um plugin tomar o nome novo.
+    assert.ok(/const NAMESPACES = new Set\(RESERVED_NAMESPACES/.test(source),
+        "a CLI tem de derivar NAMESPACES de RESERVED_NAMESPACES, nao reescrever a lista");
 });
 
 // ---- a fronteira: a subarvore de config e habilitado/desabilitado (0.514) ----

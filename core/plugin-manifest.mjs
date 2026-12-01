@@ -158,7 +158,49 @@ export function validateFaceMeta(meta) {
 // ele e codigo que fala com o sistema, ligado e desligado pela shell
 // (decisao 5.2). O que a shell precisa saber dele e so o nome, o titulo
 // para listar, e qual QML instanciar.
-export function validateServiceMeta(meta) {
+// Os verbos que um plugin pode declarar para si (0.515). `call` e
+// momentaneo e `get` devolve estado, como em toda a CLI (decisao 6.1).
+//
+// `set` NAO esta aqui, de proposito: quem escreve na subarvore de um
+// plugin e `vtnc plugin <id> set` (0.514), que grava no arquivo sem a
+// shell no ar. Deixar um plugin declarar o proprio `set` daria duas
+// grafias para a mesma escrita, e a segunda passaria pela shell, que e
+// justamente o caminho que a 4b.4 evita.
+//
+// `list` tambem nao: listar os comandos de um plugin e a shell que faz,
+// a partir deste mesmo manifesto, e um plugin nao pode redefinir isso
+// sem esconder os proprios comandos.
+export const PLUGIN_VERBS = ["call", "get"];
+
+function commandProblems(commands, seen) {
+    const errors = [];
+    if (commands === undefined) return errors;
+    if (!Array.isArray(commands)) return ["commands precisa ser uma lista"];
+    for (const command of commands) {
+        if (!command || typeof command !== "object" || Array.isArray(command)) {
+            errors.push("cada comando precisa ser um objeto JSON");
+            continue;
+        }
+        if (!SEGMENT.test(command.name ?? "")) {
+            errors.push(`o comando "${command.name}" precisa de um nome minusculo, sem pontos`);
+            continue;
+        }
+        if (seen.has(command.name))
+            errors.push(`o comando "${command.name}" esta declarado duas vezes no mesmo plugin`);
+        seen.add(command.name);
+        if (!Array.isArray(command.verbs) || command.verbs.length === 0)
+            errors.push(`o comando "${command.name}" precisa declarar ao menos um verbo`);
+        else
+            for (const verb of command.verbs)
+                if (!PLUGIN_VERBS.includes(verb))
+                    errors.push(`o comando "${command.name}" declara o verbo "${verb}", que um plugin nao pode declarar (so ${PLUGIN_VERBS.join(", ")})`);
+        if (typeof command.summary !== "string" || command.summary.length === 0)
+            errors.push(`o comando "${command.name}" precisa de um summary, que e o que a ajuda mostra`);
+    }
+    return errors;
+}
+
+export function validateServiceMeta(meta, seenCommands = new Set()) {
     const errors = [];
     if (!meta || typeof meta !== "object" || Array.isArray(meta))
         return { ok: false, errors: ["o meta do service precisa ser um objeto JSON"] };
@@ -168,5 +210,6 @@ export function validateServiceMeta(meta) {
     const componentProblem = pathProblem(meta.component, "component");
     if (componentProblem) errors.push(componentProblem);
     else if (!meta.component.endsWith(".qml")) errors.push("component precisa ser um .qml");
+    errors.push(...commandProblems(meta.commands, seenCommands));
     return { ok: errors.length === 0, errors };
 }

@@ -20,6 +20,7 @@ import { syncHyprlandFiles } from "./lib/hyprland-write.js";
 import { loadCatalog } from "./lib/plugins.js";
 import { pluginDir, pluginStateDir } from "./lib/paths.js";
 import { defaultPluginEntry } from "../core/config-shape.mjs";
+import { commandsOf, commandEntry, RESERVED_NAMESPACES } from "../core/plugin-catalog.mjs";
 
 const VERBS = new Set(["set", "call", "get", "list", "end", "generate", "create", "delete"]);
 // The full namespace list from decision 4b.3 — widget/monitor/preset/theme
@@ -32,7 +33,11 @@ const VERBS = new Set(["set", "call", "get", "list", "end", "generate", "create"
 // achou, com versao, nivel de API e por que um plugin nao carregou. Os
 // verbos que um PLUGIN declara para si proprio sao outro passo (4.8) -
 // este aqui e sobre os plugins, nao de um plugin.
-const NAMESPACES = new Set(["island", "page", "widget", "service", "monitor", "preset", "theme", "autohide", "hyprland", "plugin"]);
+// 0.515: esta lista vem do catalogo, e nao esta escrita aqui, porque e
+// ELE que recusa um plugin cujo id caia num destes nomes. Duas copias
+// divergiriam no dia em que um namespace novo entrasse, e a divergencia
+// so apareceria quando alguem publicasse um plugin com o nome novo.
+const NAMESPACES = new Set(RESERVED_NAMESPACES.filter((name) => name !== "help"));
 const NAMESPACES_WITH_VERBS = new Set(["island", "page", "service", "autohide", "hyprland", "plugin"]);
 
 // The shell's own source folder — one level up from cli/ — doubles as its
@@ -104,6 +109,10 @@ examples:
   vtnc plugin shapes set enabled false   stop loading a plugin, keeping its settings
   vtnc plugin shapes set <key> <value>   write into that plugin's subtree, and nowhere else
   vtnc plugin shapes delete         remove it entirely: settings, state, widgets, folder
+
+  A plugin's id is also a namespace of its own, for the commands it declares:
+  vtnc shapes list                  the commands that plugin declares
+  vtnc shapes beat call             run one (a plugin may declare call and get)
   vtnc autohide set distance 3      global trigger distance, in cells
   vtnc autohide list                current global autohide config, as JSON
   vtnc hyprland set enabled true    consent: the shell starts writing/reloading
@@ -276,6 +285,73 @@ function cmdDeletePage(name) {
     console.log(JSON.stringify({ deleted: name, nowEmpty: orphaned }));
 }
 
+// 0.515: o namespace que um PLUGIN declara para si. A gramatica e a mesma
+// de sempre - `vtnc shapes beat call` e `vtnc shapes list` tem a forma de
+// `vtnc island bar end` e `vtnc island list`.
+//
+// So `call` e `get` sao do plugin. `set` continua sendo `vtnc plugin <id>
+// set`, que escreve no arquivo sem a shell no ar (4b.4); deixar o plugin
+// declarar o proprio `set` daria duas grafias para a mesma escrita, e a
+// segunda passaria pela shell. E `list` e sempre da shell: ela lista o que
+// o manifesto declara, e um plugin nao pode redefini-la sem esconder os
+// proprios comandos.
+function cmdPluginNamespace(pluginId, name, verb, args) {
+    const catalog = loadCatalog();
+    const plugin = catalog.plugins.find((entry) => entry.id === pluginId);
+
+    if (!plugin) {
+        console.error(`vtnc: unknown namespace "${pluginId}"`);
+        usage();
+        process.exit(1);
+    }
+    // Um plugin desabilitado nao e um plugin que nao existe, e dizer isso
+    // poupa o usuario de procurar um erro de digitacao que nao ha.
+    if (!plugin.enabled) {
+        console.error(`vtnc: the plugin "${pluginId}" is disabled — vtnc plugin ${pluginId} set enabled true`);
+        process.exit(1);
+    }
+    if (!plugin.loaded) {
+        console.error(`vtnc: the plugin "${pluginId}" did not load: ${plugin.problems.join("; ")}`);
+        process.exit(1);
+    }
+
+    const declared = commandsOf(catalog, pluginId);
+    if (verb === "list" && !name) {
+        console.log(JSON.stringify(declared));
+        return;
+    }
+    if (declared.length === 0) {
+        console.error(`vtnc: the plugin "${pluginId}" declares no commands`);
+        process.exit(1);
+    }
+    if (!name) {
+        console.error(`vtnc: ${verb} needs a command name — vtnc ${pluginId} list shows them`);
+        process.exit(1);
+    }
+
+    // A recusa local existe para que um nome errado nao vire uma viagem
+    // ate a shell so para voltar com erro - e para que ela responda mesmo
+    // com a shell fora do ar.
+    const command = commandEntry(catalog, pluginId, name);
+    if (!command) {
+        console.error(`vtnc: no such command: ${pluginId} ${name}`);
+        console.error(`vtnc: it declares ${declared.map((entry) => entry.name).join(", ")}`);
+        process.exit(1);
+    }
+    if (!command.verbs.includes(verb)) {
+        console.error(`vtnc: ${pluginId} ${name} takes ${command.verbs.join(", ")}, not ${verb}`);
+        process.exit(1);
+    }
+
+    // Verbo e argumentos viajam NUM argumento so, em JSON, e nao em dois.
+    // Nao e enfeite: a IPC do Quickshell recusa esta chamada com quatro
+    // argumentos - ela conta um a mais do que a assinatura declara, e a
+    // mensagem ("4 required but 5 were provided") so aparece quando a
+    // chamada ja saiu da CLI. Medido na 0.515.
+    const payload = JSON.stringify({ verb: verb, args: args });
+    console.log(ipcCall(shellRoot, "plugin", "command", [pluginId, name, payload]));
+}
+
 // `vtnc plugin <id> set enabled false` e `vtnc plugin <id> set <chave>
 // <valor>`. A escrita cai SEMPRE dentro de plugins["<id>"], e nenhuma
 // chave sai de la: e isso, e so isso, que a shell impoe a um plugin
@@ -430,13 +506,7 @@ if (argv[0] === "help" || argv[0] === "--help" || argv[0] === "-h") {
 
 const [namespace, second, ...rest] = argv;
 
-if (!NAMESPACES.has(namespace)) {
-    console.error(`vtnc: unknown namespace "${namespace}"`);
-    usage();
-    process.exit(1);
-}
-
-if (!NAMESPACES_WITH_VERBS.has(namespace)) {
+if (NAMESPACES.has(namespace) && !NAMESPACES_WITH_VERBS.has(namespace)) {
     console.error(`vtnc: "${namespace}" has no verbs yet`);
     process.exit(1);
 }
@@ -458,6 +528,14 @@ if (!VERBS.has(verb)) {
     console.error(`vtnc: unknown verb "${verb}"`);
     usage();
     process.exit(1);
+}
+
+// 0.515: um namespace que a shell nao reserva pode ser o id de um plugin.
+// A busca so acontece DEPOIS de o verbo ser reconhecido, para que um erro
+// de digitacao no verbo nao vire "plugin nao existe".
+if (!NAMESPACES.has(namespace)) {
+    cmdPluginNamespace(namespace, name, verb, args);
+    process.exit(0);
 }
 
 // 0.506: the trigger moved to the page (decision 1b.5) and ending moved to

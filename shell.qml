@@ -192,6 +192,32 @@ ShellRoot {
             if (!plugin) return JSON.stringify({ error: "no such plugin: " + name });
             return JSON.stringify(plugin);
         }
+
+        // 0.515: os comandos que UM plugin declara, e rodar um deles. Os
+        // dois ficam no namespace `plugin` e nao num namespace proprio
+        // por plugin, porque a IPC do Quickshell tem alvos fixos escritos
+        // neste arquivo - o namespace por plugin e coisa da CLI, que
+        // traduz `vtnc shapes beat call` nesta chamada aqui.
+        function commands(pluginId: string): string {
+            return JSON.stringify(PluginRegistry.commands(pluginId));
+        }
+
+        function command(pluginId: string, name: string, payloadJson: string): string {
+            let verb = "", args = [];
+            try {
+                const payload = JSON.parse(payloadJson);
+                verb = payload.verb; args = payload.args;
+            } catch (error) {
+                return JSON.stringify({ error: "bad payload: " + error });
+            }
+            const entry = PluginRegistry.commandEntry(pluginId, name);
+            if (!entry)
+                return JSON.stringify({ error: "no such command: " + pluginId + " " + name });
+            if (!entry.verbs.includes(verb))
+                return JSON.stringify({
+                    error: "the command " + name + " takes " + entry.verbs.join(", ") + ", not " + verb });
+            return JSON.stringify(ServiceRegistry.runCommand(entry.serviceId, name, verb, args));
+        }
     }
 
     IpcHandler {
