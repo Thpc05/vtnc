@@ -46,6 +46,25 @@ três custaram descoberta:
 
 As cargas usam `--mode merge` e as chaves são estáveis, então rodar duas vezes não duplica nada.
 
+## Quando o servidor não sobe
+
+Ele segura o lock de admissão enquanto serve, e **não o solta ao morrer**. Depois de uma queda —
+ou de um reboot — `omnigraph-serve` falha em silêncio e o motivo só aparece no log:
+
+```sh
+tail /run/user/1000/omnigraph-server.log      # [state_lock_held] ... lock id 01M8...
+cat ~/.local/share/omnigraph/vtnc-data/__cluster/lock.json   # tem o pid que o tomou
+```
+
+Confira que o `pid` do `lock.json` **não existe mais** (`ps -p <pid>`) e só então solte:
+
+```sh
+omnigraph cluster force-unlock <lock-id> --target ~/.local/share/omnigraph/vtnc-data
+omnigraph-serve
+```
+
+Se o pid ainda existe, há um servidor no ar e o problema é outro.
+
 ## Mudar a ontologia
 
 O servidor recusa rotas de deploy sem autenticação, então **pare o servidor antes**:
