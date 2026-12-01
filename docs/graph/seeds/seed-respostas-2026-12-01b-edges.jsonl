@@ -1,0 +1,10 @@
+{"edge": "DecidesAbout", "from": "islands-congeladas-na-edicao", "to": "edit-mode", "data": {}}
+{"edge": "DecidesAbout", "from": "islands-congeladas-na-edicao", "to": "island", "data": {}}
+{"edge": "DecidesAbout", "from": "edicao-nao-segue-o-mouse", "to": "edit-mode", "data": {}}
+{"edge": "DecidesAbout", "from": "churn-se-resolve-por-timer-de-inatividade", "to": "service", "data": {}}
+{"edge": "DecidesAbout", "from": "churn-se-resolve-por-timer-de-inatividade", "to": "page", "data": {}}
+{"edge": "DependsOn", "from": "islands-congeladas-na-edicao", "to": "widgets-inertes-na-edicao", "data": {}}
+{"edge": "DependsOn", "from": "edicao-nao-segue-o-mouse", "to": "edicao-um-monitor-por-vez", "data": {}}
+{"edge": "DependsOn", "from": "churn-se-resolve-por-timer-de-inatividade", "to": "services-unicos-sob-demanda", "data": {}}
+{"edge": "DependsOn", "from": "churn-se-resolve-por-timer-de-inatividade", "to": "page-liga-o-service", "data": {}}
+{"edge": "QuestionAbout", "from": "oq-service-churn", "to": "service", "data": {}}
