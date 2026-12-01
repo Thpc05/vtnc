@@ -639,3 +639,39 @@ uma vez, e e normal que mexa. O conserto e uma lista pendente no
 `PagesEditor`, com rede de seguranca por tempo caso a escrita falhe. A
 medida esta no click-path: "duas escritas rapidas em widgets diferentes
 nao se apagam".
+
+## 0.517 — o banco
+
+`tests/cli/bank.sh` (22 medidas) monta um banco git LOCAL e aponta a CLI
+para ele: mesmo codigo, mesmo `git clone --sparse`, zero internet. Um
+teste que dependesse da rede falharia por motivos que nao sao o vtnc, e
+deixaria de ser teste.
+
+O que ele mede e que seria facil assumir:
+
+**O checkout esparso faz o seu trabalho.** Depois de `refresh`, o preview
+esta no disco e a pasta do plugin NAO esta. Sem isso, a pagina Plugins
+custaria a colecao inteira para desenhar uma lista.
+
+**`install` sem `--yes` nao instala.** Imprime o que o plugin declara e
+para, e o teste confere que a pasta nao apareceu.
+
+**O banco nao e caminho paralelo.** Depois de instalar, o teste roda a
+varredura normal e confere que ela acha o plugin - o banco entrega uma
+pasta, e dali em diante e tudo igual.
+
+`tests/visual/plugins-page-render.sh` e a pagina, com um banco local de
+tres plugins e um instalado. O que se olha e se a lista CABE: foi esse
+tipo de lista que vazou para fora do painel na 0.507 e na 0.508, e o
+calculo de altura em Settings.qml e chute ate alguem olhar.
+
+### Duas coisas medidas que nao estavam escritas
+
+`git pull --ff-only` recusa num clone raso assim que o remoto ganha um
+commit: "Not possible to fast-forward". Atualizar passou a ser `fetch`
+mais `reset --hard`.
+
+A expressao `^\d{4}-\d{2}-\d{2}$` aceita "2026-13-01". Como as datas sao
+o que o Theo pos no lugar de fixar versao, elas sao a unica coisa que o
+usuario tem para saber o que esta baixando, e uma data impossivel ali nao
+serve nem para ordenar. A validacao passou a conferir se a data existe.

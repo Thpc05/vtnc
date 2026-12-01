@@ -21,8 +21,14 @@ import { loadCatalog } from "./lib/plugins.js";
 import { pluginDir, pluginStateDir } from "./lib/paths.js";
 import { defaultPluginEntry } from "../core/config-shape.mjs";
 import { commandsOf, commandEntry, RESERVED_NAMESPACES } from "../core/plugin-catalog.mjs";
+import { bankEntry } from "../core/bank.mjs";
+import { refreshBank, localIndex, installFromBank, fetchPluginFolder, bankUrl, BankError }
+    from "./lib/bank.js";
 
-const VERBS = new Set(["set", "call", "get", "list", "end", "generate", "create", "delete"]);
+// `refresh` e `install` entram na 0.517, so para o namespace `bank` - a
+// recusa de usa-los noutro lugar esta logo abaixo, junto com as outras.
+const VERBS = new Set(["set", "call", "get", "list", "end", "generate", "create", "delete",
+                       "refresh", "install"]);
 // The full namespace list from decision 4b.3 — widget/monitor/preset/theme
 // are listed even though they have no verbs yet (also decision 4b.3).
 // `autohide` (0.505) is one of the "futuros" 4b.3 already names the list
@@ -38,7 +44,7 @@ const VERBS = new Set(["set", "call", "get", "list", "end", "generate", "create"
 // divergiriam no dia em que um namespace novo entrasse, e a divergencia
 // so apareceria quando alguem publicasse um plugin com o nome novo.
 const NAMESPACES = new Set(RESERVED_NAMESPACES.filter((name) => name !== "help"));
-const NAMESPACES_WITH_VERBS = new Set(["island", "page", "service", "autohide", "hyprland", "plugin"]);
+const NAMESPACES_WITH_VERBS = new Set(["island", "page", "service", "autohide", "hyprland", "plugin", "bank"]);
 
 // The shell's own source folder — one level up from cli/ — doubles as its
 // quickshell config name (vtnc-dev while developing, vtnc once installed),
@@ -113,6 +119,12 @@ examples:
   A plugin's id is also a namespace of its own, for the commands it declares:
   vtnc shapes list                  the commands that plugin declares
   vtnc shapes beat call             run one (a plugin may declare call and get)
+
+  The bank of approved extensions — the only commands that touch the network:
+  vtnc bank refresh                 fetch the bank's index and previews
+  vtnc bank list                    what the bank offers, from the local copy
+  vtnc bank clock get               one entry, with what it declares
+  vtnc bank clock install           show what it declares; installs only with --yes
   vtnc autohide set distance 3      global trigger distance, in cells
   vtnc autohide list                current global autohide config, as JSON
   vtnc hyprland set enabled true    consent: the shell starts writing/reloading
@@ -283,6 +295,90 @@ function cmdDeletePage(name) {
     writeConfig(config);
     const orphaned = (config.islands ?? []).filter((i) => i.page === name).map((i) => i.name);
     console.log(JSON.stringify({ deleted: name, nowEmpty: orphaned }));
+}
+
+// 0.517: o banco de extensoes. E o UNICO lugar da CLI que toca a rede, e
+// o unico do projeto inteiro: a shell nunca abre socket, ela desenha o
+// que estes comandos ja deixaram em disco.
+//
+// `refresh` e o unico que vai a rede sem o usuario nomear um plugin, e
+// ele so roda quando pedido - a shell nunca o chama sozinha (decisao do
+// Theo em 2026-12-01).
+function cmdBank(name, verb, args) {
+    try {
+        cmdBankInner(name, verb, args);
+    } catch (error) {
+        if (!(error instanceof BankError)) throw error;
+        console.error("vtnc: " + error.message);
+        process.exit(1);
+    }
+}
+
+function cmdBankInner(name, verb, args) {
+    const config = readConfig();
+
+    if (verb === "refresh") {
+        const { repo, url } = refreshBank(config);
+        const index = localIndex();
+        console.log(JSON.stringify({
+            url: url, repo: repo,
+            plugins: index.entries.length, problems: index.problems,
+        }));
+        return;
+    }
+
+    const index = localIndex();
+
+    if (verb === "list") {
+        if (index.problems.length > 0 && index.entries.length === 0) {
+            console.error("vtnc: " + index.problems.join("; "));
+            process.exit(1);
+        }
+        console.log(JSON.stringify(index.entries));
+        return;
+    }
+
+    if (!name) {
+        console.error(`vtnc: ${verb} needs a plugin id — vtnc bank list shows them`);
+        process.exit(1);
+    }
+    const entry = bankEntry(index, name);
+    if (!entry) {
+        console.error(`vtnc: no such plugin in the bank: ${name}`);
+        if (index.problems.length > 0) console.error("vtnc: " + index.problems.join("; "));
+        process.exit(1);
+    }
+
+    if (verb === "get") {
+        console.log(JSON.stringify(entry));
+        return;
+    }
+
+    if (verb === "install") {
+        // A 4.5 manda a instalacao MOSTRAR as capacidades antes de
+        // confirmar. Sem `--yes` este comando nao instala: ele imprime o
+        // que o plugin declara e para. A pagina Plugins mostra isso na
+        // tela e so entao chama de novo com --yes - a tela decide quando
+        // perguntar, a CLI garante que alguem perguntou.
+        if (!args.includes("--yes")) {
+            console.log(JSON.stringify({
+                willInstall: entry.id,
+                from: bankUrl(config),
+                declares: entry.capabilities,
+                updated: entry.updated,
+                confirm: `vtnc bank ${entry.id} install --yes`,
+                note: "nada foi instalado: confirme com --yes",
+            }));
+            return;
+        }
+        fetchPluginFolder(entry.id);
+        const target = installFromBank(entry.id);
+        console.log(JSON.stringify({ installed: entry.id, at: target, declares: entry.capabilities }));
+        return;
+    }
+
+    console.error(`vtnc: the bank takes list, get, install and refresh — not "${verb}"`);
+    process.exit(1);
 }
 
 // 0.515: o namespace que um PLUGIN declara para si. A gramatica e a mesma
@@ -560,6 +656,10 @@ if (verb === "generate" && namespace !== "hyprland") {
 // `create`/`delete` so existem no namespace page (0.508) — uma island nao se
 // cria nem se apaga pela CLI ainda, e dizer isso aqui e melhor do que deixar
 // a chamada morrer dentro do ipcCall.
+if ((verb === "refresh" || verb === "install") && namespace !== "bank") {
+    console.error(`vtnc: "${verb}" is only for the bank namespace`);
+    process.exit(1);
+}
 if (verb === "create" && namespace !== "page") {
     console.error(`vtnc: "create" is only for the page namespace`);
     process.exit(1);
@@ -569,6 +669,11 @@ if (verb === "create" && namespace !== "page") {
 if (verb === "delete" && namespace !== "page" && namespace !== "plugin") {
     console.error(`vtnc: "delete" is only for the page and plugin namespaces`);
     process.exit(1);
+}
+
+if (namespace === "bank") {
+    cmdBank(name, verb, args);
+    process.exit(0);
 }
 
 switch (verb) {

@@ -311,3 +311,61 @@ O id de um plugin é o namespace dele, então um plugin chamado `island`,
 **não carrega**, e o motivo fica escrito em `vtnc plugin <id> get`. Deixar o
 embutido ganhar em silêncio seria pior: os comandos do plugin ficariam
 inalcançáveis e nada diria por quê.
+
+## O banco de extensões (0.517)
+
+| | |
+|---|---|
+| `vtnc bank refresh` | traz o índice e os previews do banco para o disco |
+| `vtnc bank list` | o que o banco oferece, lido da cópia local |
+| `vtnc bank shapes get` | uma entrada, com o que aquele plugin declara |
+| `vtnc bank shapes install` | mostra o que ele declara e **não** instala |
+| `vtnc bank shapes install --yes` | instala |
+
+**Estes são os únicos comandos do projeto inteiro que tocam a rede**, e a
+invariante que os acompanha é mais forte do que parece: **a shell nunca
+abre socket.** A página Plugins desenha a partir do que estes comandos já
+deixaram em disco. Nada é buscado no arranque — a atualização só acontece
+quando alguém pede (decisão do Theo em 2026-12-01).
+
+### Por que o banco contém o código
+
+O Theo aprova cada plugin e decidiu **não fixar versão**. As duas coisas
+só convivem se o banco contiver o código: aprovar é o próprio merge, e o
+que ele mesclou é literalmente o que o usuário baixa. Se o banco apenas
+apontasse para o repositório de cada autor, sem fixar commit, a aprovação
+seria de um alvo móvel — revisado hoje, trocado amanhã, e o usuário
+baixando o que ninguém viu. É por isso que `created` e `updated` no índice
+dizem a verdade: eles falam do que está **no banco**.
+
+### O que `refresh` traz, e o que não traz
+
+Um clone **raso e esparso**, trazendo só `index.json` e `previews/` — mais
+as pastas dos plugins que já estão instalados. A página Plugins desenha o
+banco inteiro sem baixar plugin nenhum; a pasta de um plugin só vem quando
+ele é instalado. O banco cresce com o tempo e ninguém precisa da coleção
+inteira para instalar um widget.
+
+Atualizar é `fetch` mais `reset --hard`, e **não** `pull`. Dois motivos, os
+dois medidos: num clone raso o `pull --ff-only` recusa com *"Not possible
+to fast-forward"* assim que o banco ganha um commit novo; e a cópia local
+é cache, nunca editada, então não há nada para preservar numa fusão.
+
+### `--yes` e a decisão 4.5
+
+A 4.5 manda a instalação mostrar as capacidades **antes de confirmar**.
+Sem `--yes`, `install` imprime o que o plugin declara e para. A página
+Plugins mostra isso no cartão, com o botão **abaixo** da declaração, e só
+então chama com `--yes`. A tela decide quando perguntar; a CLI garante que
+alguém perguntou.
+
+O que o plugin declara é **declaração do autor**, não medida da shell. A
+4.6 é explícita: a confiança vem da revisão, não de jaula.
+
+### O banco é instalação, não carregamento
+
+O plugin baixado é **copiado** para `~/.local/share/vtnc/plugins/<id>/` —
+cópia, não link, porque o usuário tem de poder mexer no que baixou e
+porque a remoção da 0.514 recusa seguir link para fora dali. Dali em
+diante ele é um plugin como qualquer outro, achado pela varredura de
+sempre. O banco não é um caminho paralelo de carga.

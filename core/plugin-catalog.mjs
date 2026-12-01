@@ -45,7 +45,7 @@ function url(root, dir, component) {
 // que um namespace novo entrasse.
 export const RESERVED_NAMESPACES = [
     "island", "page", "widget", "service", "monitor",
-    "preset", "theme", "autohide", "hyprland", "plugin", "help",
+    "preset", "theme", "autohide", "hyprland", "plugin", "bank", "help",
 ];
 
 export function emptyCatalog() {

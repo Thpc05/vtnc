@@ -1,0 +1,32 @@
+{
+    "module": "plugins-editor",
+    "title": "Plugins editor",
+    "component": "PluginsEditor.qml",
+    "defaultFace": "panel",
+    "placeable": false,
+    "defaultCell": { "w": 28, "h": 20 },
+    "provides": [
+        { "name": "installed", "kind": "var",
+          "doc": "Os plugins instalados, cada um com id, versao, autor, se esta habilitado e os problemas dele." },
+        { "name": "offered", "kind": "var",
+          "doc": "O que o banco oferece, lido da copia local: id, titulo, autor, resumo, capacidades e datas." },
+        { "name": "bankProblems", "kind": "var",
+          "doc": "As entradas do banco que a shell descartou, com o motivo de cada uma." },
+        { "name": "bankDownloaded", "kind": "bool",
+          "doc": "Se a copia local do banco existe. Falsa numa instalacao nova, e nao e erro." },
+        { "name": "previewUrlOf", "kind": "var",
+          "doc": "Dada uma entrada do banco, a URL local da imagem de preview dela, ou vazio." },
+        { "name": "isInstalled", "kind": "var",
+          "doc": "Dado um id, se aquele plugin do banco ja esta instalado nesta maquina." },
+        { "name": "refreshBank", "kind": "var",
+          "doc": "Pede a CLI que busque o banco. E a unica acao desta tela que toca a rede." },
+        { "name": "install", "kind": "var",
+          "doc": "Pede a CLI que instale um plugin do banco, depois de a tela ter mostrado o que ele declara." },
+        { "name": "setEnabled", "kind": "var",
+          "doc": "Liga ou desliga um plugin instalado, pela CLI." },
+        { "name": "remove", "kind": "var",
+          "doc": "Remove um plugin instalado por inteiro, pela CLI." },
+        { "name": "builtinId", "kind": "string",
+          "doc": "O id do plugin embutido, que nao pode ser desligado nem removido." }
+    ]
+}

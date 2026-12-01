@@ -22,8 +22,8 @@ Window {
     color: "#1b1b1b"
 
     // The ten Settings pages (decision 8.1); Islands (0.503), Keybinds
-    // (0.507) and Pages (0.508) are built, the rest still say so
-    // (vtnc.not-built).
+    // (0.507), Pages (0.508) and Plugins (0.517) are built, the rest still
+    // say so (vtnc.not-built).
     readonly property var pageNames: [
         "Appearance", "Islands", "Pages", "Monitors", "Keybinds",
         "Services", "Plugins", "Dependencies", "Presets", "About",
@@ -99,6 +99,24 @@ Window {
                 grid: { cols: root.contentCols, rows: rows },
                 widgets: [
                     { module: "vtnc.pages-editor", cell: { x: 0, y: 0, w: root.contentCols, h: rows } },
+                ],
+            };
+        }
+        if (name === "Plugins") {
+            // Altura: o cabeçalho das duas metades, mais o custo de cada
+            // plugin instalado e de cada oferta do banco. Uma oferta é um
+            // cartão com preview, e custa mais que uma linha — sem isto a
+            // lista vaza para fora do painel, que foi o defeito que a
+            // camada 4 pegou na 0.507 e na 0.508.
+            const installed = PluginRegistry.catalog ? PluginRegistry.plugins() : [];
+            let problems = 0;
+            for (const plugin of installed) problems += (plugin.problems ?? []).length;
+            const offered = BankIndex.entries.length + BankIndex.problems.length;
+            const rows = 8 + installed.length * 2 + problems + offered * 4;
+            return {
+                grid: { cols: root.contentCols, rows: rows },
+                widgets: [
+                    { module: "vtnc.plugins-editor", cell: { x: 0, y: 0, w: root.contentCols, h: rows } },
                 ],
             };
         }

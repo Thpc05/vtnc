@@ -25,6 +25,11 @@ QtObject {
     // A pasta de estado de UM plugin (0.514): a outra metade da fronteira,
     // ao lado da subarvore em config.json. Fica debaixo do estado do vtnc
     // e nao junto do codigo do plugin, para sobreviver a atualizacao dele.
+    // A copia local do banco (0.517). A shell SO LE daqui: quem busca da
+    // rede e a CLI, por `vtnc bank refresh`.
+    readonly property string bankRepoDir: stateDir + "/bank/repo"
+    readonly property string bankIndexFile: bankRepoDir + "/index.json"
+
     function pluginStateDir(id) {
         return stateDir + "/plugins/" + id;
     }
