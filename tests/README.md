@@ -578,9 +578,26 @@ comportamentos sao corretos hoje, e o segundo e o que o temporizador de
 inatividade (`oq-service-churn`) vai mudar - medido para que a mudanca
 apareca como falha e nao como surpresa.
 
-O caminho de volta - o widget enxergar o que o comando mudou - NAO esta
-aqui: `island get` devolve a configuracao da island, nao as propriedades
-vivas do widget. Quem prova aquele sentido e o render da 0.514.
+O caminho de volta - o widget enxergar o que o comando mudou - nao cabe
+naquele script: `island get` devolve a configuracao da island, nao as
+propriedades vivas do widget. Quem o prova e
+`tests/visual/plugin-command-render.sh`, abaixo.
+
+### O elo que so a camada 4 fecha
+
+`tests/visual/plugin-command-render.sh` e a unica prova de que uma MUDANCA
+feita por um comando propaga ate os pixels - isto e, de que o vinculo esta
+vivo e nao foi lido uma vez na criacao do widget.
+
+Duas coisas o distinguem dos outros renders. A shell e a DE VERDADE
+(`qs -p` no repositorio), e nao um harness: um harness nao tem IpcHandler,
+entao nao haveria CLI para chamar. E sao DUAS capturas, antes e depois dos
+comandos: uma so nao distinguiria "o vinculo esta vivo" de "o valor ja
+nasceu assim". A captura e por `grim`, porque uma island e superficie
+layer-shell e nao tem `grabToImage`.
+
+Esperado: `beats = 0` antes, `beats = 2` depois. Se as duas disserem a
+mesma coisa o vinculo morreu, e nada no log diria isso.
 
 ### Uma coisa medida que nao estava escrita em lugar nenhum
 

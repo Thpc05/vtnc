@@ -33,6 +33,23 @@ atalhos globais, notificação real), e a aceitação visual final. Pedir
 autorização a cada vez, dizendo o que vai rodar e por quanto tempo, e como
 abortar — nunca entrar nesse modo por conta própria.
 
+**O que a tela real mostra de diferente** (medido em 2026-12-01, rodando
+os quatro renders nela): uma janela de teste e TILADA pelo layout do
+Theo, entao `grabToImage` captura o tamanho que o Hyprland deu a ela e nao
+o que o harness pediu - no aninhado ela fica flutuante e sai no tamanho
+pedido. Na pratica a captura da tela real vem maior e com o topo do
+conteudo cortado. Nao e defeito da shell: e a diferenca entre pedir uma
+janela de 400x120 num compositor que tila e noutro que nao tila. Quem
+comparar as duas capturas lado a lado vai estranhar, e e so isso.
+
+Os scripts de camada 4 reusam a sessao que estiver no ambiente quando
+`NESTED_PID` ja estiver definido, em vez de subir o aninhado. E assim que
+eles rodam na tela real:
+
+```sh
+NESTED_PID=real ./tests/visual/render-check.sh /tmp/saida.png
+```
+
 **Antes de qualquer compositor**: só as camadas 1 (lógica pura) e 2
 (compilação do QML) dispensam compositor, com `QT_QPA_PLATFORM=offscreen`. A
 camada 3 (contrato da CLI), a camada 4 (visual) e a geometria real de uma
@@ -51,3 +68,5 @@ hospedeiro, falha, e cai para o próximo livre.
 
 - `headless/nested.sh` — sobe/derruba o Hyprland aninhado.
 - `headless/hyprland.lua` — config descartável do aninhado.
+- `manual/` — roteiros para a tela do Theo, com config descartável, que
+  devolvem os workspaces e o cursor no Ctrl-C.
