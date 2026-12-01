@@ -30,6 +30,7 @@ export function readPlugin(root, builtin = false) {
         manifestError: manifest.error,
         modules: [],
         faces: [],
+        services: [],
     };
     if (!manifest.value) return found;
 
@@ -40,6 +41,10 @@ export function readPlugin(root, builtin = false) {
     for (const dir of manifest.value.faces ?? []) {
         const meta = readJson(join(root, dir, "meta.json"));
         found.faces.push({ dir, meta: meta.value, error: meta.error });
+    }
+    for (const dir of manifest.value.services ?? []) {
+        const meta = readJson(join(root, dir, "meta.json"));
+        found.services.push({ dir, meta: meta.value, error: meta.error });
     }
     return found;
 }

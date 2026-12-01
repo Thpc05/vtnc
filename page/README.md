@@ -3,11 +3,22 @@
 O grupo reutilizável de widgets, com grid próprio. É dona das instâncias de
 widget — mexer numa page muda todas as islands que a usam (decisão 6.1).
 
-`Page.qml` instancia um widget por entrada em `pageConfig.widgets`, posiciona
-em células (convertidas para px pelo `cellPx` da tela que a island está em),
-e escolhe o `module` certo. Cada module novo é uma entrada a mais no `switch` do
-`Loader`, não uma mudança no resto do arquivo — hoje são `vtnc.square`,
-`vtnc.clock`, `vtnc.island-editor` e `vtnc.not-built`.
+`Page.qml` instancia um widget por entrada em `pageConfig.widgets` e
+posiciona em células (convertidas para px pelo `cellPx` da tela que a
+island está em).
+
+**Ela não conhece module nenhum pelo nome.** Até a 0.511 havia aqui um
+`switch` com todos os modules que a shell trazia, e era exatamente por isso
+que nada de fora da pasta da shell podia desenhar. Hoje ela pergunta ao
+`core/PluginRegistry` onde está o QML do module e carrega de lá — há um
+teste de camada 1 que reprova este arquivo se ele voltar a nomear um module
+que existe.
+
+Desde a 0.513 ela é também **dona do ciclo de vida dos services** do
+widget: lê o `services` do meta do module, chama `acquire` ao montar e
+`release` ao desmontar, e injeta as instâncias no module por propriedade.
+Quem contava antes era o próprio widget, o que só funcionava para os
+modules do vtnc — ver `services/README.md` para o porquê.
 
 Os ciclos de vida (`idle`/`called`/`popup`/`lock`) vivem na `Island`, que
 decide qual `pageConfig` passar para cá — a `Page` em si não sabe em qual

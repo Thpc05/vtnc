@@ -1,0 +1,5 @@
+{
+    "service": "clock",
+    "title": "Clock",
+    "component": "Clock.qml"
+}

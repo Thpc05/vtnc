@@ -12,13 +12,14 @@
 //
 // O formato que o scanner entrega:
 //   { root, manifest, manifestError, modules: [{ dir, meta, error }],
-//     faces: [{ dir, meta, error }] }
+//     faces: [{ dir, meta, error }], services: [{ dir, meta, error }] }
 
 import {
     apiCompatible,
     validateManifest,
     validateModuleMeta,
     validateFaceMeta,
+    validateServiceMeta,
     PLUGIN_API_MIN,
     PLUGIN_API_CURRENT,
 } from "./plugin-manifest.mjs";
@@ -33,7 +34,7 @@ function url(root, dir, component) {
 }
 
 export function emptyCatalog() {
-    return { plugins: [], modules: [], faces: [], problems: [] };
+    return { plugins: [], modules: [], faces: [], services: [], problems: [] };
 }
 
 // Monta o catalogo. Nada aqui lanca excecao: um plugin quebrado vira um
@@ -124,11 +125,50 @@ export function buildCatalog(scanned) {
             });
         }
 
+        // 0.513: a camada servico entra pela mesma porta. Antes a
+        // ServiceRegistry resolvia o nome de um service num switch escrito
+        // dentro da shell (decisao 0.502i, que ja dizia que isto viraria um
+        // passo proprio quando um service de terceiro precisasse entrar).
+        for (const candidate of (found.services ?? [])) {
+            const problem = serviceProblem(entry, candidate);
+            if (problem) {
+                entry.problems.push(problem);
+                catalog.problems.push(`${entry.id}: ${problem}`);
+                continue;
+            }
+            catalog.services.push({
+                id: entry.id + "." + candidate.meta.service,
+                pluginId: entry.id,
+                title: candidate.meta.title,
+                dir: candidate.dir,
+                meta: candidate.meta,
+                componentUrl: url(entry.root, candidate.dir, candidate.meta.component),
+            });
+        }
+
         entry.loaded = true;
     }
 
+    // Um module que pede um service que nao existe nao vai funcionar, e
+    // isso nao da para saber antes de ler todos os plugins: o service pode
+    // ser de outro pacote (decisao 5.5). Mesmo tratamento da face orfa -
+    // o module sai do catalogo e o motivo fica escrito, para o usuario
+    // entender por que o widget nao desenha em vez de so nao desenhar.
+    catalog.modules = catalog.modules.filter((entry) => {
+        const missing = (entry.meta.services ?? []).filter((name) => !serviceEntry(catalog, name));
+        if (missing.length === 0) return true;
+        const problem = `o module ${entry.id} pede o service ${missing.join(", ")}, que nao existe`;
+        catalog.problems.push(problem);
+        const owner = catalog.plugins.find((plugin) => plugin.id === entry.pluginId);
+        if (owner) owner.problems.push(problem);
+        return false;
+    });
+
     // Uma face pode vestir o module de outro plugin, entao so da para
-    // conferir se o alvo existe depois que todos foram lidos.
+    // conferir se o alvo existe depois que todos foram lidos. E depois do
+    // filtro acima, nao antes: uma face cujo module caiu por falta de
+    // service tem de cair com ele. Na primeira versao deste passo a ordem
+    // era a inversa e a face ficava no catalogo, orfa e carregavel.
     catalog.faces = catalog.faces.filter((face) => {
         if (moduleEntry(catalog, face.moduleId)) return true;
         const problem = `a face ${face.pluginId}/${face.face} veste o module ${face.moduleId}, que nao existe`;
@@ -144,6 +184,13 @@ export function buildCatalog(scanned) {
 function moduleProblem(plugin, found) {
     if (found.error) return `${found.dir}: ${found.error}`;
     const check = validateModuleMeta(found.meta);
+    if (!check.ok) return `${found.dir}: ${check.errors.join("; ")}`;
+    return null;
+}
+
+function serviceProblem(plugin, found) {
+    if (found.error) return `${found.dir}: ${found.error}`;
+    const check = validateServiceMeta(found.meta);
     if (!check.ok) return `${found.dir}: ${check.errors.join("; ")}`;
     return null;
 }
@@ -231,7 +278,29 @@ export function isPlaceableModule(catalog, moduleId) {
     return meta ? meta.placeable === true : false;
 }
 
+// Quais services este module pede, pelo nome completo. E a lista que a
+// Page usa para ligar e desligar - quem mantem a contagem e a shell, nao o
+// widget (decisao 5.2b), e desde a 0.513 e literalmente a shell: o module
+// nao alcanca mais o registro.
 export function servicesOf(catalog, moduleId) {
     const meta = moduleMeta(catalog, moduleId);
     return meta && meta.services ? meta.services : [];
+}
+
+export function serviceEntry(catalog, serviceId) {
+    return catalog.services.find((entry) => entry.id === serviceId) ?? null;
+}
+
+export function serviceIds(catalog) {
+    return catalog.services.map((entry) => entry.id);
+}
+
+export function serviceUrl(catalog, serviceId) {
+    const entry = serviceEntry(catalog, serviceId);
+    return entry ? entry.componentUrl : "";
+}
+
+export function serviceTitle(catalog, serviceId) {
+    const entry = serviceEntry(catalog, serviceId);
+    return entry ? entry.title : "";
 }

@@ -33,7 +33,12 @@ export const PLUGIN_API_CURRENT = 1;
 // um prefixo de autor - o autor e campo do manifesto.
 const SEGMENT = /^[a-z][a-z0-9-]*$/;
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
-const MODULE_ID = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/;
+// O endereco de um module ou de um service: plugin.nome. O mesmo formato
+// para os dois porque e o mesmo principio (decisao 4.2, "o prefixo
+// identifica o pacote") - e porque um module precisa poder pedir o service
+// de OUTRO plugin, que e o caso que a decisao 5.5 descreve: um pacote so
+// visual declara que usa o module e o service do vtnc.
+const QUALIFIED_ID = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/;
 
 export function apiCompatible(pluginApi) {
     return Number.isInteger(pluginApi) && pluginApi >= PLUGIN_API_MIN && pluginApi <= PLUGIN_API_CURRENT;
@@ -81,8 +86,13 @@ export function validateManifest(manifest) {
 
     stringList(manifest.modules, "modules", errors, pathProblem);
     stringList(manifest.faces, "faces", errors, pathProblem);
-    stringList(manifest.services, "services", errors, (entry, label) =>
-        typeof entry === "string" && SEGMENT.test(entry) ? null : `${label} precisa ser um nome de service`);
+    // 0.513: `services` passou de lista de NOMES a lista de PASTAS, como
+    // `modules` e `faces` ja eram. O nome agora vem do meta.json da pasta
+    // (decisao 4.13), que e o unico lugar onde ele fica - antes o nome
+    // estava no manifesto e o resto do service em services/<nome>/, e a
+    // shell so encontrava o QML porque o caminho estava chumbado num
+    // switch dentro dela.
+    stringList(manifest.services, "services", errors, pathProblem);
 
     return { ok: errors.length === 0, errors };
 }
@@ -98,8 +108,12 @@ export function validateModuleMeta(meta) {
     if (componentProblem) errors.push(componentProblem);
     else if (!meta.component.endsWith(".qml")) errors.push("component precisa ser um .qml");
     if (!SEGMENT.test(meta.defaultFace ?? "")) errors.push("defaultFace precisa nomear uma face");
+    // O module pede services pelo nome COMPLETO, plugin.service, pelo
+    // mesmo motivo que uma face nomeia o module por inteiro: o service que
+    // ele usa pode nao ser do plugin dele (decisao 5.5).
     stringList(meta.services, "services", errors, (entry, label) =>
-        typeof entry === "string" ? null : `${label} precisa ser um nome de service`);
+        typeof entry === "string" && QUALIFIED_ID.test(entry)
+            ? null : `${label} "${entry}" precisa ser o nome completo, plugin.service`);
     if (meta.placeable !== undefined && typeof meta.placeable !== "boolean")
         errors.push("placeable precisa ser booleano");
     if (meta.placeable) {
@@ -129,12 +143,30 @@ export function validateFaceMeta(meta) {
     // O module vem com o nome COMPLETO, de proposito: uma face pode vestir
     // um module de outro plugin (e o caso que faz "qualquer um escreve
     // estilos" ser verdade), entao ela precisa poder nomear quem nao e dela.
-    if (!MODULE_ID.test(meta.module ?? ""))
+    if (!QUALIFIED_ID.test(meta.module ?? ""))
         errors.push(`module "${meta.module}" precisa ser o nome completo, plugin.module`);
     if (typeof meta.title !== "string" || meta.title.length === 0) errors.push("title precisa estar preenchido");
     const componentProblem = pathProblem(meta.component, "component");
     if (componentProblem) errors.push(componentProblem);
     else if (!meta.component.endsWith(".qml")) errors.push("component precisa ser um .qml");
     if (meta.options !== undefined && !Array.isArray(meta.options)) errors.push("options precisa ser uma lista");
+    return { ok: errors.length === 0, errors };
+}
+
+// O meta de um service. Menos campos que o de um module de proposito: um
+// service nao tem aparencia, nao tem opcoes e nao vai para page nenhuma -
+// ele e codigo que fala com o sistema, ligado e desligado pela shell
+// (decisao 5.2). O que a shell precisa saber dele e so o nome, o titulo
+// para listar, e qual QML instanciar.
+export function validateServiceMeta(meta) {
+    const errors = [];
+    if (!meta || typeof meta !== "object" || Array.isArray(meta))
+        return { ok: false, errors: ["o meta do service precisa ser um objeto JSON"] };
+    if (!SEGMENT.test(meta.service ?? ""))
+        errors.push(`service "${meta.service}" precisa ser um segmento minusculo, sem o prefixo do plugin`);
+    if (typeof meta.title !== "string" || meta.title.length === 0) errors.push("title precisa estar preenchido");
+    const componentProblem = pathProblem(meta.component, "component");
+    if (componentProblem) errors.push(componentProblem);
+    else if (!meta.component.endsWith(".qml")) errors.push("component precisa ser um .qml");
     return { ok: errors.length === 0, errors };
 }

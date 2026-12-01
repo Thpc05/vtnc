@@ -76,6 +76,7 @@ QtObject {
             manifestError: manifest.error,
             modules: [],
             faces: [],
+            services: [],
         };
         found.missing = manifest.missing === true;
         if (!manifest.value) return found;
@@ -86,6 +87,10 @@ QtObject {
         for (const dir of (manifest.value.faces ?? [])) {
             const meta = readJson(pluginRoot + "/" + dir + "/meta.json");
             found.faces.push({ dir: dir, meta: meta.value, error: meta.error });
+        }
+        for (const dir of (manifest.value.services ?? [])) {
+            const meta = readJson(pluginRoot + "/" + dir + "/meta.json");
+            found.services.push({ dir: dir, meta: meta.value, error: meta.error });
         }
         return found;
     }
@@ -130,4 +135,8 @@ QtObject {
     function optionSchemaOf(moduleId, face) { return Catalog.optionSchemaOf(root.catalog, moduleId, face); }
     function placeableModules() { return Catalog.placeableModules(root.catalog); }
     function isPlaceableModule(moduleId) { return Catalog.isPlaceableModule(root.catalog, moduleId); }
+    function servicesOf(moduleId) { return Catalog.servicesOf(root.catalog, moduleId); }
+    function serviceIds() { return Catalog.serviceIds(root.catalog); }
+    function serviceUrl(serviceId) { return Catalog.serviceUrl(root.catalog, serviceId); }
+    function serviceTitle(serviceId) { return Catalog.serviceTitle(root.catalog, serviceId); }
 }

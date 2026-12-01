@@ -499,3 +499,42 @@ que nao existe, que nao pode deixar buraco. Na primeira vez que rodou, o
 widget do plugin **nao apareceu** — e foi assim que se descobriu que a
 listagem de pastas e assincrona e que um plugin precisa perguntar ao
 registro por ligacao, nao uma vez so em `Component.onCompleted`.
+
+## 0.513 — a camada servico de um terceiro
+
+O passo anterior deixou o plugin de terceiro **desenhar**; este deixou ele
+ter **service**. A diferenca muda o que cada camada consegue provar, e vale
+escrever qual prova o que, porque e facil achar que a camada 3 ja basta.
+
+`tests/unit/plugin-catalog.test.mjs` — o plugin descartavel agora traz
+tambem `services/pulse`, e o module dele pede `shapes.pulse`. Testes novos:
+um module que pede service inexistente sai do catalogo com o motivo
+escrito (e a face dele cai junto); um module pode pedir o service de OUTRO
+plugin (decisao 5.5); e dois invariantes sobre o codigo do vtnc — todo
+module que declara service declara a `property var services` que o recebe,
+e nenhum module chama `ServiceRegistry.acquire` direto.
+
+`core/shell-url.mjs` ganhou teste proprio nesta camada. E uma funcao de uma
+linha, mas errar nela **nao da erro**: o componente carrega noutro contexto
+de tipos e ve uma copia de cada singleton da shell.
+
+`tests/cli/plugins.sh` — a shell viva lista `shapes.pulse` ao lado de
+`vtnc.clock`, o widget de terceiro liga o service **no registro da shell**,
+a contagem sobe com dois widgets, cai com um, e zera com a page vazia. Esta
+e a medida que nao existia: antes da 0.513 um service de terceiro nem podia
+ser instanciado.
+
+Uma expectativa deste script estava errada na primeira versao e vale ficar
+registrada: esperava-se UM dono por widget da page, e vieram tres. A island
+da config nasce **uma vez por monitor**, e o aninhado tem tres — a contagem
+estava certa, a expectativa e que nao. Hoje o script conta os monitores e
+diz isso em voz alta.
+
+**E a camada 3 continua nao provando que o valor chegou.** Ela prova que o
+service ligou e que a contagem e a da shell; nao prova que a instancia
+chegou ao module e virou pixel. Essa e `tests/visual/plugin-render-check.sh`:
+o widget rosa desenha o texto que nasceu no QML do service do plugin, e se
+o canal nao funcionar ele desenha **"SEM SERVICE"** — sem erro, sem aviso,
+sem sumir. Foi o que ele mostrou na primeira vez que rodou, e foi assim que
+se achou que ler um binding dentro de um `onXChanged` de outra propriedade
+devolve o valor velho.

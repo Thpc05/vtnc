@@ -3,7 +3,7 @@
     "title": "Clock",
     "component": "Clock.qml",
     "services": [
-        "clock"
+        "vtnc.clock"
     ],
     "defaultFace": "digital",
     "placeable": true,

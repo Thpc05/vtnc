@@ -15,12 +15,14 @@ import { fileURLToPath } from "node:url";
 
 import {
     PLUGIN_API_MIN, PLUGIN_API_CURRENT, apiCompatible,
-    validateManifest, validateModuleMeta, validateFaceMeta,
+    validateManifest, validateModuleMeta, validateFaceMeta, validateServiceMeta,
 } from "../../core/plugin-manifest.mjs";
+import { loadableUrl } from "../../core/shell-url.mjs";
 import {
     buildCatalog, moduleMeta, moduleEntry, facesOf, faceMeta, defaultFaceOf,
     resolvedFaceUrl, moduleUrl, providesOf, optionSchemaOf, placeableModules,
     isPlaceableModule, moduleIds, FRAMEWORK_PROPERTIES,
+    servicesOf, serviceIds, serviceUrl, serviceTitle, serviceEntry,
 } from "../../core/plugin-catalog.mjs";
 import { readPlugin, scanPlugins, loadCatalog } from "../../cli/lib/plugins.js";
 
@@ -28,7 +30,8 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 // ---- o manifesto ----
 
-const GOOD = { id: "shapes", version: "1.0.0", pluginApi: 1, author: "user8", modules: [], faces: [] };
+const GOOD = { id: "shapes", version: "1.0.0", pluginApi: 1, author: "user8",
+    modules: [], faces: [], services: ["services/pulse"] };
 
 test("um manifesto bom passa, e cada campo errado reprova por si", () => {
     assert.equal(validateManifest(GOOD).ok, true);
@@ -42,6 +45,12 @@ test("um manifesto bom passa, e cada campo errado reprova por si", () => {
         [{ modules: ["/etc/passwd"] }, /absoluto/],
         [{ modules: ["../../fora"] }, /sair da pasta/],
         [{ faces: ["file:///tmp/x"] }, /URL/],
+        // 0.513: services passou a ser lista de PASTAS, como modules e
+        // faces. Uma pasta de nome so ("clock") e um caminho valido — o que
+        // nao e valido e sair do plugin.
+        [{ services: ["../fora"] }, /sair da pasta/],
+        [{ services: ["/etc"] }, /absoluto/],
+        [{ services: "services/clock" }, /lista/],
     ];
     for (const [patch, pattern] of cases) {
         const result = validateManifest(Object.assign({}, GOOD, patch));
@@ -69,24 +78,64 @@ test("o meta de um module e o de uma face sao validados separados", () => {
     assert.equal(validateModuleMeta(Object.assign({}, module, { placeable: true })).ok, false,
         "placeable sem defaultCell nao diz de que tamanho o widget nasce");
 
+    assert.equal(validateModuleMeta(Object.assign({}, module, { services: ["clock"] })).ok, false,
+        "o module pede service pelo nome COMPLETO: ele pode usar o service de outro plugin (5.5)");
+    assert.equal(validateModuleMeta(Object.assign({}, module, { services: ["vtnc.clock"] })).ok, true);
+
     const face = { face: "digital", module: "vtnc.clock", title: "Digital", component: "Digital.qml" };
     assert.equal(validateFaceMeta(face).ok, true);
     assert.equal(validateFaceMeta(Object.assign({}, face, { module: "clock" })).ok, false,
         "o meta da face declara o nome COMPLETO, porque ela pode vestir module de outro plugin");
 });
 
+test("o meta de um service pede o minimo, e nao aceita menos", () => {
+    const service = { service: "clock", title: "Clock", component: "Clock.qml" };
+    assert.equal(validateServiceMeta(service).ok, true);
+    assert.equal(validateServiceMeta(Object.assign({}, service, { service: "vtnc.clock" })).ok, false,
+        "o meta declara o nome LOCAL; o prefixo e do plugin");
+    assert.equal(validateServiceMeta(Object.assign({}, service, { component: "Clock.js" })).ok, false);
+    assert.equal(validateServiceMeta(Object.assign({}, service, { title: "" })).ok, false);
+    assert.equal(validateServiceMeta(null).ok, false);
+});
+
+// A funcao de uma linha que e a fronteira do plugin (decisao 4.14). Ela
+// tem teste proprio porque errar nela nao da erro nenhum: o componente so
+// carrega noutro contexto de tipos, ve uma COPIA de cada singleton da
+// shell, e tudo parece funcionar do lado dele.
+test("o que esta na arvore da shell carrega relativo; o que esta fora, absoluto", () => {
+    const shellDir = "/home/alguem/.config/quickshell/vtnc-dev";
+    assert.equal(loadableUrl(`file://${shellDir}/modules/clock/Clock.qml`, shellDir, "../"),
+        "../modules/clock/Clock.qml");
+    assert.equal(loadableUrl("file:///opt/plugins/shapes/modules/hexclock/HexClock.qml", shellDir, "../"),
+        "file:///opt/plugins/shapes/modules/hexclock/HexClock.qml");
+    assert.equal(loadableUrl("", shellDir, "../"), "");
+    // Um caminho que so COMECA parecido com o da shell nao e da shell.
+    assert.equal(loadableUrl(`file://${shellDir}-outro/x/Y.qml`, shellDir, "../"),
+        `file://${shellDir}-outro/x/Y.qml`);
+});
+
 // ---- o plugin descartavel ----
 
+// 0.513: o plugin descartavel traz tambem a camada SERVICO. Antes o meta
+// dele declarava usar um service que nao existia em lugar nenhum e isso
+// passava calado, porque a shell resolvia service num switch interno — a
+// declaracao nao era carregada por nada.
 function writePlugin(root, { id = "shapes", pluginApi = 1, version = "1.0.0" } = {}) {
     mkdirSync(join(root, "modules/hexclock/faces/neon"), { recursive: true });
+    mkdirSync(join(root, "services/pulse"), { recursive: true });
     writeFileSync(join(root, "plugin.json"), JSON.stringify({
         id, version, pluginApi, author: "user8",
         modules: ["modules/hexclock"],
         faces: ["modules/hexclock/faces/neon"],
+        services: ["services/pulse"],
     }));
+    writeFileSync(join(root, "services/pulse/meta.json"), JSON.stringify({
+        service: "pulse", title: "Pulse", component: "Pulse.qml",
+    }));
+    writeFileSync(join(root, "services/pulse/Pulse.qml"), "import QtQml\nQtObject {}\n");
     writeFileSync(join(root, "modules/hexclock/meta.json"), JSON.stringify({
         module: "hexclock", title: "Hex clock", component: "HexClock.qml",
-        services: ["clock"], defaultFace: "neon", placeable: true, defaultCell: { w: 4, h: 2 },
+        services: [`${id}.pulse`], defaultFace: "neon", placeable: true, defaultCell: { w: 4, h: 2 },
         provides: [{ name: "time", kind: "string", doc: "A hora, como o module do vtnc entrega." }],
     }));
     writeFileSync(join(root, "modules/hexclock/HexClock.qml"), "import QtQuick\nItem {}\n");
@@ -121,6 +170,78 @@ test("um plugin que a shell nunca viu carrega inteiro, so por estar no disco", (
         assert.deepEqual(placeableModules(catalog),
             [{ module: "shapes.hexclock", title: "Hex clock", defaultCell: { w: 4, h: 2 } }]);
         assert.equal(optionSchemaOf(catalog, "shapes.hexclock", "neon")[0].key, "glow");
+    });
+});
+
+// ---- a camada servico (0.513) ----
+
+test("a camada servico de um plugin entra no catalogo pela mesma varredura", () => {
+    withTempPlugin({}, (root) => {
+        const catalog = buildCatalog([readPlugin(root, false)]);
+        assert.deepEqual(catalog.problems, []);
+        assert.deepEqual(serviceIds(catalog), ["shapes.pulse"]);
+        assert.equal(serviceTitle(catalog, "shapes.pulse"), "Pulse");
+        assert.equal(serviceUrl(catalog, "shapes.pulse"), `file://${root}/services/pulse/Pulse.qml`);
+        // E o module dele pede o service pelo endereco completo, que e por
+        // onde a Page vai liga-lo.
+        assert.deepEqual(servicesOf(catalog, "shapes.hexclock"), ["shapes.pulse"]);
+    });
+});
+
+// Antes da 0.513 isto passava calado: o meta declarava um service que nao
+// existia em lugar nenhum e nada lia a declaracao. Agora a Page liga o que
+// o meta diz, entao um nome errado ali e um widget que nunca funciona.
+test("um module que pede service inexistente sai do catalogo, com o motivo escrito", () => {
+    withTempPlugin({}, (root) => {
+        const meta = JSON.parse(readFileSync(join(root, "modules/hexclock/meta.json"), "utf8"));
+        meta.services = ["shapes.pulse", "nao.existe"];
+        writeFileSync(join(root, "modules/hexclock/meta.json"), JSON.stringify(meta));
+        const catalog = buildCatalog([readPlugin(root, false)]);
+        assert.deepEqual(moduleIds(catalog), []);
+        assert.ok(catalog.problems.some((problem) => /nao\.existe/.test(problem)),
+            `o motivo precisa nomear o service que falta (${catalog.problems.join("; ")})`);
+        // A face dele cai junto, porque o module que ela veste deixou de existir.
+        assert.deepEqual(catalog.faces, []);
+    });
+});
+
+// O caso da decisao 5.5: "um pacote so visual declara que usa o module e o
+// service do vtnc". Vale tambem entre dois plugins de terceiros.
+test("um module pode pedir o service de OUTRO plugin", () => {
+    withTempPlugin({}, (root) => {
+        const other = mkdtempSync(join(tmpdir(), "vtnc-service-"));
+        try {
+            mkdirSync(join(other, "modules/dial"), { recursive: true });
+            mkdirSync(join(other, "faces"), { recursive: true });
+            mkdirSync(join(other, "modules/dial/faces/plain"), { recursive: true });
+            writeFileSync(join(other, "plugin.json"), JSON.stringify({
+                id: "dials", version: "1.0.0", pluginApi: 1, author: "outra pessoa",
+                modules: ["modules/dial"], faces: ["modules/dial/faces/plain"],
+            }));
+            writeFileSync(join(other, "modules/dial/meta.json"), JSON.stringify({
+                module: "dial", title: "Dial", component: "Dial.qml",
+                services: ["shapes.pulse"], defaultFace: "plain",
+            }));
+            writeFileSync(join(other, "modules/dial/faces/plain/meta.json"), JSON.stringify({
+                face: "plain", module: "dials.dial", title: "Plain", component: "Plain.qml",
+            }));
+            const catalog = buildCatalog([readPlugin(root, false), readPlugin(other, false)]);
+            assert.deepEqual(catalog.problems, []);
+            assert.deepEqual(servicesOf(catalog, "dials.dial"), ["shapes.pulse"]);
+            assert.equal(serviceEntry(catalog, "shapes.pulse").pluginId, "shapes");
+        } finally {
+            rmSync(other, { recursive: true, force: true });
+        }
+    });
+});
+
+test("uma pasta de service listada no manifesto sem meta.json e problema, nao queda", () => {
+    withTempPlugin({}, (root) => {
+        rmSync(join(root, "services/pulse/meta.json"));
+        const catalog = buildCatalog([readPlugin(root, false)]);
+        assert.deepEqual(serviceIds(catalog), []);
+        assert.ok(catalog.problems.length > 0);
+        assert.equal(catalog.plugins[0].id, "shapes", "o plugin continua listado");
     });
 });
 
@@ -216,6 +337,47 @@ test("o manifesto do vtnc lista exatamente as pastas que existem no disco", () =
         }
     }
     assert.deepEqual(manifest.faces.slice().sort(), faceDirs.sort());
+
+    const serviceDirs = readdirSync(join(repoRoot, "services"), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory()).map((entry) => `services/${entry.name}`).sort();
+    assert.deepEqual((manifest.services ?? []).slice().sort(), serviceDirs);
+});
+
+test("o vtnc traz o service clock pela varredura, como qualquer plugin", () => {
+    assert.deepEqual(serviceIds(catalog), ["vtnc.clock"]);
+    assert.equal(serviceTitle(catalog, "vtnc.clock"), "Clock");
+    assert.ok(existsSync(serviceUrl(catalog, "vtnc.clock").replace("file://", "")));
+    assert.deepEqual(servicesOf(catalog, "vtnc.clock"), ["vtnc.clock"],
+        "o module clock do vtnc pede o service do vtnc pelo endereco completo");
+});
+
+// A classe de erro que custou um chip na 0.512: injetar numa propriedade
+// que o QML nao declarou nao quebra nada — a propriedade simplesmente nao
+// existe, e o widget fica eternamente sem o service. Quem declara service
+// no meta tem de declarar a propriedade que o recebe.
+test("todo module que pede service declara a propriedade que o recebe", () => {
+    for (const entry of catalog.modules) {
+        if (servicesOf(catalog, entry.id).length === 0) continue;
+        const source = readFileSync(entry.componentUrl.replace("file://", ""), "utf8");
+        assert.ok(/^ {4}property var services\b/m.test(source),
+            `${entry.id} pede service mas nao declara "property var services" na raiz`);
+    }
+});
+
+// E o contrario: um module nao alcanca mais o registro por conta propria.
+// Por caminho relativo funcionaria (e so o vtnc o faz), mas o module de
+// terceiro veria uma COPIA do registro, com a propria contagem, invisivel
+// para a CLI (decisao 4.14). Ter os dois caminhos vivos e como o erro
+// volta: alguem copia o module do vtnc como exemplo.
+test("nenhum module do vtnc liga service por conta propria", () => {
+    for (const entry of catalog.modules) {
+        const folder = join(repoRoot, entry.dir);
+        for (const file of readdirSync(folder).filter((name) => name.endsWith(".qml"))) {
+            const source = readFileSync(join(folder, file), "utf8");
+            assert.ok(!/ServiceRegistry\s*\.\s*(acquire|release)/.test(source),
+                `${entry.dir}/${file} chama ServiceRegistry diretamente; quem liga e a Page (5.2b)`);
+        }
+    }
 });
 
 test("todo module aponta para um QML que existe, e toda face tambem", () => {

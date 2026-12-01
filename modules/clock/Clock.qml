@@ -1,6 +1,5 @@
 import QtQuick
 import "../../core"
-import "../../services"
 import "../../core/face-schema.mjs" as FaceSchema
 
 // The module: vtnc.clock. Consumes the clock service (decision 5.2b) and
@@ -8,19 +7,31 @@ import "../../core/face-schema.mjs" as FaceSchema
 //
 // 0.509: which faces exist is no longer written here. The module asks the
 // registry for the QML path of the face it was asked to wear, and the
-// registry derives that from each face's own meta.js — so adding a face
+// registry derives that from each face's own meta.json — so adding a face
 // to this module is adding a folder with a meta, and this file never
 // changes. The one thing the module still owns is what it hands the face,
-// and that is published in meta.js's `provides` (decision 3.5b).
+// and that is published in meta.json's `provides` (decision 3.5b).
+//
+// 0.513: e ele nao liga mais o service. Este arquivo importava
+// ../../services e chamava acquire/release; agora ele declara "vtnc.clock"
+// no meta e RECEBE a instancia pronta em `services`, que a Page injeta.
+// A diferenca nao e de gosto: por este caminho um module de terceiro faz
+// exatamente o mesmo, e por aquele nao fazia (decisao 4.14).
 Item {
     id: root
 
     // Set by Page.qml's Loader once instantiated.
     property var widgetConfig: ({})
 
+    // Injetado pela Page: { "<plugin>.<service>": instancia }, com o que o
+    // meta deste module declarou em `services`. Pode chegar vazio por um
+    // quadro, antes do service ligar — e por isso que tudo que depende
+    // dele e binding, nao leitura em onCompleted.
+    property var services: ({})
+
     readonly property string faceName: widgetConfig.face ?? PluginRegistry.defaultFaceOf("vtnc.clock")
     readonly property string time: {
-        const clock = ServiceRegistry.get("clock");
+        const clock = root.services["vtnc.clock"];
         return clock ? clock.time : "";
     }
 
@@ -32,9 +43,6 @@ Item {
     readonly property var faceOptions: FaceSchema.resolveFaceOptions(
         PluginRegistry.optionSchemaOf("vtnc.clock", root.faceName),
         FaceSchema.storedOptionsFor(root.widgetConfig, root.faceName))
-
-    Component.onCompleted: ServiceRegistry.acquire("clock")
-    Component.onDestruction: ServiceRegistry.release("clock")
 
     onFaceNameChanged: root.loadFace()
 

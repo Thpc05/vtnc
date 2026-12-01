@@ -4,14 +4,80 @@ Código único e compartilhado que fala com o sistema (ou, na 0.502, com
 nada: o relógio não depende de nada real) — ligado só enquanto algum widget
 visível precisa, desligado quando o último sai de cena (decisão 5.2).
 
+Esta pasta **não é especial**. Ela é a camada serviço do plugin `vtnc`,
+indexada no `plugin.json` da raiz como qualquer outra, e um plugin de
+terceiro traz a sua do mesmo jeito. Se o mecanismo não servisse para o
+próprio vtnc, não serviria para ninguém.
+
+```
+services/
+    ServiceRegistry.qml     o registro (da shell, não do plugin)
+    clock/
+        meta.json           { service, title, component }
+        Clock.qml
+```
+
 - `ServiceRegistry.qml` — singleton. `acquire(nome)`/`release(nome)` contam
-  quem está usando; a contagem é da shell, não do widget que chama
-  (decisão 5.2b). A instância do service só existe enquanto a contagem é
-  maior que zero — é isso que liga/desliga.
+  quem está usando; a contagem é da shell, não do widget (decisão 5.2b). A
+  instância só existe enquanto a contagem é maior que zero — é isso que
+  liga e desliga. **Quem chama é a `page/Page.qml`**, nunca o widget: ver
+  abaixo.
 - `clock/` — o service real desta etapa: um timer só na shell inteira
   (decisão 15.2), para não ter vinte widgets com vinte timers desalinhados.
 
-Um `modules/<module>` consome um service chamando
-`ServiceRegistry.acquire("nome")` no `Component.onCompleted` e
-`ServiceRegistry.release("nome")` no `Component.onDestruction`, e lê o
-estado vivo por `ServiceRegistry.get("nome")`.
+## O nome de um service é `plugin.service`
+
+`vtnc.clock`, `shapes.pulse`. O prefixo identifica o pacote (decisão 4.2),
+pelo mesmo motivo que vale para module: dois plugins podem trazer um
+service de nome igual, e o endereço tem de ser único. O `meta.json` declara
+só o nome **local** (`"service": "clock"`) — o prefixo é do manifesto.
+
+Quem pede, pede pelo nome completo. É isso que faz a decisão 5.5 ser
+verdade: um pacote só visual pode declarar que usa o service do vtnc, e um
+module pode usar o service de um terceiro qualquer.
+
+## Como um module consome um service (mudou na 0.513)
+
+**O module não liga mais o service.** Ele declara no `meta.json` o que usa,
+e recebe as instâncias prontas:
+
+```json
+{ "module": "clock", "services": ["vtnc.clock"], ... }
+```
+
+```qml
+// no QML do module
+property var services: ({})            // a Page injeta aqui
+
+readonly property string time: {
+    const clock = root.services["vtnc.clock"];
+    return clock ? clock.time : "";    // pode chegar vazio por um quadro
+}
+```
+
+A `page/Page.qml` lê esse `services` do meta, chama `acquire` ao montar o
+widget e `release` ao desmontá-lo, e injeta o mapa pelo `Loader.setSource`.
+
+Por que não deixar o module chamar `acquire` ele mesmo, como fazia até a
+0.512: **porque só funcionava para o vtnc.** Um module de terceiro é
+carregado por URL absoluta e cai num contexto de tipos próprio, onde
+`ServiceRegistry` é uma *segunda instância* — ele ligaria o service numa
+cópia, com a contagem dela, e o `vtnc service get` da shell continuaria
+dizendo que está desligado (decisão 4.14, medida na 0.512). O canal de
+propriedades injetadas é o único que atravessa a fronteira, então é por
+ele que a camada serviço passa.
+
+Há um teste de camada 1 que reprova qualquer module do vtnc que volte a
+chamar `ServiceRegistry.acquire` direto — não por purismo, mas porque ter
+os dois caminhos vivos é como o erro volta: alguém copia o module do vtnc
+como exemplo.
+
+## O que um service ainda não recebe
+
+Um service de terceiro é instanciado pelo registro da shell e conta como
+qualquer outro, mas **nada é injetado nele**: ele alcança o Quickshell
+(que é tipo C++, compartilhado) e não alcança os singletons QML do vtnc —
+`Config`, `Paths`, `CliRunner` — pelo mesmo motivo de sempre. Hoje isso
+não aperta, porque o que um service precisa ler da shell é a subárvore de
+configuração dele, que ainda não existe. Quando existir, o canal dele se
+desenha junto, e não antes: inventar a API agora seria chutar.

@@ -19,6 +19,9 @@ pelo mesmo código.
         faces/<face>/
             meta.json        descreve a face — pertence a um único module (3.5)
             <Face>.qml
+    services/<service>/      a camada serviço, se o plugin trouxer uma
+        meta.json            { service, title, component }
+        <Service>.qml        ver ../services/README.md
 ```
 
 ## Os metas valem de verdade desde a 0.509, e são JSON desde a 0.512
@@ -41,7 +44,7 @@ O **meta do module** declara:
 | `module` | o nome **local**, sem prefixo; o id completo é `<plugin>.<module>` (3.1) |
 | `title` | como ele aparece no catálogo |
 | `component` | o arquivo QML do module, relativo à pasta dele |
-| `services` | os services que ele consome (5.2b), nem que seja `[]` |
+| `services` | os services que ele consome, pelo nome **completo** `<plugin>.<service>` (5.2b/5.5), nem que seja `[]` |
 | `defaultFace` | a face que a instância veste quando não escolheu nenhuma |
 | `placeable` + `defaultCell` | se o editor de Pages pode oferecê-lo, e de que tamanho ele nasce |
 | `provides` | **a interface que ele entrega às faces** (3.5b) |
@@ -62,8 +65,38 @@ acontece.
 
 Ou seja: importar as entranhas da shell não dá acesso à shell, dá uma
 cópia paralela dela. O canal que atravessa a fronteira de verdade é o das
-**propriedades injetadas** (é assim que `widgetConfig` chega, e é assim que
-a camada serviço vai chegar, na 0.513).
+**propriedades injetadas** — é assim que `widgetConfig` chega, e desde a
+0.513 é assim que a camada serviço chega.
+
+### A camada serviço passa por esse canal (0.513)
+
+Um module **não liga service por conta própria.** Ele declara o que usa:
+
+```json
+{ "module": "hexclock", "services": ["shapes.pulse"], ... }
+```
+
+e declara a propriedade que recebe as instâncias:
+
+```qml
+property var services: ({})        // a Page injeta aqui
+
+readonly property string label: {
+    const pulse = root.services["shapes.pulse"];
+    return pulse ? pulse.beat : "";   // pode chegar vazio por um quadro
+}
+```
+
+A `page/Page.qml` é quem chama `acquire`/`release`, contando por widget na
+tela (5.2b), e quem injeta o mapa. O service em si é instanciado pelo
+registro **da shell**, então ele aparece no `vtnc service list` e a
+contagem é a de verdade.
+
+Declarar `services` no meta e esquecer o `property var services` no QML
+**não dá erro**: a propriedade simplesmente não existe, a injeção não
+acontece, e o widget desenha para sempre sem o service. Há um teste de
+camada 1 que cobra os dois juntos nos modules do vtnc; num plugin de
+terceiro, o sintoma é esse.
 
 Consequência prática para quem escreve plugin hoje: o catálogo do registro
 que você enxerga é montado de forma assíncrona, então **pergunte por
@@ -77,6 +110,13 @@ onFaceUrlChanged: loadFace()
 
 Perguntar em `Component.onCompleted` devolve `""` e o widget nunca
 desenha.
+
+A mesma armadilha, numa variante que custou um render na 0.513: **ler um
+binding dentro de um `onXChanged` de outra propriedade não força a
+reavaliação dele** — vem o valor da última vez. Quem precisa do valor
+*agora*, dentro de um handler, chama a função que o calcula, em vez de ler
+a propriedade. O sintoma foi um widget que desenhou perfeitamente e sem
+nenhum aviso, dizendo que não tinha service.
 
 A lista de faces de um module **não existe escrita em lugar nenhum**: ela é
 derivada do `module` que cada face declara. Antes da 0.509 ela vivia em dois

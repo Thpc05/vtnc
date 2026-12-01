@@ -38,7 +38,7 @@ A base que não conhece ninguém acima dela: nenhum arquivo aqui importa
   começa vazia, uma shell recém-aberta re-sincroniza por conta própria se o
   consentimento já tinha sido dado antes.
 - `plugin-manifest.mjs` (0.512) — o que um `plugin.json` precisa ter, e o
-  que um `meta.json` de module e de face precisam ter. Tudo funcao pura: o
+  que um `meta.json` de module, de face e de service precisam ter. Tudo funcao pura: o
   node valida nos testes e na CLI, o QML valida na shell, com o mesmo
   codigo. Aqui tambem mora a faixa de API (`PLUGIN_API_MIN`/`CURRENT`): um
   inteiro cumulativo, e um plugin fora da faixa e recusado **pela faixa**,
@@ -61,6 +61,19 @@ A base que não conhece ninguém acima dela: nenhum arquivo aqui importa
   arquivo que o usuario edita a mao, e um nome errado nao pode fazer o
   widget sumir da tela.
 
+  Desde a 0.513 os **services** entram pelo mesmo caminho: o catalogo
+  carrega `services`, com id `<plugin>.<service>` e a URL do QML, e a
+  `ServiceRegistry` instancia dali. Antes ela resolvia nome de service num
+  `switch` escrito dentro da shell — a decisao 0.502i registrava esse
+  switch como provisorio e dizia que ele viraria um passo proprio quando um
+  service de terceiro precisasse entrar.
+
+  Dois filtros rodam depois de todos os plugins serem lidos, e **nesta
+  ordem**: um module que pede service inexistente sai do catalogo, e so
+  entao as faces orfas saem. A ordem importa porque uma face cujo module
+  caiu por falta de service tem de cair com ele; na primeira versao da
+  0.513 ela era a inversa e a face ficava no catalogo, orfa e carregavel.
+
   Nada aqui lanca excecao. Um plugin quebrado vira um problema na lista e
   os outros continuam carregando — a mesma regra da 3.4d que ja valia para
   uma declaracao de opcao invalida.
@@ -77,6 +90,13 @@ A base que não conhece ninguém acima dela: nenhum arquivo aqui importa
   nao fica vazio — ele continua listando o diretorio corrente, e a shell
   "achou" um plugin para cada pasta do proprio repositorio. Confere-se a
   pasta que ele de fato abriu antes de acreditar no que ele lista.
+- `shell-url.mjs` (0.513) — uma funcao so, e e a fronteira do plugin
+  escrita em codigo: o que esta **dentro** da arvore da shell carrega por
+  caminho relativo, o que esta **fora** carrega por URL absoluta. Errar
+  nisso nao da erro nenhum — o componente carrega noutro contexto de
+  tipos, ve uma copia de cada singleton da shell, e tudo parece funcionar
+  do lado dele (decisao 4.14). Usada pela `page/Page.qml` e pela
+  `services/ServiceRegistry.qml`, com teste de camada 1 propria.
 - `face-schema.mjs` (0.510) — o que uma face pode declarar como opcao, e
   o que a shell aceita como valor. A decisao 3.4d da a forma ao arquivo
   inteiro: a face DESCREVE, a shell DECIDE. Por isso `min`/`max`, a lista

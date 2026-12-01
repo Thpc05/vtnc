@@ -53,7 +53,7 @@ Item {
 
     // Qt.binding, nao o valor cru: as propriedades iniciais do setSource sao
     // atribuicoes, entao um valor direto congelaria a face no primeiro
-    // quadro. Tudo o que o module publica (meta.js, `provides`) viaja assim.
+    // quadro. Tudo o que o module publica (meta.json, `provides`) viaja assim.
     function loadFace() {
         faceLoader.setSource(PluginRegistry.resolvedFaceUrl("vtnc.keybinds-editor", root.faceName), {
             consentGiven: Qt.binding(() => root.consentGiven),

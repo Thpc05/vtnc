@@ -97,7 +97,7 @@ examples:
   vtnc island list                  all islands, as JSON
   vtnc page list                    all pages, as JSON
   vtnc service list                 which services are on and who's holding them
-  vtnc service clock get            one service's state, as JSON
+  vtnc service vtnc.clock get       one service's state, as JSON
   vtnc autohide set distance 3      global trigger distance, in cells
   vtnc autohide list                current global autohide config, as JSON
   vtnc hyprland set enabled true    consent: the shell starts writing/reloading

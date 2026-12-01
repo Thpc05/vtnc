@@ -197,12 +197,15 @@ ShellRoot {
             return JSON.stringify(ServiceRegistry.list());
         }
 
+        // 0.513: o nome e completo ("vtnc.clock"), e quem nao existe no
+        // catalogo diz que nao existe em vez de responder "desligado" —
+        // desligado e uma resposta valida sobre um service real, e a
+        // diferenca entre as duas e exatamente o que alguem depurando um
+        // plugin precisa ver.
         function get(name: string): string {
-            return JSON.stringify({
-                name: name,
-                running: ServiceRegistry.isRunning(name),
-                holders: ServiceRegistry.holders(name),
-            });
+            const entry = ServiceRegistry.list().find((service) => service.name === name);
+            if (!entry) return JSON.stringify({ error: "no such service: " + name });
+            return JSON.stringify(entry);
         }
     }
 }

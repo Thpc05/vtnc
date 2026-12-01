@@ -103,8 +103,14 @@ check "help lists all seven namespaces" "$missing" "0"
 
 # 0.502 criterion 1/2/3: the clock service is off until a visible clock
 # widget needs it, and two islands showing it share one instance.
+#
+# 0.513: o service se chama "vtnc.clock" e nao mais "clock". O prefixo e o
+# do plugin (decisao 4.2), pelo mesmo motivo que o module e "vtnc.clock":
+# dois plugins podem trazer um service de nome igual. E quem liga passou a
+# ser a Page, nao o widget — o que estes tres criterios medem nao mudou,
+# mas o caminho que eles atravessam mudou inteiro.
 check "clock service is off before any clock widget is visible" \
-    "$("$here/cli/vtnc" service list | python3 -c 'import json,sys; s=[x for x in json.load(sys.stdin) if x["name"]=="clock"][0]; print(s["running"], s["holders"])')" \
+    "$("$here/cli/vtnc" service list | python3 -c 'import json,sys; s=[x for x in json.load(sys.stdin) if x["name"]=="vtnc.clock"][0]; print(s["running"], s["holders"])')" \
     "False 0"
 
 "$here/cli/vtnc" page dashboard call bar >/dev/null
@@ -116,14 +122,14 @@ sleep 0.3
 # contributes exactly one holder, regardless of how many screens it mirrors
 # across.
 check "clock turns on and is shared by two islands (two different faces)" \
-    "$("$here/cli/vtnc" service list | python3 -c 'import json,sys; s=[x for x in json.load(sys.stdin) if x["name"]=="clock"][0]; print(s["running"], s["holders"])')" \
+    "$("$here/cli/vtnc" service list | python3 -c 'import json,sys; s=[x for x in json.load(sys.stdin) if x["name"]=="vtnc.clock"][0]; print(s["running"], s["holders"])')" \
     "True 2"
 
 "$here/cli/vtnc" island bar end >/dev/null
 "$here/cli/vtnc" island dock end >/dev/null
 sleep 0.3
 check "clock turns back off once the last clock widget leaves" \
-    "$("$here/cli/vtnc" service list | python3 -c 'import json,sys; s=[x for x in json.load(sys.stdin) if x["name"]=="clock"][0]; print(s["running"], s["holders"])')" \
+    "$("$here/cli/vtnc" service list | python3 -c 'import json,sys; s=[x for x in json.load(sys.stdin) if x["name"]=="vtnc.clock"][0]; print(s["running"], s["holders"])')" \
     "False 0"
 
 # Criterion 4: set survives a restart, call doesn't.

@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
-# Camada 4 da 0.512: o widget de um plugin de terceiro, desenhado.
+# Camada 4: o widget de um plugin de terceiro, desenhado.
+#
+# 0.513: e desenhando um valor que veio do SERVICE dele. Isto e a unica
+# prova de ponta a ponta do canal de injecao (decisao 4.14): o texto do
+# widget rosa nasce no QML do service do plugin, atravessa a shell
+# (ServiceRegistry instancia, Page injeta) e chega a face, que o pinta.
+# Se o canal nao funcionasse o widget diria "SEM SERVICE" — nao daria erro,
+# nao sumiria, so mentiria em silencio, que e o modo de falhar deste passo.
 #
 # Por que isto existe separado do tests/cli/plugins.sh: o `island get`
 # daquele teste lê a CONFIG, não a árvore viva — ele prova que a shell
@@ -30,15 +37,26 @@ cleanup() {
 trap cleanup EXIT
 
 # ---------------------------------------------------- o plugin descartável
-mkdir -p "$plugins/shapes/modules/hexclock/faces/neon"
+mkdir -p "$plugins/shapes/modules/hexclock/faces/neon" "$plugins/shapes/services/pulse"
 cat >"$plugins/shapes/plugin.json" <<'JSON'
 { "id": "shapes", "version": "1.0.0", "pluginApi": 1, "author": "ninguem",
   "description": "A disposable plugin, written by the test.",
-  "modules": ["modules/hexclock"], "faces": ["modules/hexclock/faces/neon"] }
+  "modules": ["modules/hexclock"], "faces": ["modules/hexclock/faces/neon"],
+  "services": ["services/pulse"] }
 JSON
+cat >"$plugins/shapes/services/pulse/meta.json" <<'JSON'
+{ "service": "pulse", "title": "Pulse", "component": "Pulse.qml" }
+JSON
+# A camada servico do plugin. Ela e instanciada pela ServiceRegistry da
+# shell - a de verdade, nao uma copia - e e so por isso que o valor abaixo
+# chega ao widget.
+cat >"$plugins/shapes/services/pulse/Pulse.qml" <<'QML'
+import QtQml
+QtObject { property string beat: "do service!" }
+QML
 cat >"$plugins/shapes/modules/hexclock/meta.json" <<'JSON'
 { "module": "hexclock", "title": "Hex clock", "component": "HexClock.qml",
-  "services": [], "defaultFace": "neon", "placeable": true,
+  "services": ["shapes.pulse"], "defaultFace": "neon", "placeable": true,
   "defaultCell": { "w": 6, "h": 4 },
   "provides": [ { "name": "label", "kind": "string",
                   "doc": "O texto que este module entrega as faces dele." } ] }
@@ -52,8 +70,18 @@ import "file:$root/core" as VtncCore
 Item {
     id: root
     property var widgetConfig: ({})
+
+    // Injetado pela Page, e o unico canal que atravessa a fronteira. Este
+    // arquivo NAO importa a ServiceRegistry: por URL absoluta ele veria
+    // uma copia dela, ligaria o service na copia, e o valor nunca chegaria
+    // aqui (decisao 4.14, medida na 0.512).
+    property var services: ({})
+
     readonly property string faceName: widgetConfig.face ?? "neon"
-    readonly property string label: "plugin!"
+    readonly property string label: {
+        const pulse = root.services["shapes.pulse"];
+        return pulse ? pulse.beat : "SEM SERVICE";
+    }
 
     // O binding no catalog nao e enfeite, e o que faz este widget
     // aparecer: o registro que ESTE arquivo enxerga e uma copia (ver
@@ -174,6 +202,9 @@ if [[ ! -s "$out" ]]; then
 fi
 
 [[ -n "$log" ]] && echo "$log"
-echo "OK: rendered to $out — olhe: o relógio do vtnc e o widget rosa do plugin"
-echo "    têm de aparecer os dois, e o module inexistente não pode deixar buraco."
+echo "OK: rendered to $out — olhe três coisas:"
+echo "    1. o relógio do vtnc e o widget rosa do plugin aparecem os dois;"
+echo "    2. o widget rosa diz \"do service!\" — se disser \"SEM SERVICE\", o canal"
+echo "       de injeção não chegou, e nada no log vai dizer isso;"
+echo "    3. o module inexistente não deixa buraco."
 exit 0
