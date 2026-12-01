@@ -46,7 +46,10 @@ o Studio sobe o servidor, o servidor nunca abre o Studio.
 
 A fonte do grafo (a ontologia e as cargas) está versionada neste repositório, em
 [`docs/graph/`](docs/graph/); o banco em si fica em `~/.local/share/omnigraph/vtnc-data/` e não vai
-para o git.
+para o git. Quem escreve no grafo escreve um seed novo e o acrescenta ao `seeds/ORDER` — escrever
+direto com `mutate` e não registrar não dá erro, e deixa a decisão existindo num lugar só.
+`docs/graph/rebuild.sh --compare` reconstrói o banco do zero num lugar descartável e reprova se ele
+e o vivo discordarem; é ele que percebe.
 
 **Mudar a ontologia** (`docs/graph/schema.pg`) exige parar o servidor, porque ele recusa rotas de
 deploy sem autenticação:

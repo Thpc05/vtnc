@@ -1,0 +1,54 @@
+# A ordem em que as cargas entram, uma por linha.
+#
+# Nao e a ordem alfabetica, e nao da para derivar do disco: um `-done`
+# vem DEPOIS do passo que ele conclui, e `seeds/*.jsonl` no shell poe
+# `seed-step-0505-done.jsonl` ANTES de `seed-step-0505.jsonl` (o '-' vem
+# antes do '.'), o que faria o status do passo voltar atras na
+# reconstrucao. Tambem nao da para derivar do git: dentro de um mesmo
+# commit a ordem e alfabetica de novo.
+#
+# Regra: os nos de um assunto, depois as arestas dele, depois as
+# correcoes e os `-done`. O rebuild.sh recusa rodar se esta lista e a
+# pasta discordarem - acrescentar um seed e acrescentar uma linha aqui.
+seed-concepts.jsonl
+seed-dec-1.jsonl
+seed-dec-2.jsonl
+seed-edges.jsonl
+seed-screen.jsonl
+seed-step-0501.jsonl
+seed-step-0502.jsonl
+seed-step-0502-done.jsonl
+seed-step-0503.jsonl
+seed-step-0504.jsonl
+seed-step-0504-done.jsonl
+seed-step-0505.jsonl
+seed-step-0505-done.jsonl
+seed-step-0505-real.jsonl
+seed-step-0505-window-mode.jsonl
+seed-step-0506.jsonl
+seed-step-0506-corr.jsonl
+seed-step-0506-done.jsonl
+seed-step-0507.jsonl
+seed-step-0507-done.jsonl
+seed-step-0507-status-done.jsonl
+seed-decision-76-corr.jsonl
+seed-step-0508.jsonl
+seed-step-0508-done.jsonl
+seed-step-0509.jsonl
+seed-step-0509-done.jsonl
+seed-dec-3-4.jsonl
+seed-dec-3-4d.jsonl
+seed-step-0510.jsonl
+seed-step-0510-done.jsonl
+seed-dec-4-6.jsonl
+seed-dec-4-7.jsonl
+seed-rename-module-face.jsonl
+seed-rename-module-face-edges.jsonl
+seed-plugin-0-51.jsonl
+seed-plugin-0-51-edges.jsonl
+seed-pagina-plugins.jsonl
+seed-step-0512.jsonl
+seed-step-0512-edges.jsonl
+seed-step-0513.jsonl
+seed-step-0513-edges.jsonl
+seed-convencao-de-arquivamento.jsonl

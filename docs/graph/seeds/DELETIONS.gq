@@ -1,0 +1,17 @@
+// O que foi REMOVIDO do grafo a mao, registrado para que a reconstrucao
+// remova tambem. Rodado pelo rebuild.sh depois de todas as cargas.
+//
+// Existe porque `omnigraph load --mode merge` so acrescenta: uma remocao
+// nao cabe num seed. Sem este arquivo, reconstruir o banco ressuscita o
+// que ja foi apagado - foi assim que se descobriu que `type`, `style` e
+// `extension` voltavam dos mortos a cada reconstrucao, meio ano de
+// vocabulario depois de a 0.511 os ter aposentado.
+//
+// Uma remocao aqui e definitiva e cega: ela roda em todo rebuild. Antes
+// de acrescentar uma linha, prefira um seed que corrija.
+
+// 0.511: type virou module, style virou face, extension virou plugin
+// (decisao renomeacao-module-face). Os conceitos antigos sairam.
+query drop_vocabulario_antigo() {
+    delete Concept where slug in ["type", "style", "extension"]
+}
