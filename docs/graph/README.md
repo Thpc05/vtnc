@@ -70,3 +70,7 @@ no `seeds/ORDER`** — o `rebuild.sh` reprova se não entrar.
 Escrever com `mutate` e não registrar não dá erro nenhum, e foi o que aconteceu: a decisão
 `convencao-de-arquivamento` passou duas semanas existindo só dentro do banco. Rode
 `rebuild.sh --compare` depois de mexer no grafo; é ele que percebe.
+
+**`--mode merge` faz upsert do documento inteiro, não patch de campo.** Para mudar só o `status` de
+uma `OpenQuestion`, o seed tem de trazer `question` e `createdAt` junto — senão a carga é recusada
+por campo não anulável nulo. Ela é recusada de verdade: nada entra pela metade.
