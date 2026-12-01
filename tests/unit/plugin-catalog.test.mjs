@@ -25,7 +25,9 @@ import {
     servicesOf, serviceIds, serviceUrl, serviceTitle, serviceEntry,
 } from "../../core/plugin-catalog.mjs";
 import { readPlugin, scanPlugins, loadCatalog } from "../../cli/lib/plugins.js";
-import { commandsOf, commandEntry, RESERVED_NAMESPACES } from "../../core/plugin-catalog.mjs";
+import { commandsOf, commandEntry, RESERVED_NAMESPACES, optionsScreenOf } from "../../core/plugin-catalog.mjs";
+import { OPTIONS_SCREEN_MAX_ROWS } from "../../core/plugin-manifest.mjs";
+import { optionWriteProblem } from "../../core/face-schema.mjs";
 import {
     defaultConfig, defaultPluginEntry, pluginEntry, pluginEnabled,
     pluginSettings, disabledPlugins,
@@ -309,6 +311,139 @@ test("uma face pode vestir o module de OUTRO plugin", () => {
             rmSync(other, { recursive: true, force: true });
         }
     });
+});
+
+// ---- a tela propria de uma face: o escape da 3.4 (0.516) ----
+//
+// A 3.4d chama este ponto de "exatamente onde a regra se perde", e manda
+// que ele tenha limites explicitos. Cada teste aqui mede UM desses
+// limites, porque um limite que nao e medido nao e limite.
+
+const GOOD_OPTIONS = [{ key: "glow", kind: "toggle", title: "Glow", default: true }];
+
+function withScreen(screen, options, body) {
+    withTempPlugin({}, (root) => {
+        const file = join(root, "modules/hexclock/faces/neon/meta.json");
+        const meta = JSON.parse(readFileSync(file, "utf8"));
+        if (screen === null) delete meta.optionsScreen; else meta.optionsScreen = screen;
+        meta.options = options;
+        writeFileSync(file, JSON.stringify(meta));
+        writeFileSync(join(root, "modules/hexclock/faces/neon/Options.qml"), "import QtQuick\nItem {}\n");
+        body(buildCatalog([readPlugin(root, false)]));
+    });
+}
+
+test("uma face sem tela propria continua sendo o caso normal", () => {
+    withScreen(null, GOOD_OPTIONS, (catalog) => {
+        assert.deepEqual(catalog.problems, []);
+        assert.deepEqual(optionsScreenOf(catalog, "shapes.hexclock", "neon"), { url: "", rows: 0 },
+            "url vazia e o sinal de cair nos controles gerados");
+    });
+});
+
+test("uma face com tela propria entrega a URL dela e a altura declarada", () => {
+    withScreen({ component: "Options.qml", rows: 5 }, GOOD_OPTIONS, (catalog) => {
+        assert.deepEqual(catalog.problems, []);
+        const screen = optionsScreenOf(catalog, "shapes.hexclock", "neon");
+        assert.ok(screen.url.endsWith("/faces/neon/Options.qml"), `veio ${screen.url}`);
+        assert.ok(screen.url.startsWith("file://"), "a Settings carrega por URL, como todo QML de plugin");
+        assert.equal(screen.rows, 5);
+    });
+});
+
+test("LIMITE 1: tela propria nao substitui o schema", () => {
+    for (const options of [[], undefined]) {
+        withScreen({ component: "Options.qml", rows: 3 }, options, (catalog) => {
+            assert.equal(catalog.faces.length, 0, "a face nao podia entrar no catalogo");
+            assert.ok(catalog.problems.some((problem) => problem.includes("continua obrigada a declarar options")),
+                `e contra o schema que a shell valida toda escrita; problemas: ${catalog.problems}`);
+        });
+    }
+});
+
+test("LIMITE 2: a altura da tela propria tem teto", () => {
+    for (const rows of [0, -1, OPTIONS_SCREEN_MAX_ROWS + 1, 999, 2.5, "muitas", undefined]) {
+        withScreen({ component: "Options.qml", rows }, GOOD_OPTIONS, (catalog) => {
+            assert.equal(catalog.faces.length, 0,
+                `rows=${JSON.stringify(rows)} nao podia passar: sem teto, uma face de terceiro ` +
+                `empurraria o resto da Settings para fora da tela so por declarar um numero grande`);
+        });
+    }
+    withScreen({ component: "Options.qml", rows: OPTIONS_SCREEN_MAX_ROWS }, GOOD_OPTIONS, (catalog) => {
+        assert.equal(catalog.faces.length, 1, "o teto em si e valido");
+    });
+});
+
+test("a tela propria obedece as mesmas regras de caminho que todo o resto", () => {
+    for (const component of ["../fora/Options.qml", "/etc/passwd", "Options.txt", "", undefined]) {
+        withScreen({ component, rows: 3 }, GOOD_OPTIONS, (catalog) => {
+            assert.equal(catalog.faces.length, 0, `component=${JSON.stringify(component)} nao podia passar`);
+        });
+    }
+});
+
+test("optionsScreen que nao e objeto e recusado, sem derrubar o catalogo", () => {
+    for (const screen of ["Options.qml", [], 7]) {
+        withScreen(screen, GOOD_OPTIONS, (catalog) => {
+            assert.equal(catalog.faces.length, 0);
+            assert.ok(catalog.problems.length > 0, "o motivo tem de ficar escrito");
+        });
+    }
+});
+
+// ---- LIMITE 3: a shell valida toda escrita, venha de onde vier ----
+//
+// Este e o limite central. Ate a 0.515 ele nao era preciso: um controle
+// GERADO so produz valor valido por construcao - um toggle da booleano,
+// um choice da um item da lista. Uma tela propria chama setOption com o
+// que quiser, e sem esta conferencia seria ELA decidindo o que cabe na
+// configuracao, em vez de so desenhar o que o schema declarou.
+
+const SCHEMA = [
+    { key: "glow", kind: "toggle", title: "Glow", default: true },
+    { key: "raio", kind: "number", title: "Raio", default: 4, min: 0, max: 10, unit: "plain" },
+    { key: "modo", kind: "choice", title: "Modo", default: "a",
+      choices: [{ value: "a", title: "A" }, { value: "b", title: "B" }] },
+];
+
+test("uma opcao cuja DECLARACAO e invalida tambem some da escrita", () => {
+    // usableSchema ja descarta a declaracao mal escrita (3.4d), e por isso
+    // escrever nela cai na mesma recusa de chave inexistente. Vale medir:
+    // sem isto, uma face poderia declarar lixo e continuar gravando.
+    const quebrado = [{ key: "modo", kind: "choice", title: "Modo", default: "a",
+                        choices: [{ value: "a", label: "A" }] }];
+    assert.match(optionWriteProblem(quebrado, "modo", "a"), /nao esta no schema/);
+});
+
+test("uma chave fora do schema e recusada na escrita", () => {
+    assert.match(optionWriteProblem(SCHEMA, "backdoor", 1), /nao esta no schema/,
+        "uma tela propria nao pode INVENTAR opcao: o schema e o contrato");
+    assert.match(optionWriteProblem(SCHEMA, "", 1), /nao esta no schema/);
+});
+
+test("um valor fora da faixa, da lista ou do tipo e recusado na escrita", () => {
+    assert.ok(optionWriteProblem(SCHEMA, "raio", 99), "acima do max");
+    assert.ok(optionWriteProblem(SCHEMA, "raio", -1), "abaixo do min");
+    assert.ok(optionWriteProblem(SCHEMA, "glow", "sim"), "toggle nao e texto");
+    assert.ok(optionWriteProblem(SCHEMA, "modo", "z"), "fora da lista fechada");
+});
+
+test("um valor bom passa, e e o unico caso que passa", () => {
+    assert.equal(optionWriteProblem(SCHEMA, "glow", false), null);
+    assert.equal(optionWriteProblem(SCHEMA, "raio", 0), null, "o limite em si e valido");
+    assert.equal(optionWriteProblem(SCHEMA, "raio", 10), null);
+    assert.equal(optionWriteProblem(SCHEMA, "modo", "b"), null);
+});
+
+test("o editor nao tem segundo caminho de escrita de opcao", () => {
+    // Se alguem acrescentar outra chamada a withOption, a tela propria
+    // ganha um caminho que nao passa pela conferencia - e o limite 3
+    // deixa de valer sem que nada falhe.
+    const source = readFileSync(join(import.meta.dirname, "../../modules/pages-editor/PagesEditor.qml"), "utf8");
+    const writes = source.match(/FaceSchema\.withOption/g) ?? [];
+    assert.equal(writes.length, 1, "withOption so pode ser chamado de dentro de setOption");
+    assert.match(source, /optionWriteProblem/,
+        "e setOption tem de conferir antes de gravar");
 });
 
 // ---- o namespace de CLI que um plugin declara para si (0.515) ----

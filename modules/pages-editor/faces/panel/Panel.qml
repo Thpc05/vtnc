@@ -29,6 +29,8 @@ Rectangle {
     required property var optionValuesOf
     required property var optionProblemsOf
     required property var setOption
+    required property var optionsScreenOf
+    required property string lastOptionRefusal
     required property var colorRoles
 
     color: "#262626"
@@ -320,14 +322,75 @@ Rectangle {
                     }
                 }
 
+                // --- a tela propria da face, se ela trouxer uma (0.516) --
+                //
+                // O escape da 3.4, e o ponto que a 3.4d chama de "onde a
+                // regra se perde". O que o mantem de pe:
+                //
+                //  - a tela recebe `values` JA RESOLVIDOS (papel de cor ja
+                //    virou cor) e um `setOption`. Nada mais. Ela nao
+                //    alcanca Config, nem CliRunner, nem o registro - e
+                //    pela mesma razao de sempre (4.14): carregada por URL
+                //    absoluta, importar as entranhas da shell lhe daria
+                //    uma COPIA, nao acesso;
+                //  - `setOption` confere contra o schema antes de gravar,
+                //    entao a tela escolhe a APARENCIA do controle, nunca o
+                //    que cabe na configuracao;
+                //  - se ela nao carregar, as linhas geradas aparecem no
+                //    lugar. Pagina em branco seria pior do que simples.
+                Loader {
+                    id: ownScreen
+                    readonly property var screen: root.optionsScreenOf(widgetRow.modelData)
+                    readonly property bool wanted: screen.url !== ""
+                    readonly property bool failed: wanted && status === Loader.Error
+
+                    x: 90
+                    width: widgetRow.width - 90
+                    height: wanted && !failed ? screen.rows * 22 : 0
+                    active: wanted
+                    asynchronous: false
+
+                    onScreenChanged: ownScreen.reload()
+                    Component.onCompleted: ownScreen.reload()
+                    function reload() {
+                        if (!ownScreen.wanted) { ownScreen.setSource(""); return; }
+                        ownScreen.setSource(ownScreen.screen.url, {
+                            values: Qt.binding(() => root.optionValuesOf(widgetRow.modelData)),
+                            setOption: Qt.binding(() => (function (key, value) {
+                                return root.setOption(widgetRow.index, key, value);
+                            })),
+                        });
+                    }
+                }
+
+                Text {
+                    visible: ownScreen.failed
+                    leftPadding: 90
+                    text: "⚠ this face's own options screen failed to load — showing the generated controls"
+                    color: "#b06a4a"
+                    font.pixelSize: 10
+                }
+
+                Text {
+                    visible: root.lastOptionRefusal !== ""
+                    leftPadding: 90
+                    text: "⚠ option refused by the shell — " + root.lastOptionRefusal
+                    color: "#b06a4a"
+                    font.pixelSize: 10
+                }
+
                 // --- as opcoes da face vestido (0.510, decisao 3.4) ----
                 //
                 // Nada aqui conhece opcao nenhuma pelo nome: o painel
                 // desenha o controle que a declaracao pediu, e so os
                 // cinco da 3.4b existem. Uma face novo traz as opcoes
                 // dele e esta tela nao muda.
+                //
+                // 0.516: ficam escondidos quando a face traz tela propria
+                // E ela carregou. Se ela falhou, voltam - e a queda.
                 Repeater {
-                    model: root.optionSchemaOf(widgetRow.modelData)
+                    model: (ownScreen.wanted && !ownScreen.failed)
+                        ? [] : root.optionSchemaOf(widgetRow.modelData)
 
                     delegate: Row {
                         id: optionRow

@@ -1,0 +1,11 @@
+{"edge": "DecidesAbout", "from": "tela-propria-com-quatro-limites", "to": "face", "data": {}}
+{"edge": "DecidesAbout", "from": "tela-propria-com-quatro-limites", "to": "settings", "data": {}}
+{"edge": "DecidesAbout", "from": "tela-propria-com-quatro-limites", "to": "plugin", "data": {}}
+{"edge": "DecidesAbout", "from": "editor-guarda-escrita-pendente", "to": "settings", "data": {}}
+{"edge": "DecidesAbout", "from": "editor-guarda-escrita-pendente", "to": "page", "data": {}}
+{"edge": "DependsOn", "from": "tela-propria-com-quatro-limites", "to": "modulavel-mas-a-shell-no-controle", "data": {}}
+{"edge": "DependsOn", "from": "tela-propria-com-quatro-limites", "to": "plugin-mora-em-tres-lugares", "data": {}}
+{"edge": "DependsOn", "from": "editor-guarda-escrita-pendente", "to": "tela-propria-com-quatro-limites", "data": {}}
+{"edge": "StepImplements", "from": "0.516", "to": "tela-propria-com-quatro-limites", "data": {}}
+{"edge": "StepImplements", "from": "0.516", "to": "editor-guarda-escrita-pendente", "data": {}}
+{"edge": "DependsOn", "from": "tela-propria-com-quatro-limites", "to": "style-declara-schema-de-opcoes", "data": {}}

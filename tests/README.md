@@ -606,3 +606,36 @@ a mais do que a assinatura declara: `4 required but 5 were provided`. Por
 isso o verbo e os argumentos de um comando viajam num argumento so, em
 JSON. Nada no `qs ipc show` avisa disso - a assinatura listada esta certa,
 e a recusa so aparece na chamada.
+
+## 0.516 — a tela propria de uma face
+
+`tests/cli/options-screen.sh` (12 medidas, offscreen) e o click-path: a
+tela de um plugin de verdade, carregada pela Settings, tem o botao
+clicado e a escrita conferida no `config.json`. Como os outros
+click-paths desta serie, o botao nao esta escrito no teste - ele existe
+dentro do QML do plugin, e se o Loader nao carregar a tela nao ha o que
+clicar e o teste reprova por nao achar.
+
+Tres cliques, tres medidas diferentes: um botao legitimo escreve; o botao
+"cheat", que pede uma chave fora do schema, e RECUSADO; e o chip gerado
+do plugin vizinho - cuja tela nao compila de proposito - prova que a queda
+aconteceu.
+
+`tests/visual/options-screen-render.sh` e a outra metade, que nenhum
+teste automatico pega: a tela do plugin aparece no lugar certo, com o
+tamanho que declarou, SEM controles gerados por baixo, e o vizinho
+quebrado mostra o aviso mais os controles gerados em vez de um buraco.
+
+### O defeito que este passo encontrou
+
+Toda mutacao do editor de Pages le a lista de widgets, muda um item e
+reescreve a lista INTEIRA pela CLI. A volta pelo arquivo nao e
+instantanea, entao duas mutacoes dentro desse intervalo liam o mesmo
+retrato velho e a segunda apagava a primeira.
+
+Clicando a mao quase nunca aparece: ninguem clica mais rapido que a ida e
+volta. Uma tela propria, sim - um botao dela pode mexer em duas opcoes de
+uma vez, e e normal que mexa. O conserto e uma lista pendente no
+`PagesEditor`, com rede de seguranca por tempo caso a escrita falhe. A
+medida esta no click-path: "duas escritas rapidas em widgets diferentes
+nao se apagam".

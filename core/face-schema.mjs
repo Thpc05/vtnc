@@ -190,6 +190,24 @@ export function storedOptionsFor(widget, face) {
 // A instancia com UMA opcao mudada, sem tocar nas das outras faces.
 // Object.assign, e nao spread de objeto: o motor de JS que o QML usa para
 // estes .mjs nao aceita `{ ...obj }` (ver core/grid.mjs).
+// LIMITE 3, e o central (0.516): a shell valida toda ESCRITA de opcao,
+// venha ela de um controle gerado ou da tela propria de uma face.
+//
+// Ate a 0.515 isto nao era preciso: um controle gerado so consegue
+// produzir valores validos por construcao - um toggle da booleano, um
+// choice da um dos itens da lista. Uma tela propria consegue chamar
+// `setOption` com o que quiser, e e exatamente ai que a 3.4d se perderia:
+// a tela propria passaria a decidir o que cabe na configuracao, em vez de
+// so DESENHAR o que o schema ja declarou.
+//
+// Devolve o motivo da recusa, ou null se a escrita pode acontecer.
+export function optionWriteProblem(schema, key, value) {
+    const declaration = usableSchema(schema).find((entry) => entry.key === key);
+    if (!declaration)
+        return `a opcao "${key}" nao esta no schema desta face`;
+    return validateOptionValue(declaration, value);
+}
+
 export function withOption(widget, face, key, value) {
     const all = isPlainObject(widget.options) ? widget.options : {};
     const mine = isPlainObject(all[face]) ? all[face] : {};

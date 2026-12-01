@@ -150,7 +150,42 @@ export function validateFaceMeta(meta) {
     if (componentProblem) errors.push(componentProblem);
     else if (!meta.component.endsWith(".qml")) errors.push("component precisa ser um .qml");
     if (meta.options !== undefined && !Array.isArray(meta.options)) errors.push("options precisa ser uma lista");
+    errors.push(...optionsScreenProblems(meta));
     return { ok: errors.length === 0, errors };
+}
+
+// O escape da 3.4: uma face traz a propria tela de configuracao (0.516).
+// A 3.4d chama este ponto de "exatamente onde a regra se perde", e por
+// isso ele vem com limites escritos, nao com confianca.
+//
+// LIMITE 1, aqui: a tela NAO substitui o schema. Uma face que traz tela
+// propria continua obrigada a declarar `options`, porque o schema e
+// contra o que a shell valida toda escrita - sem ele, `setOption` nao tem
+// com o que conferir e a tela propria viraria escrita livre na config.
+//
+// LIMITE 2, aqui: a altura e declarada e LIMITADA. Sem teto, uma face de
+// terceiro empurraria o resto da Settings para fora da tela so por
+// declarar um numero grande.
+export const OPTIONS_SCREEN_MAX_ROWS = 12;
+
+function optionsScreenProblems(meta) {
+    const screen = meta.optionsScreen;
+    if (screen === undefined) return [];
+    if (!screen || typeof screen !== "object" || Array.isArray(screen))
+        return ["optionsScreen precisa ser um objeto { component, rows }"];
+
+    const errors = [];
+    const componentProblem = pathProblem(screen.component, "optionsScreen.component");
+    if (componentProblem) errors.push(componentProblem);
+    else if (!screen.component.endsWith(".qml")) errors.push("optionsScreen.component precisa ser um .qml");
+
+    if (!Number.isInteger(screen.rows) || screen.rows < 1 || screen.rows > OPTIONS_SCREEN_MAX_ROWS)
+        errors.push(`optionsScreen.rows precisa ser um inteiro de 1 a ${OPTIONS_SCREEN_MAX_ROWS}`);
+
+    if (!Array.isArray(meta.options) || meta.options.length === 0)
+        errors.push("uma face com optionsScreen continua obrigada a declarar options: e contra o schema que a shell valida toda escrita");
+
+    return errors;
 }
 
 // O meta de um service. Menos campos que o de um module de proposito: um

@@ -139,6 +139,14 @@ export function buildCatalog(scanned, options = {}) {
                 dir: candidate.dir,
                 meta: candidate.meta,
                 componentUrl: url(entry.root, candidate.dir, candidate.meta.component),
+                // A tela propria da face (0.516), resolvida aqui como o
+                // componente: "" quando ela nao traz nenhuma, que e o
+                // caso normal e faz a Settings cair nos controles
+                // gerados.
+                optionsScreenUrl: candidate.meta.optionsScreen
+                    ? url(entry.root, candidate.dir, candidate.meta.optionsScreen.component) : "",
+                optionsScreenRows: candidate.meta.optionsScreen
+                    ? candidate.meta.optionsScreen.rows : 0,
             });
         }
 
@@ -158,6 +166,14 @@ export function buildCatalog(scanned, options = {}) {
                 dir: candidate.dir,
                 meta: candidate.meta,
                 componentUrl: url(entry.root, candidate.dir, candidate.meta.component),
+                // A tela propria da face (0.516), resolvida aqui como o
+                // componente: "" quando ela nao traz nenhuma, que e o
+                // caso normal e faz a Settings cair nos controles
+                // gerados.
+                optionsScreenUrl: candidate.meta.optionsScreen
+                    ? url(entry.root, candidate.dir, candidate.meta.optionsScreen.component) : "",
+                optionsScreenRows: candidate.meta.optionsScreen
+                    ? candidate.meta.optionsScreen.rows : 0,
             });
         }
 
@@ -346,6 +362,14 @@ export function commandsOf(catalog, pluginId) {
 export function commandEntry(catalog, pluginId, name) {
     return catalog.commands.find(
         (entry) => entry.pluginId === pluginId && entry.name === name) ?? null;
+}
+
+// A tela propria de uma face (0.516). Devolve "" quando a face nao traz
+// nenhuma - e o caso normal, e quem chama cai nos controles gerados.
+export function optionsScreenOf(catalog, moduleId, face) {
+    const entry = faceEntry(catalog, moduleId, face);
+    if (!entry) return { url: "", rows: 0 };
+    return { url: entry.optionsScreenUrl, rows: entry.optionsScreenRows };
 }
 
 export function serviceEntry(catalog, serviceId) {

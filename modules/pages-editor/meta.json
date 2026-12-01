@@ -98,12 +98,22 @@
         {
             "name": "setOption",
             "kind": "var",
-            "doc": "Funcao (index, chave, valor) que muda uma opcao; guardada por face, entao voltar à face antigo nao perde nada (4.4)."
+            "doc": "Funcao (index, chave, valor) que muda uma opcao; guardada por face, entao voltar \u00e0 face antigo nao perde nada (4.4)."
         },
         {
             "name": "colorRoles",
             "kind": "var",
             "doc": "A lista fechada de papeis de cor que um controle role aceita (3.4c)."
+        },
+        {
+            "name": "optionsScreenOf",
+            "doc": "Dado um widget, a tela propria da face vestida: { url, rows }. url vazia quer dizer cair nos controles gerados (0.516).",
+            "kind": "var"
+        },
+        {
+            "name": "lastOptionRefusal",
+            "doc": "A ultima escrita de opcao que a shell recusou, ou vazio. E o que a tela propria de uma face ve quando pede o que o schema nao permite (0.516).",
+            "kind": "string"
         }
     ]
 }

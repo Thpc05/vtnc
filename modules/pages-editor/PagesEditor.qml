@@ -37,7 +37,24 @@ Item {
         : (root.pageNames.length > 0 ? root.pageNames[0] : "")
 
     readonly property var selected: root.pages[root.selectedPage] ?? null
-    readonly property var selectedWidgets: (root.selected ? root.selected.widgets : []) ?? []
+    // A lista de widgets que as mutacoes enxergam. Normalmente e a do
+    // arquivo; enquanto uma escrita esta a caminho, e a que acabou de ser
+    // escrita.
+    //
+    // ISTO CONSERTA UM DEFEITO ANTERIOR A 0.516, que a tela propria de uma
+    // face tornou comum. Toda mutacao daqui (acrescentar, remover, trocar
+    // face, mexer celula, mudar opcao) le a lista, muda um item e reescreve
+    // a lista INTEIRA pela CLI. A volta pelo arquivo nao e instantanea - a
+    // CLI grava e o FileView da shell avisa depois - entao duas mutacoes
+    // dentro desse intervalo liam o mesmo retrato velho e a segunda
+    // apagava a primeira.
+    //
+    // Clicando a mao isso quase nunca aparece: ninguem clica mais rapido
+    // que a ida e volta. Uma tela propria, sim: um botao dela pode mexer em
+    // duas opcoes de uma vez, e e perfeitamente normal que mexa.
+    readonly property var liveWidgets: (root.selected ? root.selected.widgets : []) ?? []
+    readonly property var selectedWidgets: root.pendingWidgets ?? root.liveWidgets
+    property var pendingWidgets: null
     // O que da para acrescentar vem do catalogo varrido (0.512): cada
     // module diz de si mesmo se e placeable e com que celula padrao,
     // entao um module de plugin de terceiro aparece aqui sozinho.
@@ -61,8 +78,33 @@ Item {
 
     function writeWidgets(nextWidgets) {
         if (root.selectedPage === "") return;
+        root.pendingWidgets = nextWidgets;
+        pendingGuard.restart();
         CliRunner.run(["page", root.selectedPage, "set", "widgets", JSON.stringify(nextWidgets)]);
     }
+
+    // O pendente so sai quando o arquivo concorda com ele - e nao a cada
+    // mudanca da config, porque uma mudanca vinda de outra fonte chegaria
+    // antes da nossa e nos devolveria ao retrato velho.
+    Connections {
+        target: Config
+        function onDataChanged() {
+            if (root.pendingWidgets === null) return;
+            if (JSON.stringify(root.liveWidgets) === JSON.stringify(root.pendingWidgets))
+                root.pendingWidgets = null;
+        }
+    }
+
+    // E a rede de seguranca: se a escrita falhar, o pendente ficaria para
+    // sempre mostrando uma mudanca que nao esta no disco. Depois deste
+    // tempo o editor volta a mostrar a verdade, qualquer que ela seja.
+    Timer {
+        id: pendingGuard
+        interval: 2000
+        onTriggered: root.pendingWidgets = null
+    }
+
+    onSelectedPageChanged: root.pendingWidgets = null
 
     function setGrid(cols, rows) {
         if (root.selectedPage === "") return;
@@ -142,12 +184,39 @@ Item {
     // Guardadas por nome de face, e por isso trocar de face e voltar nao
     // perde nada (decisao 4.4): as opcoes da face antigo continuam ali,
     // debaixo do nome dele.
+    // LIMITE 3 da 0.516, e o que faz o escape da 3.4 nao virar escrita
+    // livre: a shell valida AQUI, no caminho unico de escrita, venha o
+    // pedido de um controle gerado ou da tela propria de uma face.
+    //
+    // Um controle gerado so consegue produzir valor valido por construcao.
+    // Uma tela propria consegue pedir qualquer coisa - e se a escrita nao
+    // fosse conferida, seria ELA decidindo o que cabe na configuracao, em
+    // vez de so desenhar o que o schema ja declarou. A recusa fica visivel
+    // em vez de silenciosa, porque quem escreveu a tela precisa saber.
+    property string lastOptionRefusal: ""
+
     function setOption(index, key, value) {
-        const face = root.faceOfWidget(root.selectedWidgets[index]);
-        const next = root.selectedWidgets.map(function (widget, i) {
-            return i !== index ? widget : FaceSchema.withOption(widget, face, key, value);
+        const widget = root.selectedWidgets[index];
+        const face = root.faceOfWidget(widget);
+        const schema = root.optionSchemaOf(widget);
+        const problem = FaceSchema.optionWriteProblem(schema, key, value);
+        if (problem) {
+            root.lastOptionRefusal = key + ": " + problem;
+            console.warn("vtnc: escrita de opcao recusada —", root.lastOptionRefusal);
+            return false;
+        }
+        root.lastOptionRefusal = "";
+        const next = root.selectedWidgets.map(function (w, i) {
+            return i !== index ? w : FaceSchema.withOption(w, face, key, value);
         });
         root.writeWidgets(next);
+        return true;
+    }
+
+    // A tela propria da face vestida por um widget (0.516), ou url vazia
+    // quando ela nao traz nenhuma.
+    function optionsScreenOf(widget) {
+        return PluginRegistry.optionsScreenOf(widget.module, root.faceOfWidget(widget));
     }
 
     // Trocar a face de um widget (decisao 3.3, a escala de widget). As
@@ -200,6 +269,8 @@ Item {
             optionValuesOf: Qt.binding(() => root.optionValuesOf),
             optionProblemsOf: Qt.binding(() => root.optionProblemsOf),
             setOption: Qt.binding(() => root.setOption),
+            optionsScreenOf: Qt.binding(() => root.optionsScreenOf),
+            lastOptionRefusal: Qt.binding(() => root.lastOptionRefusal),
             colorRoles: Qt.binding(() => FaceSchema.COLOR_ROLES)
         });
     }

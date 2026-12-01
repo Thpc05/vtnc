@@ -229,3 +229,44 @@ debaixo do nome dele. Nenhum código precisa "lembrar" de nada.
   montado na inicializacao: o `Config` pode ainda nao ter lido o arquivo
   quando o widget nasce.
 
+
+## A tela própria de uma face (0.516)
+
+O escape da decisão 3.4: quando os cinco controles da 3.4b não bastam, uma
+face traz a própria tela de configuração.
+
+```json
+{ "face": "own", "module": "shapes.badge", "title": "Own", "component": "Own.qml",
+  "optionsScreen": { "component": "Options.qml", "rows": 5 },
+  "options": [ { "key": "glow", "kind": "toggle", "title": "Glow", "default": true } ] }
+```
+
+```qml
+// Options.qml — nada é importado da shell. Só o que foi injetado.
+Item {
+    property var values: ({})      // os valores já resolvidos, papel de cor já virou cor
+    property var setOption: null   // setOption(chave, valor) → true se gravou
+}
+```
+
+A 3.4d chama este ponto de **"exatamente onde a regra se perde"** e manda
+que ele tenha limites explícitos. São quatro, e cada um tem teste:
+
+1. **A tela não substitui o schema.** Uma face com `optionsScreen` continua
+   obrigada a declarar `options`, porque é contra o schema que a shell
+   valida toda escrita. Sem ele, `setOption` não teria com o que conferir.
+2. **A altura é declarada e limitada** (`rows`, de 1 a 12). Sem teto, uma
+   face de terceiro empurraria o resto da Settings para fora da tela só por
+   declarar um número grande.
+3. **A shell valida toda escrita**, venha de um controle gerado ou da tela
+   própria. Uma chave fora do schema, um valor fora da faixa ou da lista
+   fechada, um tipo errado: recusados, e a recusa aparece na tela em vez de
+   sumir. É o limite central — a tela escolhe a **aparência** do controle,
+   nunca o que cabe na configuração.
+4. **Se ela não carregar, os controles gerados voltam**, com um aviso.
+   Página em branco seria pior do que simples.
+
+E vale o de sempre (4.14): carregada por URL absoluta, a tela veria uma
+**cópia** de qualquer singleton da shell que importasse, não acesso. O
+canal é a injeção, e é por isso que ela recebe `setOption` em vez de
+alcançar a `Config`.

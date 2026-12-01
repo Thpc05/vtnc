@@ -77,11 +77,18 @@ Window {
                     // Uma linha por opcao, e uma linha A MAIS por opcao de
                     // cor: os sete papeis nao cabem numa linha so e o Flow
                     // os quebra em duas.
+                    // 0.516: uma face pode trazer tela propria, e aí o
+                    // custo dela é o que ela declarou — limitado pelo
+                    // manifesto, não pelo que ela pedir aqui. Conta-se o
+                    // MAIOR dos dois, porque a tela própria pode falhar
+                    // e cair nos controles gerados, e aí o painel volta a
+                    // precisar do espaço deles.
                     let options = 0;
                     for (const face of PluginRegistry.facesOf(widget.module)) {
                         const declared = face.options ?? [];
                         const roles = declared.filter((option) => option.kind === "role").length;
-                        options = Math.max(options, declared.length + roles);
+                        const screen = PluginRegistry.optionsScreenOf(widget.module, face.face);
+                        options = Math.max(options, declared.length + roles, screen.rows);
                     }
                     cost += 4 + options;
                 }
