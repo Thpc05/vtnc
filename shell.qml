@@ -173,6 +173,10 @@ ShellRoot {
                 author: plugin.author,
                 builtin: plugin.builtin,
                 compatible: plugin.compatible,
+                // 0.514: instalado e habilitado sao dois estados
+                // distintos (4.3), e quem desenha a pagina Plugins
+                // precisa dos dois para oferecer o caminho de volta.
+                enabled: plugin.enabled,
                 loaded: plugin.loaded,
                 modules: PluginRegistry.catalog.modules
                     .filter((entry) => entry.pluginId === plugin.id).map((entry) => entry.id),

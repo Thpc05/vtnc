@@ -25,6 +25,11 @@ out="${1:-$here/plugin-render.png}"
 own_nest=""
 harness="$root/.plugin-render-test.qml"
 plugins=$(mktemp -d)
+# 0.514: config e estado descartáveis, porque este render passou a ESCREVER
+# — ele põe uma opção na subárvore do plugin para provar que o service a
+# recebe. Sem isto, escreveria na config do Theo.
+cfg=$(mktemp -d)
+state=$(mktemp -d)
 
 cleanup() {
     if [[ -n "$own_nest" ]]; then
@@ -32,7 +37,7 @@ cleanup() {
         rm -f "$own_nest"
     fi
     rm -f "$harness"
-    rm -rf "$plugins"
+    rm -rf "$plugins" "$cfg" "$state"
 }
 trap cleanup EXIT
 
@@ -52,7 +57,16 @@ JSON
 # chega ao widget.
 cat >"$plugins/shapes/services/pulse/Pulse.qml" <<'QML'
 import QtQml
-QtObject { property string beat: "do service!" }
+// O canal do service (0.514, decisao 5.7): as DUAS unicas propriedades que
+// a shell injeta num service, se ele as declarar. Aqui elas sao declaradas
+// de proposito, para que o render prove que chegam - e o `clock` do vtnc
+// nao declara nenhuma, provando que declarar e opcional.
+QtObject {
+    property var config: ({})
+    property string dataDir: ""
+    readonly property string beat: config.rotulo ? config.rotulo : "SEM CONFIG"
+    readonly property string onde: dataDir === "" ? "SEM PASTA" : dataDir.split("/").slice(-2).join("/")
+}
 QML
 cat >"$plugins/shapes/modules/hexclock/meta.json" <<'JSON'
 { "module": "hexclock", "title": "Hex clock", "component": "HexClock.qml",
@@ -80,7 +94,8 @@ Item {
     readonly property string faceName: widgetConfig.face ?? "neon"
     readonly property string label: {
         const pulse = root.services["shapes.pulse"];
-        return pulse ? pulse.beat : "SEM SERVICE";
+        if (!pulse) return "SEM SERVICE";
+        return pulse.beat + "  @" + pulse.onde;
     }
 
     // O binding no catalog nao e enfeite, e o que faz este widget
@@ -120,6 +135,15 @@ Item {
 }
 QML
 
+# --------------------------- a opção que o service tem de receber (5.7)
+case "$cfg:$state" in
+    /tmp/*:/tmp/*) ;;
+    *) echo "plugin-render-check.sh: RECUSANDO — config/estado não descartáveis" >&2; exit 1 ;;
+esac
+export VTNC_CONFIG_DIR="$cfg" VTNC_STATE_DIR="$state" VTNC_PLUGIN_DIR="$plugins"
+"$root/cli/vtnc" plugin shapes set rotulo 'do service!' >/dev/null || {
+    echo "plugin-render-check.sh: a CLI não aceitou a opção do plugin" >&2; exit 1; }
+
 # ---------------------------------------------------- a cena
 cat >"$harness" <<'QML'
 import QtQuick
@@ -144,8 +168,8 @@ Window {
             "grid": { "cols": 50, "rows": 15 },
             "widgets": [
                 { "module": "vtnc.clock", "face": "digital", "cell": { "x": 1, "y": 1, "w": 12, "h": 4 } },
-                { "module": "shapes.hexclock", "cell": { "x": 15, "y": 1, "w": 10, "h": 4 } },
-                { "module": "nao.existe", "cell": { "x": 27, "y": 1, "w": 6, "h": 4 } }
+                { "module": "shapes.hexclock", "cell": { "x": 15, "y": 1, "w": 24, "h": 4 } },
+                { "module": "nao.existe", "cell": { "x": 41, "y": 1, "w": 6, "h": 4 } }
             ]
         })
     }
@@ -204,7 +228,11 @@ fi
 [[ -n "$log" ]] && echo "$log"
 echo "OK: rendered to $out — olhe três coisas:"
 echo "    1. o relógio do vtnc e o widget rosa do plugin aparecem os dois;"
-echo "    2. o widget rosa diz \"do service!\" — se disser \"SEM SERVICE\", o canal"
-echo "       de injeção não chegou, e nada no log vai dizer isso;"
+echo "    2. o widget rosa diz \"do service!  @plugins/shapes\". As duas metades"
+echo "       são provas diferentes, e cada falha tem seu próprio texto — nenhuma"
+echo "       delas aparece no log, só aqui:"
+echo "         \"SEM SERVICE\" → o canal de injeção do widget não funcionou;"
+echo "         \"SEM CONFIG\"  → o service não recebeu a subárvore de config dele;"
+echo "         \"SEM PASTA\"   → o service não recebeu a pasta de dados dele."
 echo "    3. o module inexistente não deixa buraco."
 exit 0

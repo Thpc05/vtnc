@@ -5,6 +5,7 @@ import Qt.labs.folderlistmodel
 import Quickshell
 import Quickshell.Io
 import "./plugin-catalog.mjs" as Catalog
+import "./config-shape.mjs" as Shape
 
 // A varredura de plugins dentro da shell (0.512). O outro lado desta
 // mesma moeda e cli/lib/plugins.js: os dois leem os mesmos arquivos e
@@ -113,10 +114,26 @@ QtObject {
                 scanned.push(candidate);
             }
         }
-        root.catalog = Catalog.buildCatalog(scanned);
+        // O que o usuario desabilitou sai da varredura aqui, e nao no
+        // disco: o plugin continua instalado e listado, so nao entrega
+        // nada (decisao 4.3).
+        root.catalog = Catalog.buildCatalog(scanned, {
+            disabled: Shape.disabledPlugins(Config.data)
+        });
         for (const problem of root.catalog.problems)
             console.warn("vtnc: plugin:", problem);
     }
+
+    // Desabilitar um plugin e uma escrita no config.json, entao a
+    // varredura tem de refazer-se quando ele mudar - senao desligar um
+    // plugin so faria efeito no proximo arranque.
+    //
+    // Mas so quando a lista de desabilitados muda, e nao a cada escrita:
+    // arrastar um widget na Settings escreve no config.json varias vezes
+    // por segundo, e revarrer a arvore de plugins inteira em cada uma
+    // seria pagar o disco por nada.
+    property string _disabledKey: Shape.disabledPlugins(Config.data).join(",")
+    on_DisabledKeyChanged: root.rescan()
 
     Component.onCompleted: root.rescan()
 
@@ -139,4 +156,8 @@ QtObject {
     function serviceIds() { return Catalog.serviceIds(root.catalog); }
     function serviceUrl(serviceId) { return Catalog.serviceUrl(root.catalog, serviceId); }
     function serviceTitle(serviceId) { return Catalog.serviceTitle(root.catalog, serviceId); }
+    function pluginIdOfService(serviceId) {
+        const entry = Catalog.serviceEntry(root.catalog, serviceId);
+        return entry ? entry.pluginId : "";
+    }
 }

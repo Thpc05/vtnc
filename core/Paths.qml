@@ -22,6 +22,13 @@ QtObject {
 
     readonly property string configFile: configDir + "/config.json"
 
+    // A pasta de estado de UM plugin (0.514): a outra metade da fronteira,
+    // ao lado da subarvore em config.json. Fica debaixo do estado do vtnc
+    // e nao junto do codigo do plugin, para sobreviver a atualizacao dele.
+    function pluginStateDir(id) {
+        return stateDir + "/plugins/" + id;
+    }
+
     // Onde moram os plugins instalados (decisao do Theo em 2026-11-24).
     // Em ~/.local/share e nao em ~/.config porque plugin e codigo baixado,
     // nao configuracao escrita pelo usuario: quem versiona a propria

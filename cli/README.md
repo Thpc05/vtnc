@@ -217,3 +217,30 @@ O `vtnc island <nome> get` devolve, em cada widget, as `options` **como a
 shell as resolveu**: o guardado quando serve, o default declarado quando
 nao. Os papeis de cor saem pelo nome, nao ja virados cor — a tabela de
 cores e provisoria (3.4c) e nenhum teste deve depender dela.
+
+## A CLI de um plugin (0.514)
+
+A fronteira de um plugin cabe em dois verbos, dentro da gramática de
+sempre — nenhum verbo novo foi inventado:
+
+| | |
+|---|---|
+| `vtnc plugin <id> set enabled false` | para de carregar, **guardando** o que ele já tinha configurado |
+| `vtnc plugin <id> set <chave> <valor>` | escreve em `plugins["<id>"].settings`, e em lugar nenhum mais |
+| `vtnc plugin <id> delete` | remove tudo: subárvore, pasta de estado, instâncias nas pages, e a pasta do disco |
+
+O valor de `set` entra como JSON quando for JSON válido e como texto
+quando não for — um plugin guarda número, lista e objeto, e exigir aspas
+em tudo tornaria a CLI insuportável de digitar.
+
+`delete` é a única coisa irreversível desta ferramenta, então ela recusa
+três casos antes de apagar: o plugin embutido (ele **é** a shell), um id
+que não existe, e uma pasta cujo caminho real cai fora da pasta de
+plugins. O terceiro existe porque quem desenvolve um plugin costuma
+**linká-lo** para dentro da pasta em vez de copiá-lo; seguir o link
+apagaria o repositório de trabalho dele. A conferência resolve o link
+antes de comparar.
+
+Desabilitar e remover são coisas diferentes de propósito (decisão 4.3):
+desabilitar não apaga nada, nem as instâncias nas pages, e religar traz
+tudo de volta como estava.

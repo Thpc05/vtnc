@@ -8,7 +8,9 @@ import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { buildCatalog } from "../../core/plugin-catalog.mjs";
+import { disabledPlugins } from "../../core/config-shape.mjs";
 import { pluginDir, builtinPluginRoot } from "./paths.js";
+import { readConfig } from "./store.js";
 
 function readJson(path) {
     try {
@@ -69,6 +71,8 @@ export function scanPlugins() {
     return pluginRoots().map((entry) => readPlugin(entry.root, entry.builtin));
 }
 
-export function loadCatalog() {
-    return buildCatalog(scanPlugins());
+// A CLI le a mesma config que a shell le, entao `plugin list` mostra o
+// mesmo que a shell enxerga - inclusive o que esta desabilitado.
+export function loadCatalog(config = readConfig()) {
+    return buildCatalog(scanPlugins(), { disabled: disabledPlugins(config) });
 }

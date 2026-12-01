@@ -13,7 +13,50 @@ export function defaultConfig() {
         pages: {},
         autohide: defaultAutohide(),
         hyprland: defaultHyprland(),
+        plugins: {},
     };
+}
+
+// A subarvore de um plugin (0.514). Tudo o que um plugin guarda na
+// configuracao mora debaixo de `plugins["<id>"]`, e so ali - e a metade em
+// config da fronteira da decisao 4.10. A outra metade e a pasta de estado
+// (Paths.pluginStateDir), e as duas juntas sao o que a remocao apaga.
+//
+// `enabled` e separado de `settings` de proposito: instalado e habilitado
+// sao dois estados distintos (decisao 4.3), entao desabilitar um plugin nao
+// pode encostar no que o usuario ja configurou nele. Volta a ligar e esta
+// tudo como estava.
+export function defaultPluginEntry() {
+    return { enabled: true, settings: {} };
+}
+
+export function pluginEntry(config, id) {
+    const entry = (config.plugins ?? {})[id];
+    if (!entry) return defaultPluginEntry();
+    return {
+        enabled: entry.enabled !== false,
+        settings: entry.settings ?? {},
+    };
+}
+
+// Um plugin sem entrada nenhuma na config conta como habilitado: instalar e
+// o ato de querer. Caso contrario, instalar um plugin exigiria um segundo
+// comando para ele fazer qualquer coisa, e um plugin recem-instalado que
+// nao aparece parece quebrado.
+export function pluginEnabled(config, id) {
+    return pluginEntry(config, id).enabled;
+}
+
+export function pluginSettings(config, id) {
+    return pluginEntry(config, id).settings;
+}
+
+// Quem a shell deve ignorar. O vtnc nunca entra nesta lista: desabilitar o
+// plugin embutido seria desabilitar a propria shell, inclusive a tela que
+// voltaria a habilita-lo.
+export function disabledPlugins(config) {
+    return Object.keys(config.plugins ?? {})
+        .filter((id) => id !== "vtnc" && config.plugins[id].enabled === false);
 }
 
 // 0.507: consent (decision 10.3b) plus the keybinds themselves. `enabled`

@@ -538,3 +538,27 @@ o canal nao funcionar ele desenha **"SEM SERVICE"** — sem erro, sem aviso,
 sem sumir. Foi o que ele mostrou na primeira vez que rodou, e foi assim que
 se achou que ler um binding dentro de um `onXChanged` de outra propriedade
 devolve o valor velho.
+
+## 0.514 — a fronteira, e a remocao
+
+`tests/cli/plugin-boundary.sh` mede os tres lugares onde um plugin existe
+- a subarvore em config.json, a pasta de estado, e as instancias de widget
+nas pages - antes e depois. Sao 29 medidas, contra shell viva no aninhado,
+porque `plugin list` e IPC: ele mostra o que a SHELL enxerga, nao o que a
+CLI recalcularia. E isso que da valor as medidas de desabilitar - a
+varredura tem de refazer-se sozinha quando o config.json muda.
+
+Duas coisas que ele mede e que seriam faceis de assumir:
+
+**Desabilitar nao e remover.** O plugin continua listado com a versao
+dele, as opcoes que o usuario ja tinha configurado continuam no arquivo, e
+o widget dele continua na page. Religar traz tudo de volta. Sem esta
+medida, "desabilitado" poderia ser implementado como uma remocao disfarcada
+e ninguem notaria ate alguem querer o caminho de volta.
+
+**As recusas de `delete`.** Apagar pasta e a unica coisa irreversivel que a
+CLI faz, entao as tres recusas sao medidas e nao assumidas: o embutido, um
+id que nao existe, e uma pasta de plugin que e LINK para fora. A terceira
+tem um arquivo de verdade do outro lado do link, e o teste confere que ele
+sobreviveu - quem desenvolve um plugin costuma linka-lo para dentro da
+pasta, e seguir o link apagaria o trabalho dele.

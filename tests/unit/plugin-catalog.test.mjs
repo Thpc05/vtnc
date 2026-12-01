@@ -25,6 +25,10 @@ import {
     servicesOf, serviceIds, serviceUrl, serviceTitle, serviceEntry,
 } from "../../core/plugin-catalog.mjs";
 import { readPlugin, scanPlugins, loadCatalog } from "../../cli/lib/plugins.js";
+import {
+    defaultConfig, defaultPluginEntry, pluginEntry, pluginEnabled,
+    pluginSettings, disabledPlugins,
+} from "../../core/config-shape.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -300,6 +304,67 @@ test("uma face pode vestir o module de OUTRO plugin", () => {
                 ["mono", "neon"]);
             assert.equal(resolvedFaceUrl(catalog, "shapes.hexclock", "mono"),
                 `file://${other}/faces/mono/Mono.qml`);
+        } finally {
+            rmSync(other, { recursive: true, force: true });
+        }
+    });
+});
+
+// ---- a fronteira: a subarvore de config e habilitado/desabilitado (0.514) ----
+
+test("um plugin sem entrada na config conta como habilitado", () => {
+    const config = defaultConfig();
+    assert.deepEqual(config.plugins, {});
+    assert.equal(pluginEnabled(config, "shapes"), true,
+        "instalar e o ato de querer; um plugin recem-instalado que nao aparece parece quebrado");
+    assert.deepEqual(pluginSettings(config, "shapes"), {});
+    assert.deepEqual(pluginEntry(config, "shapes"), defaultPluginEntry());
+});
+
+test("desabilitar nao encosta no que o usuario ja configurou", () => {
+    const config = defaultConfig();
+    config.plugins.shapes = { enabled: false, settings: { glow: true, raio: 4 } };
+    assert.equal(pluginEnabled(config, "shapes"), false);
+    assert.deepEqual(pluginSettings(config, "shapes"), { glow: true, raio: 4 },
+        "instalado e habilitado sao dois estados distintos (4.3): volta a ligar e esta tudo la");
+    assert.deepEqual(disabledPlugins(config), ["shapes"]);
+});
+
+test("o vtnc nunca entra na lista de desabilitados", () => {
+    const config = defaultConfig();
+    config.plugins.vtnc = { enabled: false, settings: {} };
+    assert.deepEqual(disabledPlugins(config), [],
+        "desabilitar o embutido seria desabilitar a tela que o reabilitaria");
+});
+
+test("um plugin desabilitado continua listado e nao entrega nada", () => {
+    withTempPlugin({}, (root) => {
+        const on = buildCatalog([readPlugin(root, false)]);
+        assert.deepEqual(moduleIds(on), ["shapes.hexclock"]);
+
+        const off = buildCatalog([readPlugin(root, false)], { disabled: ["shapes"] });
+        const entry = off.plugins[0];
+        assert.equal(entry.id, "shapes", "continua na lista, com o caminho de volta a vista");
+        assert.equal(entry.version, "1.0.0");
+        assert.equal(entry.enabled, false);
+        assert.deepEqual(moduleIds(off), []);
+        assert.deepEqual(off.faces, []);
+        assert.deepEqual(serviceIds(off), []);
+        assert.deepEqual(entry.problems, [],
+            "desabilitado nao e problema: foi o usuario que pediu");
+        assert.deepEqual(off.problems, []);
+    });
+});
+
+test("desabilitar um plugin nao afeta os outros", () => {
+    withTempPlugin({}, (root) => {
+        const other = mkdtempSync(join(tmpdir(), "vtnc-outro-"));
+        try {
+            writePlugin(other, { id: "dials" });
+            const catalog = buildCatalog(
+                [readPlugin(root, false), readPlugin(other, false)], { disabled: ["shapes"] });
+            assert.deepEqual(moduleIds(catalog), ["dials.hexclock"]);
+            assert.deepEqual(serviceIds(catalog), ["dials.pulse"]);
         } finally {
             rmSync(other, { recursive: true, force: true });
         }

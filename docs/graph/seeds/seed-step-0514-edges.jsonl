@@ -1,0 +1,15 @@
+{"edge": "DecidesAbout", "from": "plugin-mora-em-tres-lugares", "to": "plugin", "data": {}}
+{"edge": "DecidesAbout", "from": "plugin-mora-em-tres-lugares", "to": "settings", "data": {}}
+{"edge": "DecidesAbout", "from": "plugin-mora-em-tres-lugares", "to": "cli", "data": {}}
+{"edge": "DecidesAbout", "from": "instalado-nao-e-habilitado", "to": "plugin", "data": {}}
+{"edge": "DecidesAbout", "from": "instalado-nao-e-habilitado", "to": "settings", "data": {}}
+{"edge": "DecidesAbout", "from": "delete-recusa-link-para-fora", "to": "plugin", "data": {}}
+{"edge": "DecidesAbout", "from": "delete-recusa-link-para-fora", "to": "cli", "data": {}}
+{"edge": "DependsOn", "from": "delete-recusa-link-para-fora", "to": "plugin-mora-em-tres-lugares", "data": {}}
+{"edge": "DependsOn", "from": "plugin-mora-em-tres-lugares", "to": "plugin-mora-em-local-share", "data": {}}
+{"edge": "DependsOn", "from": "instalado-nao-e-habilitado", "to": "manifesto-indexa-metas-json", "data": {}}
+{"edge": "DependsOn", "from": "service-recebe-config-e-pasta", "to": "plugin-mora-em-tres-lugares", "data": {}}
+{"edge": "StepImplements", "from": "0.514", "to": "plugin-mora-em-tres-lugares", "data": {}}
+{"edge": "StepImplements", "from": "0.514", "to": "instalado-nao-e-habilitado", "data": {}}
+{"edge": "StepImplements", "from": "0.514", "to": "delete-recusa-link-para-fora", "data": {}}
+{"edge": "StepImplements", "from": "0.514", "to": "service-recebe-config-e-pasta", "data": {}}

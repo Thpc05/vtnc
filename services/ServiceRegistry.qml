@@ -4,6 +4,7 @@ import QtQml
 import Quickshell
 import "../core"
 import "../core/shell-url.mjs" as ShellUrl
+import "../core/config-shape.mjs" as Shape
 
 // Services are unique and shared, switched on only while some visible
 // widget needs them (decision 5.2). The shell — this registry, not the
@@ -51,7 +52,25 @@ QtObject {
         }
         const instance = component.createObject(root);
         component.destroy();
-        if (!instance) console.warn("vtnc: service", name, "nao instanciou");
+        if (!instance) {
+            console.warn("vtnc: service", name, "nao instanciou");
+            return null;
+        }
+
+        // O canal do service (decisao 5.7): a subarvore de config DELE, so
+        // para leitura, e a pasta de dados DELE. Nada alem disso - nem o
+        // CliRunner, nem a config do vtnc. Quem grava continua sendo a
+        // shell (4b.4).
+        //
+        // Atribuido depois de criar, e nao como propriedade inicial,
+        // porque um service que nao declara estas propriedades e o caso
+        // comum: o clock do vtnc nao precisa de nenhuma. Atribuir numa
+        // propriedade que nao existe e erro; perguntar antes nao e.
+        const pluginId = PluginRegistry.pluginIdOfService(name);
+        if (instance.hasOwnProperty("config"))
+            instance.config = Qt.binding(() => Shape.pluginSettings(Config.data, pluginId));
+        if (instance.hasOwnProperty("dataDir"))
+            instance.dataDir = Paths.pluginStateDir(pluginId);
         return instance;
     }
 

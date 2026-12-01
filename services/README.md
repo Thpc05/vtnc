@@ -72,12 +72,29 @@ chamar `ServiceRegistry.acquire` direto — não por purismo, mas porque ter
 os dois caminhos vivos é como o erro volta: alguém copia o module do vtnc
 como exemplo.
 
-## O que um service ainda não recebe
+## O que um service recebe (0.514)
 
-Um service de terceiro é instanciado pelo registro da shell e conta como
-qualquer outro, mas **nada é injetado nele**: ele alcança o Quickshell
-(que é tipo C++, compartilhado) e não alcança os singletons QML do vtnc —
-`Config`, `Paths`, `CliRunner` — pelo mesmo motivo de sempre. Hoje isso
-não aperta, porque o que um service precisa ler da shell é a subárvore de
-configuração dele, que ainda não existe. Quando existir, o canal dele se
-desenha junto, e não antes: inventar a API agora seria chutar.
+Um service também não alcança os singletons QML da shell — `Config`,
+`Paths`, `CliRunner` — pelo mesmo motivo de sempre. O que ele recebe, se
+declarar, é exatamente duas coisas (decisão 5.7):
+
+```qml
+import QtQml
+QtObject {
+    property var config: ({})     // a subárvore DELE em config.json, só leitura
+    property string dataDir: ""   // ~/.local/state/vtnc/plugins/<id>/
+}
+```
+
+Declarar é opcional: o `clock` do vtnc não declara nenhuma das duas. O
+registro pergunta antes de atribuir, então um service que não precisa não
+carrega propriedade que não usa.
+
+**Ele lê a config, não escreve.** Quem persiste é a shell, pelo caminho da
+4b.4 — `config` é um binding sobre o que está no arquivo, e atribuir nele
+não chega a lugar nenhum. Para guardar estado próprio existe o `dataDir`,
+que é só dele e sobrevive à atualização do plugin.
+
+O que **não** entra nesse canal, de propósito: nada que deixe o service
+chamar a CLI. Com isso ele escreveria fora da própria subárvore, que é
+justamente o que a fronteira existe para impedir.

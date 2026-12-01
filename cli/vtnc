@@ -5,8 +5,9 @@
 // the running shell over IPC (decision 4b.4/4b.5).
 
 import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
+import { existsSync, rmSync, realpathSync } from "node:fs";
 import { readConfig, writeConfig } from "./lib/store.js";
 import { ipcCall } from "./lib/ipc.js";
 import {
@@ -17,6 +18,8 @@ import {
 } from "../core/config-shape.mjs";
 import { syncHyprlandFiles } from "./lib/hyprland-write.js";
 import { loadCatalog } from "./lib/plugins.js";
+import { pluginDir, pluginStateDir } from "./lib/paths.js";
+import { defaultPluginEntry } from "../core/config-shape.mjs";
 
 const VERBS = new Set(["set", "call", "get", "list", "end", "generate", "create", "delete"]);
 // The full namespace list from decision 4b.3 — widget/monitor/preset/theme
@@ -98,6 +101,9 @@ examples:
   vtnc page list                    all pages, as JSON
   vtnc service list                 which services are on and who's holding them
   vtnc service vtnc.clock get       one service's state, as JSON
+  vtnc plugin shapes set enabled false   stop loading a plugin, keeping its settings
+  vtnc plugin shapes set <key> <value>   write into that plugin's subtree, and nowhere else
+  vtnc plugin shapes delete         remove it entirely: settings, state, widgets, folder
   vtnc autohide set distance 3      global trigger distance, in cells
   vtnc autohide list                current global autohide config, as JSON
   vtnc hyprland set enabled true    consent: the shell starts writing/reloading
@@ -270,7 +276,126 @@ function cmdDeletePage(name) {
     console.log(JSON.stringify({ deleted: name, nowEmpty: orphaned }));
 }
 
+// `vtnc plugin <id> set enabled false` e `vtnc plugin <id> set <chave>
+// <valor>`. A escrita cai SEMPRE dentro de plugins["<id>"], e nenhuma
+// chave sai de la: e isso, e so isso, que a shell impoe a um plugin
+// (decisao 4.10). O conteudo da subarvore e do plugin; a fronteira e dela.
+function cmdSetPlugin(id, args) {
+    if (!id) {
+        console.error("vtnc: set needs a plugin id, e.g. vtnc plugin shapes set enabled false");
+        process.exit(1);
+    }
+    const [key, ...rest] = args;
+    if (!key || rest.length === 0) {
+        console.error("vtnc: set needs a key and a value, e.g. vtnc plugin shapes set enabled false");
+        process.exit(1);
+    }
+    if (id === "vtnc") {
+        console.error("vtnc: the built-in plugin has no settings subtree — it IS the shell");
+        process.exit(1);
+    }
+    const catalog = loadCatalog();
+    if (!catalog.plugins.some((plugin) => plugin.id === id)) {
+        console.error(`vtnc: no such plugin: ${id}`);
+        process.exit(1);
+    }
+
+    const config = readConfig();
+    config.plugins = config.plugins ?? {};
+    const entry = Object.assign(defaultPluginEntry(), config.plugins[id] ?? {});
+    entry.settings = entry.settings ?? {};
+
+    if (key === "enabled") {
+        const raw = rest[0];
+        if (raw !== "true" && raw !== "false") {
+            console.error(`vtnc: enabled takes true or false, got "${raw}"`);
+            process.exit(1);
+        }
+        entry.enabled = raw === "true";
+    } else {
+        // O valor entra como JSON quando for JSON valido, e como texto
+        // quando nao for: um plugin guarda numero, lista e objeto, e
+        // obrigar aspas em tudo tornaria a CLI insuportavel de digitar.
+        const raw = rest.join(" ");
+        try {
+            entry.settings[key] = JSON.parse(raw);
+        } catch {
+            entry.settings[key] = raw;
+        }
+    }
+
+    config.plugins[id] = entry;
+    writeConfig(config);
+    console.log(JSON.stringify(entry));
+}
+
+// `vtnc plugin <id> delete`: nao sobra NADA (decisao do Theo em 4.10). A
+// subarvore de config, a pasta de estado, as instancias de widget em todas
+// as pages, e a pasta do plugin no disco.
+//
+// Apagar as instancias e o que distingue isto de desabilitar: um widget de
+// um plugin que nao existe mais ficaria para sempre na page sem desenhar,
+// e o usuario nao teria como tira-lo pela tela - o editor de Pages nao
+// oferece o que nao esta no catalogo.
+function cmdDeletePlugin(id) {
+    if (!id) {
+        console.error("vtnc: delete needs a plugin id, e.g. vtnc plugin shapes delete");
+        process.exit(1);
+    }
+    if (id === "vtnc") {
+        console.error("vtnc: the built-in plugin cannot be removed — it is the shell");
+        process.exit(1);
+    }
+    const catalog = loadCatalog();
+    const plugin = catalog.plugins.find((entry) => entry.id === id);
+    if (!plugin) {
+        console.error(`vtnc: no such plugin: ${id}`);
+        process.exit(1);
+    }
+
+    // A recusa explicita: so se apaga o que esta DENTRO da pasta de
+    // plugins, com os links ja resolvidos. Sem resolver o link, uma pasta
+    // de plugin que aponta para outro lugar passaria na conferencia -
+    // apagar pasta e a unica coisa irreversivel que esta ferramenta faz, e
+    // quem desenvolve um plugin costuma linka-lo para dentro da pasta.
+    const real = (path) => { try { return realpathSync(path); } catch { return resolve(path); } };
+    const root = real(plugin.root);
+    const home = real(pluginDir());
+    if (plugin.builtin || !root.startsWith(home + "/")) {
+        console.error(`vtnc: refusing to delete ${root}: it is not inside ${home}`);
+        console.error(`vtnc: if it is a symlink, remove the link yourself — this tool will not follow one`);
+        process.exit(1);
+    }
+
+    const config = readConfig();
+    const removed = { plugin: id, settings: false, state: false, folder: false, widgets: [] };
+
+    if (config.plugins && config.plugins[id]) {
+        delete config.plugins[id];
+        removed.settings = true;
+    }
+
+    const mine = new Set(catalog.modules.filter((m) => m.pluginId === id).map((m) => m.id));
+    for (const [pageName, page] of Object.entries(config.pages ?? {})) {
+        const before = (page.widgets ?? []).length;
+        page.widgets = (page.widgets ?? []).filter((widget) => !mine.has(widget.module));
+        if (page.widgets.length !== before) removed.widgets.push(pageName);
+    }
+    writeConfig(config);
+
+    const state = pluginStateDir(id);
+    if (existsSync(state)) { rmSync(state, { recursive: true, force: true }); removed.state = true; }
+    rmSync(root, { recursive: true, force: true });
+    removed.folder = true;
+
+    console.log(JSON.stringify(removed));
+}
+
 function cmdSet(namespace, name, args) {
+    if (namespace === "plugin") {
+        cmdSetPlugin(name, args);
+        return;
+    }
     if (namespace === "island") {
         cmdSetIsland(name, args);
         return;
@@ -357,8 +482,14 @@ if (verb === "generate" && namespace !== "hyprland") {
 // `create`/`delete` so existem no namespace page (0.508) — uma island nao se
 // cria nem se apaga pela CLI ainda, e dizer isso aqui e melhor do que deixar
 // a chamada morrer dentro do ipcCall.
-if ((verb === "create" || verb === "delete") && namespace !== "page") {
-    console.error(`vtnc: "${verb}" is only for the page namespace`);
+if (verb === "create" && namespace !== "page") {
+    console.error(`vtnc: "create" is only for the page namespace`);
+    process.exit(1);
+}
+// `delete` serve page (0.508) e plugin (0.514) - e nos dois ele apaga, nao
+// esconde. Em plugin ele apaga tambem a pasta do disco.
+if (verb === "delete" && namespace !== "page" && namespace !== "plugin") {
+    console.error(`vtnc: "delete" is only for the page and plugin namespaces`);
     process.exit(1);
 }
 
@@ -385,6 +516,7 @@ case "create":
     cmdCreatePage(name);
     break;
 case "delete":
-    cmdDeletePage(name);
+    if (namespace === "plugin") cmdDeletePlugin(name);
+    else cmdDeletePage(name);
     break;
 }

@@ -74,6 +74,12 @@ A base que não conhece ninguém acima dela: nenhum arquivo aqui importa
   caiu por falta de service tem de cair com ele; na primeira versao da
   0.513 ela era a inversa e a face ficava no catalogo, orfa e carregavel.
 
+  `buildCatalog` recebe na 0.514 um segundo argumento com os plugins
+  desabilitados. Um desabilitado continua LISTADO, com versao e nivel de
+  API, e nao entrega module, face nem service nenhum - e sai sem
+  acrescentar nada a `problems`, porque foi o usuario que pediu e um aviso
+  por plugin desligado encheria o log a cada carga.
+
   Nada aqui lanca excecao. Um plugin quebrado vira um problema na lista e
   os outros continuam carregando — a mesma regra da 3.4d que ja valia para
   uma declaracao de opcao invalida.
@@ -90,6 +96,15 @@ A base que não conhece ninguém acima dela: nenhum arquivo aqui importa
   nao fica vazio — ele continua listando o diretorio corrente, e a shell
   "achou" um plugin para cada pasta do proprio repositorio. Confere-se a
   pasta que ele de fato abriu antes de acreditar no que ele lista.
+- `config-shape.mjs` ganhou na 0.514 a **subarvore por plugin**:
+  `plugins["<id>"] = { enabled, settings }`, mais `pluginEnabled`,
+  `pluginSettings` e `disabledPlugins`. `enabled` fica separado de
+  `settings` porque instalado e habilitado sao dois estados distintos
+  (4.3) - desabilitar nao pode encostar no que o usuario ja configurou,
+  senao religar nao traz nada de volta. Um plugin sem entrada nenhuma
+  conta como habilitado: instalar e o ato de querer. O vtnc nunca entra
+  em `disabledPlugins`, porque desabilitar o embutido seria desabilitar a
+  tela que o reabilitaria.
 - `shell-url.mjs` (0.513) — uma funcao so, e e a fronteira do plugin
   escrita em codigo: o que esta **dentro** da arvore da shell carrega por
   caminho relativo, o que esta **fora** carrega por URL absoluta. Errar

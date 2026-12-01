@@ -26,3 +26,15 @@ export function pluginDir() {
 export function builtinPluginRoot() {
     return process.env.VTNC_BUILTIN_ROOT || new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
 }
+
+// A pasta de estado de UM plugin (0.514): a outra metade da fronteira, ao
+// lado da subarvore em config.json. Fica debaixo do estado do vtnc e nao
+// junto do codigo do plugin, para sobreviver a atualizacao dele - trocar a
+// pasta do plugin por uma versao nova nao pode apagar o que ele guardou.
+export function pluginStateDir(id) {
+    return join(stateDir(), "plugins", id);
+}
+
+export function stateDir() {
+    return process.env.VTNC_STATE_DIR || join(homedir(), ".local", "state", "vtnc");
+}

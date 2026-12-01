@@ -41,8 +41,9 @@ export function emptyCatalog() {
 // problema na lista e os outros continuam carregando (decisao 3.4d, a
 // mesma regra que ja valia para uma declaracao de opcao invalida - um meta
 // mal escrito de terceiro nao pode tirar a shell do ar).
-export function buildCatalog(scanned) {
+export function buildCatalog(scanned, options = {}) {
     const catalog = emptyCatalog();
+    const disabled = new Set(options.disabled ?? []);
 
     for (const found of scanned) {
         const manifest = found.manifest;
@@ -56,6 +57,7 @@ export function buildCatalog(scanned) {
             builtin: found.builtin === true,
             loaded: false,
             compatible: false,
+            enabled: true,
             problems: [],
         };
         catalog.plugins.push(entry);
@@ -77,12 +79,24 @@ export function buildCatalog(scanned) {
         // A faixa de API e recusa por FAIXA, nao por erro de carga: o
         // plugin continua listado, com a versao e o nivel que pediu, para
         // o usuario entender por que ele nao aparece.
+        // Instalado e habilitado sao dois estados distintos (4.3). Um
+        // plugin desabilitado continua LISTADO, com versao e tudo, e nao
+        // entrega module, face nem service nenhum - do contrario
+        // desabilitar seria indistinguivel de desinstalar, e o usuario
+        // perderia o caminho de volta.
+        entry.enabled = !disabled.has(entry.id);
+
         entry.compatible = apiCompatible(manifest.pluginApi);
         if (!entry.compatible) {
             entry.problems.push(
                 `pluginApi ${manifest.pluginApi} fora da faixa que esta shell suporta (${PLUGIN_API_MIN}-${PLUGIN_API_CURRENT})`);
             continue;
         }
+
+        // Desabilitado nao e problema: foi o usuario que pediu. Por isso
+        // sai aqui sem acrescentar nada a `problems` - um aviso por plugin
+        // desligado encheria o log de ruido a cada carga.
+        if (!entry.enabled) continue;
 
         for (const candidate of (found.modules ?? [])) {
             const problem = moduleProblem(entry, candidate);
