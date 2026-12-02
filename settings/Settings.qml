@@ -40,7 +40,14 @@ Window {
     function pageConfigFor(name) {
         if (name === "Islands") {
             const islands = Config.data.islands ?? [];
-            const rowsPerIsland = 12;
+            // 0.522: 12 linhas bastavam ate a linha de renomear existir.
+            // Aberta, ela acrescenta o campo, o aviso dos keybinds (que
+            // quebra em duas linhas) e o nome da proxima copia — e com 12
+            // o painel cortava as linhas "page" e "autohide", medido num
+            // render. Se abrir ou nao e estado interno do widget e nao da
+            // config, entao daqui nao da para saber: reserva-se sempre o
+            // pior caso, que sobra espaco em vez de esconder controle.
+            const rowsPerIsland = 16;
             // 0.521: o criador entrou acima do botao global. Com zero
             // islands ele e a unica coisa na pagina, e e exatamente por
             // isso que ele existe - antes, "islands": [] deixava aqui so

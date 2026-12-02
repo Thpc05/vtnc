@@ -27,6 +27,16 @@ Item {
         widgetConfig: ({ islandName: "bar" })
     }
 
+    // A island que NÃO é apagada: é nela que os botões da 0.522 são
+    // clicados, depois que a "bar" já sumiu.
+    IslandEditor {
+        id: editor2
+        y: 400
+        width: 600
+        height: 300
+        widgetConfig: ({ islandName: "fica" })
+    }
+
     function isMouseArea(obj) {
         return obj && obj.toString().indexOf("QQuickMouseArea") === 0;
     }
@@ -97,13 +107,36 @@ Item {
             // o mesmo botão, e é a prova de que o aviso apareceu.
             if (!harness.clickNamed(editor, "really remove?", "confirming remove"))
                 return;
+            step4.start();
+        }
+    }
+
+    // 0.522: os três botões do bloco 14, no editor da island que sobrou.
+    // "duplicate" é o que prova a cadeia inteira de uma vez — ele escreve
+    // uma island nova no config.json, que é visível de fora.
+    Timer {
+        id: step4
+        interval: 600
+        onTriggered: {
+            if (!harness.clickNamed(editor2, "duplicate", "clicking duplicate"))
+                return;
+            step5.start();
+        }
+    }
+
+    Timer {
+        id: step5
+        interval: 600
+        onTriggered: {
+            if (!harness.clickNamed(editor2, "on", "clicking the on/off toggle"))
+                return;
             exitTimer.start();
         }
     }
 
     Timer {
         id: exitTimer
-        interval: 800
+        interval: 1000
         onTriggered: Qt.exit(0)
     }
 }

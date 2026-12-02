@@ -426,3 +426,67 @@ estado empty a não ser apagar e criar de novo. Não é defeito desta
 mudança — `set page` sempre foi assim — mas só agora passou a ser
 alcançável, porque só agora islands nascem sem page. Fica medido em
 `tests/unit/island-create.test.mjs` para a 0.522 resolver.
+
+## Renomear, duplicar e desativar (0.522)
+
+Fecha o bloco 14.
+
+```
+vtnc island barra rename topo          renomeia, e diz quais keybinds quebram
+vtnc island barra duplicate            uma cópia ao lado, vestindo a mesma page
+vtnc island barra set enabled false    fora de cena, tudo guardado
+vtnc island barra set page ""          de volta ao estado empty
+```
+
+### Renomear avisa; ele não adivinha
+
+A 14.1 manda renomear *"com cuidado para atualizar a CLI corretamente e
+**avisar** o usuário de que a CLI procura esse nome"*. A saída traz
+`keybindsToFix`: as teclas dos keybinds cujos comandos citam o nome
+antigo. A tela mostra isso **ao abrir** o campo de renomear, e não depois
+— avisar quando já não dá para desistir não é aviso, é notícia.
+
+O que a CLI **não** faz é reescrever esses comandos. Um keybind guarda
+texto livre (7.5): sair trocando pedaço de string dentro dele acertaria
+`vtnc island barra call dash` e estragaria um comando dentro de aspas, um
+`sh -c`, ou um script que recebe o nome como argumento. A detecção casa
+`island <nome>` como palavras inteiras, então renomear `barra` não acusa
+quem cita `barraca`.
+
+### Duplicar muda só o nome e a posição
+
+Exatamente o que a 14.5 pede. A cópia veste a **mesma** page — ela é
+reutilizável (1b.3), e duplicar a page junto criaria dois lugares para
+editar o que o usuário pensa como uma coisa só.
+
+O nome ganha `-copia`, e não `_copia` como a 14.5 escreve: sublinhado não
+passa na regra de segmento da 14.7, e entre seguir a letra e manter o nome
+chamável pela CLI, o nome chamável ganha. Uma cópia da cópia vira
+`-copia2`.
+
+A posição procura um lugar livre perto da original, porque islands não se
+sobrepõem (1c.6) e mesma âncora com mesmo deslocamento é exatamente
+sobreposição. Desce no eixo que a âncora deixa livre, uma altura por vez,
+para a cópia encostar na original; ancorada em baixo, ela sobe, porque
+somar iria para fora da tela.
+
+### Desativar guarda tudo
+
+A 14.4 em letras: *"só não aparece nem responde à CLI"*. Então uma island
+desativada some do `island list`, não é criada na tela (nem reserva zona
+exclusiva, nem segura service — uma island invisível que ainda empurra as
+janelas do usuário seria pior do que nenhuma), e `page call` nela não faz
+nada.
+
+Mas `island get` **diz que ela está desativada**, em vez de fingir que não
+existe: `no such island` mandaria o usuário procurar um erro de digitação
+que não há, e ele tem como religá-la. Uma island sem o campo conta como
+ligada, pelo mesmo motivo que um plugin sem entrada conta como habilitado
+(4.3).
+
+### Desvestir
+
+`set page ""` passou a ser aceito. Era o limite medido na 0.521: vestir
+uma island não tinha volta a não ser apagando e criando de novo. Uma page
+que não existe continua recusada — vazio é um estado, erro de digitação
+não é.

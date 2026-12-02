@@ -14,6 +14,7 @@ import {
     findIsland, findPage, validateIslandSet, parseIslandSetValue,
     validatePageSet, parsePageSetValue, defaultPage,
     defaultIsland, nextIslandName, islandNameProblem,
+    copyIslandName, freeOffsetNear, keybindsMentioning, islandEnabled,
     validateAutohideGlobalSet, parseAutohideGlobalValue, defaultAutohide,
     validateHyprlandSet, parseHyprlandSetValue, defaultHyprland,
 } from "../core/config-shape.mjs";
@@ -29,7 +30,7 @@ import { refreshBank, localIndex, installFromBank, fetchPluginFolder, bankUrl, B
 // `refresh` e `install` entram na 0.517, so para o namespace `bank` - a
 // recusa de usa-los noutro lugar esta logo abaixo, junto com as outras.
 const VERBS = new Set(["set", "call", "get", "list", "end", "generate", "create", "delete",
-                       "refresh", "install"]);
+                       "refresh", "install", "rename", "duplicate"]);
 // The full namespace list from decision 4b.3 — widget/monitor/preset/theme
 // are listed even though they have no verbs yet (also decision 4b.3).
 // `autohide` (0.505) is one of the "futuros" 4b.3 already names the list
@@ -79,6 +80,21 @@ autohide set keys: enabled, mode, distance
   (global, not per-island: enabled/mode are the fallback for islands that
    don't set their own; distance (cells) is global-only, it also decides
    which of the two hide animations an island gets — see island/README.md)
+
+island set keys: page, layer, anchor, offset, size, gap, autohide,
+               autohideMode, enabled
+  (0.522: "enabled" e desativar, que guarda tudo e so tira de cena
+   (decisao 14.4) - diferente de delete, que apaga. "page" passou a
+   aceitar "" nesta etapa: e o estado em que a island nasce, e sem isso
+   vestir uma island nao tinha volta.)
+
+island rename/duplicate (0.522)
+  (renomear NAO reescreve os comandos dos seus keybinds: ele lista quais
+   citam o nome antigo, em "keybindsToFix", e deixa a edicao com voce. Um
+   comando e texto livre (7.5) e trocar pedaco de string dentro dele
+   acertaria o caso facil e estragaria o dificil. Duplicar muda so o nome
+   e a posicao (14.5): a copia veste a MESMA page, porque ela e
+   reutilizavel (1b.3).)
 
 island create/delete (0.521)
   (uma island nova nasce ancorada no topo, na camada "top" e SEM page, o
@@ -141,6 +157,10 @@ examples:
   vtnc hyprland list                current hyprland config, as JSON
   vtnc island create                a new island, with an automatic name
   vtnc island barra create          a new island called "barra"
+  vtnc island barra rename topo     renames it; names keybinds you must fix
+  vtnc island barra duplicate       a copy beside it, wearing the same page
+  vtnc island barra set enabled false   off-screen, everything kept
+  vtnc island barra set page ""     back to the empty state
   vtnc island barra delete          removes it; the page it wore is kept
   vtnc page dashboard create        a new, empty page
   vtnc page dashboard set grid '{"cols":12,"rows":4}'
@@ -360,6 +380,75 @@ function cmdDeleteIsland(name) {
     config.islands = (config.islands ?? []).filter((island) => island.name !== name);
     writeConfig(config);
     console.log(JSON.stringify({ deleted: name, wasWearing: gone.page ?? "" }));
+}
+
+// `vtnc island <nome> rename <novo>` (0.522, decisao 14.1).
+//
+// A 14.1 manda renomear "com cuidado para atualizar a CLI corretamente e
+// AVISAR o usuario de que a CLI procura esse nome". Avisar, e nao
+// adivinhar: um keybind guarda texto livre (7.5), e sair trocando pedaco
+// de string dentro dos comandos dele acertaria o caso facil e estragaria
+// o dificil - um comando dentro de aspas, um script que so recebe o nome
+// como argumento, um `sh -c`. Entao a CLI aponta exatamente quais
+// keybinds citam o nome antigo e deixa a edicao com quem escreveu.
+function cmdRenameIsland(name, args) {
+    const to = args[0];
+    if (!name || !to) {
+        console.error("vtnc: rename needs two names, e.g. vtnc island barra rename topo");
+        process.exit(1);
+    }
+    const problem = islandNameProblem(to);
+    if (problem) {
+        console.error(`vtnc: ${problem}`);
+        process.exit(1);
+    }
+    const config = readConfig();
+    if (!findIsland(config, name)) {
+        console.error(`vtnc: no such island: ${name}`);
+        process.exit(1);
+    }
+    if (name !== to && findIsland(config, to)) {
+        console.error(`vtnc: island already exists: ${to}`);
+        process.exit(1);
+    }
+    const affected = keybindsMentioning(config, name);
+    config.islands = (config.islands ?? []).map((island) =>
+        island.name === name ? { ...island, name: to } : island);
+    writeConfig(config);
+    console.log(JSON.stringify({
+        renamed: name,
+        to: to,
+        keybindsToFix: affected,
+        note: affected.length === 0 ? "" :
+            `estes keybinds citam "${name}" e voce precisa edita-los: ${affected.join(", ")}`,
+    }));
+}
+
+// `vtnc island <nome> duplicate` (0.522, decisao 14.5).
+//
+// Muda SO o nome e a posicao: page, camada, gap e autohide continuam
+// iguais, e a copia aponta para a MESMA page - ela e reutilizavel (1b.3),
+// e duplicar a page junto criaria dois lugares para editar o que o
+// usuario pensa como uma coisa so.
+function cmdDuplicateIsland(name) {
+    if (!name) {
+        console.error("vtnc: duplicate needs an island name, e.g. vtnc island barra duplicate");
+        process.exit(1);
+    }
+    const config = readConfig();
+    const original = findIsland(config, name);
+    if (!original) {
+        console.error(`vtnc: no such island: ${name}`);
+        process.exit(1);
+    }
+    const copy = {
+        ...original,
+        name: copyIslandName(config, name),
+        offset: freeOffsetNear(config, original),
+    };
+    config.islands = [...(config.islands ?? []), copy];
+    writeConfig(config);
+    console.log(JSON.stringify(copy));
 }
 
 // 0.517: o banco de extensoes. E o UNICO lugar da CLI que toca a rede, e
@@ -725,6 +814,12 @@ if ((verb === "refresh" || verb === "install") && namespace !== "bank") {
 // `create` serve page (0.508) e island (0.521). Dizer isso aqui e melhor
 // do que deixar a chamada morrer la dentro do ipcCall com uma mensagem
 // sobre funcao inexistente.
+// `rename` e `duplicate` so existem para island (0.522). Pages tambem
+// podem ser duplicadas pela 14.5, e isso e outro passo.
+if ((verb === "rename" || verb === "duplicate") && namespace !== "island") {
+    console.error(`vtnc: "${verb}" is only for the island namespace`);
+    process.exit(1);
+}
 if (verb === "create" && namespace !== "page" && namespace !== "island") {
     console.error(`vtnc: "create" is only for the page and island namespaces`);
     process.exit(1);
@@ -763,6 +858,12 @@ case "generate":
 case "create":
     if (namespace === "island") cmdCreateIsland(name);
     else cmdCreatePage(name);
+    break;
+case "rename":
+    cmdRenameIsland(name, args);
+    break;
+case "duplicate":
+    cmdDuplicateIsland(name);
     break;
 case "delete":
     if (namespace === "plugin") cmdDeletePlugin(name);

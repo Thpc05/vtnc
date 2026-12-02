@@ -26,20 +26,14 @@ test("o padrao de uma island nova passa na validacao que o `set` usa", () => {
     }
 });
 
-test("LIMITE CONHECIDO: `set page` nao aceita vazio, entao nao da para desvestir", () => {
-    // `page: ""` e o estado em que uma island nasce, e `set page` recusa
-    // "" porque nenhuma page se chama assim. Resultado: depois de vestir
-    // uma island, nao ha caminho de volta para o estado empty a nao ser
-    // apagar e criar de novo.
-    //
-    // Nao e defeito desta mudanca - `set page` sempre foi assim - mas so
-    // agora passou a ser alcancavel, porque so agora islands nascem sem
-    // page. Fica medido aqui para a 0.522 resolver junto com desativar,
-    // em vez de alguem descobrir na tela.
+test("RESOLVIDO na 0.522: desvestir uma island e possivel", () => {
+    // Este teste nasceu ao contrario na 0.521, marcando um limite: `set
+    // page ""` era recusado, entao depois de vestir uma island nao havia
+    // volta a nao ser apagar e criar de novo. Ele pedia, por escrito, para
+    // ser virado quando o limite caisse. Caiu na 0.522.
     const config = { islands: [defaultIsland("barra")], pages: { dash: {} } };
     assert.equal(validateIslandSet("page", "dash", config), null);
-    assert.ok(validateIslandSet("page", "", config),
-        "se um dia isto passar a devolver null, o limite acima foi resolvido e este teste deve virar o contrario");
+    assert.equal(validateIslandSet("page", "", config), null);
 });
 
 test("o nome automatico procura o primeiro livre, nao conta quantas existem", () => {

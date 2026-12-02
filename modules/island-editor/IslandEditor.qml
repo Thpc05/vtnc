@@ -84,6 +84,37 @@ Item {
         CliRunner.run(["island", islandName, "delete"]);
     }
 
+    // --- 0.522: o bloco 14 ---------------------------------------------
+    readonly property bool enabled: ConfigShape.islandEnabled(root.island)
+
+    // Quais keybinds do usuario citam este nome. A tela mostra isto ANTES
+    // de renomear, nao depois: a 14.1 manda avisar, e avisar quando ja nao
+    // da para desistir nao e aviso, e noticia.
+    readonly property var keybindsAtRisk: ConfigShape.keybindsMentioning(Config.data, root.islandName)
+
+    // O nome que a copia vai receber, mostrado no proprio botao pelo mesmo
+    // motivo.
+    readonly property string copyName: ConfigShape.copyIslandName(Config.data, root.islandName)
+
+    function setEnabled(value) {
+        CliRunner.run(["island", islandName, "set", "enabled", value ? "true" : "false"]);
+    }
+
+    function duplicate() {
+        CliRunner.run(["island", islandName, "duplicate"]);
+    }
+
+    function rename(to) {
+        if (to === root.islandName) return;
+        CliRunner.run(["island", islandName, "rename", to]);
+    }
+
+    // Desvestir: voltar ao estado empty sem apagar. So existe desde a
+    // 0.522 — antes, `set page ""` era recusado.
+    function clearPage() {
+        CliRunner.run(["island", islandName, "set", "page", ""]);
+    }
+
     onFaceNameChanged: root.loadFace()
 
     // Qt.binding, nao o valor cru: as propriedades iniciais do setSource sao
@@ -112,7 +143,14 @@ Item {
             setPage: Qt.binding(() => root.setPage),
             setAutohide: Qt.binding(() => root.setAutohide),
             setAutohideMode: Qt.binding(() => root.setAutohideMode),
-            remove: Qt.binding(() => root.remove)
+            remove: Qt.binding(() => root.remove),
+            islandEnabled: Qt.binding(() => root.enabled),
+            keybindsAtRisk: Qt.binding(() => root.keybindsAtRisk),
+            copyName: Qt.binding(() => root.copyName),
+            setEnabled: Qt.binding(() => root.setEnabled),
+            duplicate: Qt.binding(() => root.duplicate),
+            rename: Qt.binding(() => root.rename),
+            clearPage: Qt.binding(() => root.clearPage)
         });
     }
 

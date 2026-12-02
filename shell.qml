@@ -35,13 +35,25 @@ ShellRoot {
     IpcHandler {
         target: "island"
 
+        // 0.522: uma island desativada nao responde (decisao 14.4). A
+        // recusa DIZ que ela esta desativada em vez de fingir que nao
+        // existe: "no such island" mandaria o usuario procurar um erro de
+        // digitacao que nao existe, e ele tem como religa-la.
+        function _disabled(name) {
+            const island = Config.island(name);
+            return island && !ConfigShape.islandEnabled(island);
+        }
+
         function end(name: string) {
+            if (_disabled(name)) return;
             IslandState.end(name);
         }
 
         function get(name: string): string {
             const island = Config.island(name);
             if (!island) return JSON.stringify({ error: "no such island: " + name });
+            if (!ConfigShape.islandEnabled(island))
+                return JSON.stringify({ error: "island is disabled: " + name });
             const calledPage = IslandState.calledPage(name);
             return JSON.stringify({
                 name: island.name,
@@ -91,8 +103,12 @@ ShellRoot {
             });
         }
 
+        // 0.522: a desativada some daqui tambem. A 14.4 diz, em letras,
+        // "so nao aparece nem responde a CLI" - se ela respondesse, um
+        // script acharia a island, mandaria chamar uma page e nada
+        // aconteceria na tela, sem erro nenhum.
         function list(): string {
-            const islands = Config.data.islands ?? [];
+            const islands = ConfigShape.enabledIslands(Config.data);
             return JSON.stringify(islands.map((island) => ({
                 name: island.name,
                 anchor: island.anchor ?? {},
@@ -140,6 +156,13 @@ ShellRoot {
         // here — decision 1e.3b: the called page sticks to that monitor
         // until it closes, it doesn't follow focus afterwards.
         function call(name: string, island: string) {
+            // 0.522: chamar uma page numa island desativada nao faz nada.
+            // O alvo e a island, entao a recusa da 14.4 vale aqui tambem
+            // - sem isto, a page seria empilhada numa island que nao esta
+            // na tela e o usuario veria um comando "funcionar" sem efeito
+            // nenhum, que e o pior tipo de silencio.
+            const target = Config.island(island);
+            if (target && !ConfigShape.islandEnabled(target)) return;
             IslandState.call(island, name, Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : "");
         }
 

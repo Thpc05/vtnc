@@ -54,10 +54,14 @@ cat >"$cfg/config.json" <<'JSON'
     { "name": "barra", "anchor": { "top": true, "left": true, "right": true },
       "offset": {"x":0,"y":0}, "size": {"w":40,"h":4}, "gap": 0, "layer": "top", "page": "bar" },
     { "name": "island1", "anchor": { "top": true }, "offset": {"x":0,"y":0},
-      "size": {"w":8,"h":3}, "gap": 0, "layer": "top", "page": "" }
+      "size": {"w":8,"h":3}, "gap": 0, "layer": "top", "page": "" },
+    { "name": "guardada", "anchor": { "bottom": true }, "offset": {"x":0,"y":0},
+      "size": {"w":8,"h":3}, "gap": 0, "layer": "top", "page": "bar", "enabled": false }
   ],
   "pages": { "bar": { "grid": {"cols":10,"rows":4}, "widgets": [] } },
-  "plugins": {} }
+  "plugins": {},
+  "hyprland": { "enabled": false, "keybinds": [
+      { "key": "SUPER + B", "commands": ["vtnc island barra call bar"], "enabled": true } ] } }
 JSON
 render "$here/islands-page-two.png"
 
@@ -69,7 +73,11 @@ echo "  que ainda não há nenhuma e que a nova aparece como uma bolinha no"
 echo "  topo da tela. Se esta tela estiver vazia ou só com o autohide, a"
 echo "  etapa não fez o que prometeu."
 echo
-echo "  islands-page-two.png — com duas islands. No lugar da frase deve"
-echo "  aparecer \"Next name: island2\", e cada painel deve ter o botão"
-echo "  \"remove\" ao lado do nome. A island1 está sem page de propósito:"
-echo "  é como uma recém-criada se parece no editor."
+echo "  islands-page-two.png — com três islands e os botões da 0.522."
+echo "  Cada painel deve ter, ao lado do nome: on/off, duplicate, rename"
+echo "  e remove. A \"guardada\" está desativada, e o painel dela inteiro"
+echo "  deve estar APAGADO — dá para ver de relance qual está fora da"
+echo "  tela, sem ler rótulo nenhum; ela continua editável, porque"
+echo "  desativar guarda tudo (14.4). A island1 está sem page de"
+echo "  propósito: é como uma recém-criada se parece, e o chip \"none\""
+echo "  da linha page deve estar aceso nela."

@@ -706,3 +706,30 @@ tres vezes cada). Sao esperas curtas demais para uma maquina ocupada, nao
 defeito do codigo medido, mas tambem nao e ruido que se deva ignorar: um
 teste que falha a toa treina a gente a ignorar teste. Vale alargar as
 esperas desses scripts num passo proprio.
+
+## 0.522 — o bloco 14
+
+`tests/cli/island-block14.sh` (22 medidas) roda contra shell viva porque a
+medida que importa e o que a 14.4 diz em letras: a desativada "nao aparece
+NEM RESPONDE A CLI". Uma desativada que ainda responde seria um script
+mandando chamar uma page, nada acontecendo na tela, e nenhum erro - o pior
+tipo de silencio.
+
+Mede tambem que renomear NAO reescreve os comandos dos keybinds, e que o
+aviso nao confunde "barraca" com "barra".
+
+O click-path ganhou dois passos: "duplicate" prova a cadeia inteira de uma
+vez, porque escreve uma island nova que e visivel de fora.
+
+### Um defeito que so o render pegou
+
+Com a linha de renomear aberta, o painel da island CORTAVA as linhas
+"page" e "autohide": 12 linhas por island bastavam ate essa linha existir,
+e ela acrescenta o campo, o aviso dos keybinds (que quebra em duas) e o
+nome da proxima copia. Como abrir ou nao e estado interno do widget e nao
+da config, de Settings.qml nao da para saber - entao reserva-se sempre o
+pior caso, 16 linhas. Sobra espaco quando fechado, que e o lado certo de
+errar: esconder controle nao e.
+
+Foi medido forcando `editing: true` na face, renderizando e olhando, nao
+por aritmetica.

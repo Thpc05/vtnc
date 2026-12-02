@@ -30,11 +30,23 @@ Rectangle {
     required property var setAutohide
     required property var setAutohideMode
     required property var remove
+    required property bool islandEnabled
+    required property var keybindsAtRisk
+    required property string copyName
+    required property var setEnabled
+    required property var duplicate
+    required property var rename
+    required property var clearPage
 
     color: "#262626"
     border.color: "#3a3a3a"
     border.width: 1
     radius: 4
+
+    // Desativada, o painel inteiro apaga. A island continua editavel —
+    // desativar guarda tudo (14.4) — mas tem de dar para ver de relance
+    // qual esta fora da tela, sem ler rotulo nenhum.
+    opacity: root.islandEnabled ? 1 : 0.55
 
     component Chip: Rectangle {
         id: chip
@@ -117,6 +129,32 @@ Rectangle {
             // uma janela que ja e um painel; aqui o segundo clique e no
             // mesmo lugar, e qualquer outro clique desiste.
             Chip {
+                label: root.islandEnabled ? "on" : "off"
+                active: root.islandEnabled
+                anchors.verticalCenter: parent.verticalCenter
+                onActivated: root.setEnabled(!root.islandEnabled)
+            }
+
+            Chip {
+                label: "duplicate"
+                anchors.verticalCenter: parent.verticalCenter
+                onActivated: root.duplicate()
+            }
+
+            Chip {
+                label: renameField.editing ? "cancel" : "rename"
+                active: renameField.editing
+                anchors.verticalCenter: parent.verticalCenter
+                onActivated: {
+                    renameField.editing = !renameField.editing;
+                    if (renameField.editing) {
+                        renameField.text = root.islandName;
+                        renameField.forceActiveFocus();
+                    }
+                }
+            }
+
+            Chip {
                 id: removeChip
                 property bool armed: false
                 label: armed ? "really remove?" : "remove"
@@ -133,6 +171,70 @@ Rectangle {
             // Sem isto, um "really remove?" esquecido na tela vira uma
             // armadilha: o proximo clique distraido apaga a island.
             Timer { id: disarm; interval: 4000; onTriggered: removeChip.armed = false }
+        }
+
+        // O aviso da decisao 14.1 aparece AO ABRIR o campo, e nao depois
+        // de renomear: avisar quando ja nao da para desistir nao e aviso,
+        // e noticia. A shell nao reescreve esses comandos sozinha — um
+        // comando e texto livre (7.5), e adivinhar dentro dele estragaria
+        // mais do que consertaria.
+        Column {
+            visible: renameField.editing
+            spacing: 4
+
+            Row {
+                spacing: 8
+
+                Rectangle {
+                    width: 180
+                    height: 24
+                    radius: 4
+                    color: "#1d1d1d"
+                    border.color: renameField.activeFocus ? "#3a6ea5" : "#3a3a3a"
+                    border.width: 1
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    TextInput {
+                        id: renameField
+                        property bool editing: false
+                        anchors.fill: parent
+                        anchors.margins: 5
+                        color: "white"
+                        font.pixelSize: 12
+                        selectByMouse: true
+                        onAccepted: {
+                            editing = false;
+                            root.rename(text);
+                        }
+                    }
+                }
+
+                Chip {
+                    label: "apply"
+                    active: true
+                    anchors.verticalCenter: parent.verticalCenter
+                    onActivated: {
+                        renameField.editing = false;
+                        root.rename(renameField.text);
+                    }
+                }
+            }
+
+            Text {
+                visible: root.keybindsAtRisk.length > 0
+                text: "⚠ these keybinds name \"" + root.islandName + "\" and will stop working: "
+                      + root.keybindsAtRisk.join(", ") + ". Edit them yourself after renaming."
+                color: "#c8a45a"
+                font.pixelSize: 10
+                width: 420
+                wrapMode: Text.WordWrap
+            }
+
+            Text {
+                text: "Next duplicate would be called: " + root.copyName
+                color: "#666666"
+                font.pixelSize: 10
+            }
         }
 
         Row {
@@ -204,6 +306,13 @@ Rectangle {
         Row {
             spacing: 8
             Text { text: "page:"; color: "#cccccc"; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
+            // Desvestir: de volta ao estado empty sem apagar a island. So
+            // existe desde a 0.522 — antes, vestir nao tinha volta.
+            Chip {
+                label: "none"
+                active: root.pageName === ""
+                onActivated: root.clearPage()
+            }
             Repeater {
                 model: root.pageNames
                 delegate: Chip {

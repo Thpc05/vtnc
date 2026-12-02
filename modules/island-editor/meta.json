@@ -114,6 +114,41 @@
             "name": "remove",
             "kind": "var",
             "doc": "Funcao () que apaga esta island pela CLI; a page que ela vestia fica."
+        },
+        {
+            "name": "islandEnabled",
+            "kind": "bool",
+            "doc": "Se esta island esta ativa; desativada guarda tudo e sai de cena (14.4)."
+        },
+        {
+            "name": "keybindsAtRisk",
+            "kind": "var",
+            "doc": "As teclas dos keybinds que citam o nome atual e quebram ao renomear."
+        },
+        {
+            "name": "copyName",
+            "kind": "string",
+            "doc": "O nome que a copia vai receber, mostrado antes de duplicar."
+        },
+        {
+            "name": "setEnabled",
+            "kind": "var",
+            "doc": "Funcao (bool) que ativa ou desativa esta island pela CLI."
+        },
+        {
+            "name": "duplicate",
+            "kind": "var",
+            "doc": "Funcao () que duplica a island ao lado, vestindo a mesma page."
+        },
+        {
+            "name": "rename",
+            "kind": "var",
+            "doc": "Funcao (novoNome) que renomeia a island pela CLI."
+        },
+        {
+            "name": "clearPage",
+            "kind": "var",
+            "doc": "Funcao () que desveste a island, de volta ao estado empty."
         }
     ]
 }

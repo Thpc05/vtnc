@@ -171,7 +171,7 @@ export function listIslands(config) {
 // refused, config.json stays untouched). 0.503 adds anchor/offset/size;
 // 0.504 adds gap — exactly what the Settings Islands page needs, nothing
 // more.
-export const ISLAND_SETTABLE_KEYS = ["page", "layer", "anchor", "offset", "size", "gap", "autohide", "autohideMode"];
+export const ISLAND_SETTABLE_KEYS = ["page", "layer", "anchor", "offset", "size", "gap", "autohide", "autohideMode", "enabled"];
 export const VALID_LAYERS = ["background", "bottom", "top", "overlay"];
 export const ANCHOR_EDGES = ["top", "bottom", "left", "right"];
 export const AUTOHIDE_MODES = ["always", "window", "fullscreen"];
@@ -245,6 +245,89 @@ export function defaultIsland(name) {
 // nome para ver uma island na tela; renomear vem depois, e e dele.
 // Procura o primeiro livre em vez de contar quantas existem, senao apagar
 // a island2 e criar outra devolveria um nome ja usado.
+// Desativada guarda tudo e so sai de cena (decisao 14.4). Ausente conta
+// como ligada, pela mesma razao que um plugin sem entrada conta como
+// habilitado: a island existe porque alguem a criou, e exigir um segundo
+// comando para ela aparecer faria toda island antiga sumir nesta versao.
+export function islandEnabled(island) {
+    return (island?.enabled ?? true) !== false;
+}
+
+export function enabledIslands(config) {
+    return listIslands(config).filter(islandEnabled);
+}
+
+// Duplicar muda SO o nome e a posicao (decisao 14.5): page, gatilhos e
+// configuracoes continuam iguais, apontando para as mesmas pages.
+//
+// O nome ganha "-copia" e, se ja houver uma copia, um numero - nao
+// "_copia", porque sublinhado nao passa na regra de segmento da 14.7.
+export function copyIslandName(config, name) {
+    const taken = new Set(listIslands(config).map((island) => island.name));
+    const base = `${name}-copia`;
+    if (!taken.has(base)) return base;
+    for (let n = 2; ; n += 1) {
+        const candidate = `${base}${n}`;
+        if (!taken.has(candidate)) return candidate;
+    }
+}
+
+// "procurando um lugar vazio proximo do original" (14.5). Lugar vazio aqui
+// e deslocamento livre: duas islands com a MESMA ancora e o MESMO
+// deslocamento se sobrepoem, e a 1c.6 diz que islands nao se sobrepoem.
+//
+// Desce no eixo que a ancora deixa livre - para quem esta preso em cima,
+// o caminho e para baixo - e anda de uma altura por vez, para a copia
+// encostar na original em vez de aparecer do outro lado da tela.
+export function freeOffsetNear(config, island) {
+    const anchor = island.anchor ?? {};
+    const size = island.size ?? { w: 1, h: 1 };
+    const base = island.offset ?? { x: 0, y: 0 };
+    const vertical = !anchor.left || !anchor.right || anchor.top || anchor.bottom;
+    const step = vertical
+        ? { x: 0, y: (size.h ?? 1) }
+        : { x: (size.w ?? 1), y: 0 };
+    // Uma ancora presa em baixo cresce para cima: somar iria para fora.
+    const sign = anchor.bottom && !anchor.top ? -1 : 1;
+
+    const occupied = new Set(listIslands(config)
+        .filter((other) => sameAnchor(other.anchor ?? {}, anchor))
+        .map((other) => `${(other.offset ?? {}).x ?? 0},${(other.offset ?? {}).y ?? 0}`));
+
+    for (let n = 1; n <= 64; n += 1) {
+        const candidate = {
+            x: (base.x ?? 0) + step.x * n * sign,
+            y: (base.y ?? 0) + step.y * n * sign,
+        };
+        if (!occupied.has(`${candidate.x},${candidate.y}`)) return candidate;
+    }
+    // 64 copias na mesma ancora: devolve o original em vez de girar para
+    // sempre. Sobrepostas, mas existentes e moviveis pela tela.
+    return { x: base.x ?? 0, y: base.y ?? 0 };
+}
+
+function sameAnchor(a, b) {
+    return ANCHOR_EDGES.every((edge) => !!a[edge] === !!b[edge]);
+}
+
+// Quais keybinds citam este nome. Renomear NAO reescreve os comandos do
+// usuario (decisao 14.1 manda "avisar", nao adivinhar): um comando e texto
+// livre (7.5), e trocar pedaco de string dentro dele acertaria o caso
+// facil e estragaria o dificil. Entao a shell aponta onde vai quebrar e
+// deixa a edicao com quem escreveu.
+export function keybindsMentioning(config, name) {
+    const keybinds = (config.hyprland ?? {}).keybinds ?? [];
+    return keybinds
+        .filter((bind) => (bind.commands ?? []).some((command) => mentionsIsland(command, name)))
+        .map((bind) => bind.key);
+}
+
+function mentionsIsland(command, name) {
+    // "island <nome>" como palavras inteiras: sem isto, renomear "bar"
+    // acusaria todo comando que cite "barra".
+    return new RegExp(`(^|\\s)island\\s+${name}(\\s|$)`).test(String(command ?? ""));
+}
+
 export function nextIslandName(config, prefix = "island") {
     const taken = new Set(listIslands(config).map((island) => island.name));
     for (let n = 1; ; n += 1) {
@@ -272,7 +355,7 @@ export function parseIslandSetValue(key, raw) {
     if (key === "gap") {
         return Number(raw);
     }
-    if (key === "autohide") {
+    if (key === "autohide" || key === "enabled") {
         if (raw === "true") return true;
         if (raw === "false") return false;
         return undefined;
@@ -452,8 +535,19 @@ export function validateIslandSet(key, value, config) {
         return `unknown key "${key}" for island set (try: ${ISLAND_SETTABLE_KEYS.join(", ")})`;
     }
 
+    // A string vazia e o estado em que uma island NASCE (0.521): sem page,
+    // desenhando o estado empty da 14.3. Antes da 0.522 ela so era
+    // alcancavel na criacao - `set page ""` era recusado, porque nenhuma
+    // page se chama assim - e o resultado era que vestir uma island nao
+    // tinha volta a nao ser apagando e criando de novo. Desvestir e uma
+    // operacao legitima, e agora ela existe.
     if (key === "page") {
+        if (value === "") return null;
         return findPage(config, value) ? null : `no such page: "${value}"`;
+    }
+
+    if (key === "enabled") {
+        return typeof value === "boolean" ? null : `invalid enabled: must be true or false`;
     }
 
     if (key === "layer") {
