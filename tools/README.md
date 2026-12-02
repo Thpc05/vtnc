@@ -70,3 +70,34 @@ hospedeiro, falha, e cai para o próximo livre.
 - `headless/hyprland.lua` — config descartável do aninhado.
 - `manual/` — roteiros para a tela do Theo, com config descartável, que
   devolvem os workspaces e o cursor no Ctrl-C.
+
+## O que o aninhado NAO prova (2026-12-02)
+
+O Theo levantou isto, e a medida deu razao a ele: *"nao da pra confiar
+tanto assim no aninhado, principalmente com testes visuais, ja que ele
+roda dentro de uma janela do hyprland"*.
+
+Ele rodava com **tres** saidas, nao duas. Alem das duas virtuais, o
+Hyprland aninhado ganha de graca uma saida chamada `WAYLAND-1` que E a
+janela dele dentro da sessao do Theo — medido em **1270x1428, escala 2**,
+num canto do espaco de telas. Nada impedia um teste de cair nela, com
+escala diferente da que ele pensava estar medindo e geometria que muda
+com a sessao. Ela agora entra `disabled` em
+`tools/headless/hyprland.lua`, e sobram so as duas virtuais.
+
+Isso conserta a geometria, e nao transforma o aninhado em tela real.
+Continuam fora do alcance dele:
+
+- **onde o compositor poe uma janela.** O aninhado roda a configuracao
+  PADRAO do Hyprland; o Theo roda a dele, com dwindle, gaps e regras
+  proprias. A mesma janela de Settings sai AZULEJADA no aninhado e
+  FLUTUANDO E CENTRADA na tela dele — medido nos dois. Um numero de
+  posicao tirado daqui nao descreve a maquina dele, e foi assim que a
+  0.525 relatou um "fora da tela" que nao existia.
+- **escala fracionaria**, que ele nao usa hoje mas um usuario usa.
+- **o que de fato aparece aceso**, porque ninguem olha para estas telas:
+  um render e um arquivo, e quem o olha sou eu, depois.
+
+A regra que sai disto: pergunta sobre **conteudo** se responde no
+aninhado; pergunta sobre **posicao, tamanho ou escala de janela** se
+responde na tela do Theo, pedida a ele a cada vez.

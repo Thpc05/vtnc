@@ -166,9 +166,20 @@ for _ in $(seq 1 50); do
 done
 
 # Settings opens with the shell, on whichever workspace is focused at that
-# moment — move it well out of the way, then park HEADLESS-1 on a
-# workspace of its own, so "a window exists" starts out false for real.
-ndispatch 'hl.dsp.focus({ workspace = 2 })'
+# moment — tirar HEADLESS-1 de cima dela, para "existe janela" começar
+# falso de verdade.
+#
+# O monitor é nomeado de novo aqui, e o workspace é um número novo, em vez
+# do 2. No Hyprland um workspace PERTENCE ao monitor onde foi criado, e
+# `focus({ workspace = 2 })` pula para o monitor dono dele — que até
+# 2026-12-02 por acaso era a HEADLESS-1 e deixou de ser quando a saída
+# da janela do aninhado foi desligada. O teste passava pela distribuição
+# de workspaces, não porque pedia o que queria.
+# Um numero so, num lugar so: o workspace de medida aparecia cravado em
+# dois sitios e eles sairam de sincronia na primeira vez que ele mudou.
+TEST_WS=98
+ndispatch 'hl.dsp.focus({ monitor = "HEADLESS-1" })'
+ndispatch "hl.dsp.focus({ workspace = $TEST_WS })"
 sleep 0.6 # past the 150ms settle + HoverCursor's first poll
 
 reserved_all() {
@@ -190,16 +201,17 @@ for m in json.load(sys.stdin):
 }
 read -r mon_x mon_y mon_w mon_h <<<"$(monitor_geometry)"
 
-workspace2_has_fullscreen() {
-    nhyprctl workspaces -j | python3 -c '
-import json, sys
+test_ws_has_fullscreen() {
+    nhyprctl workspaces -j | TEST_WS="$TEST_WS" python3 -c '
+import json, os, sys
+want = os.environ["TEST_WS"]
 for w in json.load(sys.stdin):
-    if w["name"] == "2":
+    if w["name"] == want:
         print(w["hasfullscreen"])
 '
 }
 
-# Toggles fullscreen on workspace 2's active window until hasfullscreen
+# Toggles fullscreen on the test workspace's active window until hasfullscreen
 # matches what's wanted — doesn't assume which way a single dispatch flips
 # it (see the kitty note above).
 ensure_fullscreen() {
@@ -211,9 +223,9 @@ ensure_fullscreen() {
         # happy, and kitty then goes fullscreen behind the test's back —
         # which hid the fullscreen-mode island and failed the window-mode
         # check for the wrong reason (coordinator).
-        if [[ "$(workspace2_has_fullscreen)" == "$want" ]]; then
+        if [[ "$(test_ws_has_fullscreen)" == "$want" ]]; then
             sleep 0.5
-            [[ "$(workspace2_has_fullscreen)" == "$want" ]] && return 0
+            [[ "$(test_ws_has_fullscreen)" == "$want" ]] && return 0
             continue
         fi
         if [[ "$want" == "True" ]]; then
