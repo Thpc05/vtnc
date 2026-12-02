@@ -70,7 +70,13 @@ if [[ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" || "$HYPRLAND_INSTANCE_SIGNATURE" ==
     exit 1
 fi
 
-VTNC_CONFIG_DIR="$cfg" QT_QPA_PLATFORM=wayland qs -p "$here" -n >"$work/qs.log" 2>&1 &
+# XDG_CONFIG_HOME vai para a SHELL também, e não só para a CLI acima.
+# Sem isto o HyprlandSync dela, que roda `vtnc hyprland generate` sozinho
+# quando config.hyprland muda, escrevia no ~/.config/hypr REAL do Theo e
+# recarregava a sessão dele. Aconteceu de verdade na 0.526, e o teste
+# passou do mesmo jeito — o alvo da escrita não era medido.
+XDG_CONFIG_HOME="$xdg" VTNC_CONFIG_DIR="$cfg" QT_QPA_PLATFORM=wayland \
+    qs -p "$here" -n >"$work/qs.log" 2>&1 &
 QS_PID=$!
 for _ in $(seq 1 60); do
     hyprctl clients -j 2>/dev/null | grep -q 'vtnc Settings' && break
@@ -103,5 +109,11 @@ check "e ela nasce CENTRADA, e não fora da tela" \
 check "e inteira dentro da tela, sem canto cortado" \
     "$(win "'dentro' if w[0]['at'][0] >= 0 and w[0]['at'][1] >= 0 and w[0]['at'][0]+w[0]['size'][0] <= 1920 and w[0]['at'][1]+w[0]['size'][1] <= 1080 else 'vazando'")" \
     "dentro"
+
+# E a prova de que a escrita ficou onde devia. Não é zelo: a primeira
+# versão deste teste escreveu no ~/.config/hypr real e passou.
+check "nada foi escrito fora do HOME descartável" \
+    "$(find "$xdg/hypr/vtnc" -newermt '-5 minutes' -name '*.lua' | wc -l | xargs test 3 -le && echo "escreveu lá" || echo "não escreveu lá")" \
+    "escreveu lá"
 
 exit $fail

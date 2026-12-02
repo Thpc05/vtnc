@@ -659,16 +659,29 @@ que ela pede e ignorado e ela ocupa a tela inteira — medido em 1878x1038
 numa tela de 1920x1080. Sem flutuar, nenhum tamanho que a shell escolha
 significa coisa alguma.
 
-E ela precisa de `center = true` junto do `float`: **flutuar nao
-posiciona**. Sem centrar, a janela nascia em 1275,-42 numa tela de
-1920x1080 — fora da tela, cortada em cima e a direita. A primeira versao
-desta etapa conferiu que ela flutuava e o tamanho, e nao a posicao, e foi
-assim que isso passou.
+Ela leva `center = true` junto do `float`, porque **flutuar nao
+posiciona**.
 
-Um aviso para quem for mexer nisto: `center` **nao aparece** numa
-varredura de strings do binario do Hyprland 0.57, e mesmo assim funciona.
-Nesta versao a lista de chaves de regra nao se levanta do binario — tem
-de ser testada.
+Vale contar como isso foi medido, porque quase virou uma conclusao
+errada. No compositor aninhado a janela nascia em 1275,-42 — fora da
+tela — e eu tomei isso por defeito. O Theo desconfiou e mandou medir na
+tela dele: la ela sai em 640,270, centro exato de 2560x1440, e sai assim
+**ate sem a regra**. O 1275,-42 era artefato do aninhado.
+
+A regra fica mesmo assim, e o motivo e o outro lado da mesma medida: "ate
+sem a regra" vale para a maquina do Theo, nao para uma instalacao limpa.
+No aninhado, que roda um Hyprland de configuracao padrao, a mesma janela
+e AZULEJADA em tela cheia. A regra e o que torna o comportamento igual
+para todo mundo.
+
+Dois avisos para quem for mexer nisto:
+
+- `center` **nao aparece** numa varredura de strings do binario do 0.57 e
+  funciona. Nesta versao a lista de chaves de regra nao se levanta do
+  binario, que e para onde o AGENTS.md manda enquanto o wiki devolve 404.
+- `hyprctl dispatch` **nao aplica** uma regra: ele so aceita dispatcher
+  ou funcao Lua, e devolve "expected a dispatcher". Para experimentar uma
+  regra, ela tem de entrar num arquivo de config e passar por um reload.
 
 A regra casa **classe E titulo**. Medido: toda janela do Quickshell se
 apresenta como `org.quickshell` — a do vtnc, a de qualquer outra

@@ -116,14 +116,24 @@ export function generateWindowsLua() {
         `    match = { class = "${SETTINGS_WINDOW_CLASS}", title = "${SETTINGS_WINDOW_TITLE}" },`,
         "",
         "    float = true,",
-        // Sem isto a janela nascia FORA DA TELA: medido em 1275,-42 numa
-        // tela de 1920x1080, cortada em cima e a direita. Flutuar nao
-        // posiciona — o 0.525 conferiu que ela flutuava e o tamanho, e
-        // nao a posicao, e foi assim que isso passou.
+        // Flutuar NAO posiciona, entao a posicao e dita aqui.
+        //
+        // O numero que me assustou — 1275,-42, fora da tela — era
+        // artefato do compositor aninhado, e o Theo desconfiou disso
+        // antes de mim. MEDIDO na tela real dele (2560x1440): a janela
+        // sai em 640,270, centro exato, e sai assim ate SEM esta regra.
+        //
+        // Ela fica porque "ate sem a regra" vale para a maquina dele e
+        // nao para uma instalacao limpa: no aninhado, que e um Hyprland
+        // de configuracao padrao, a mesma janela e AZULEJADA em tela
+        // cheia. A regra e o que torna o comportamento o mesmo para
+        // todo mundo.
         //
         // `center` nao aparece numa varredura de strings do binario do
-        // 0.57; descobri que ele existe testando. Vale como aviso: nesta
-        // versao, a lista de chaves de regra nao se levanta do binario.
+        // 0.57 e funciona assim mesmo. Vale como aviso para quem vier
+        // depois: nesta versao a lista de chaves de regra NAO se levanta
+        // do binario, que e para onde o AGENTS.md manda enquanto o wiki
+        // devolve 404. Tem de ser testada.
         "    center = true,",
         "})",
         "",
