@@ -3,6 +3,7 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import "./core/config-shape.mjs" as ConfigShape
 import "./core/face-schema.mjs" as FaceSchema
+import "./core/grid.mjs" as Grid
 import "./core"
 import "./island"
 import "./services"
@@ -120,6 +121,48 @@ ShellRoot {
                 autohide: ConfigShape.resolveAutohide(Config.data, island),
                 mirrors: IslandState.mirrorPagesFor(island.name),
             })));
+        }
+    }
+
+    // Os monitores (0.523). Este e o unico namespace cujo `list` conta
+    // algo que NAO esta no config.json: quais telas estao ligadas agora.
+    // Por isso ele e IPC e nao calculo da CLI — so a shell tem
+    // Quickshell.screens.
+    //
+    // A lista junta as duas coisas: o que esta ligado e o que esta
+    // configurado. Um monitor configurado e desligado aparece com
+    // `connected: false`, em vez de sumir: configurar a tela de casa
+    // estando no escritorio tem de funcionar, e sem isso o usuario
+    // escreveria uma configuracao que some da tela e pareceria perdida.
+    IpcHandler {
+        target: "monitor"
+
+        // `listed` e a lista que o usuario escreveu; `islands` e quem
+        // de fato aparece nesta tela depois da politica e do enabled.
+        // Os dois nomes sao diferentes de proposito: com um so, a tela
+        // nao teria como mostrar "voce bloqueou estas" ao lado de "estas
+        // estao aqui", que e exatamente o que o usuario precisa ver.
+        function _describe(name) {
+            const entry = ConfigShape.monitorEntry(Config.data, name);
+            return {
+                name: name,
+                connected: Quickshell.screens.some((screen) => screen.name === name),
+                factor: entry.factor,
+                policy: entry.policy,
+                listed: entry.islands,
+                islands: ConfigShape.islandsForMonitor(Config.data, name).map((i) => i.name),
+                cellPx: Grid.cellSizePx(Config.data, name),
+            };
+        }
+
+        function list(): string {
+            const live = Quickshell.screens.map((screen) => screen.name);
+            const names = [...new Set([...live, ...Object.keys(Config.data.monitors ?? {})])];
+            return JSON.stringify(names.map((name) => _describe(name)));
+        }
+
+        function get(name: string): string {
+            return JSON.stringify(_describe(name));
         }
     }
 

@@ -1,3 +1,4 @@
+import Quickshell
 import QtQuick
 import QtQuick.Window
 import "../core"
@@ -22,8 +23,8 @@ Window {
     color: "#1b1b1b"
 
     // The ten Settings pages (decision 8.1); Islands (0.503), Keybinds
-    // (0.507), Pages (0.508) and Plugins (0.517) are built, the rest still
-    // say so (vtnc.not-built).
+    // (0.507), Pages (0.508), Plugins (0.517) and Monitors (0.523) are
+    // built, the rest still say so (vtnc.not-built).
     readonly property var pageNames: [
         "Appearance", "Islands", "Pages", "Monitors", "Keybinds",
         "Services", "Plugins", "Dependencies", "Presets", "About",
@@ -130,6 +131,23 @@ Window {
                 grid: { cols: root.contentCols, rows: rows },
                 widgets: [
                     { module: "vtnc.plugins-editor", cell: { x: 0, y: 0, w: root.contentCols, h: rows } },
+                ],
+            };
+        }
+        if (name === "Monitors") {
+            // Altura: um cabecalho por tela, mais a lista de islands
+            // quando a politica a usa. A lista e um Flow, entao ela
+            // quebra em mais linhas conforme as islands crescem — tres
+            // por linha e o pior caso com os nomes automaticos.
+            const live = Quickshell.screens.length;
+            const configured = Object.keys(Config.data.monitors ?? {}).length;
+            const screens = Math.max(1, Math.max(live, configured));
+            const islandRows = Math.ceil(((Config.data.islands ?? []).length) / 3);
+            const rows = screens * (8 + islandRows);
+            return {
+                grid: { cols: root.contentCols, rows: rows },
+                widgets: [
+                    { module: "vtnc.monitors-editor", cell: { x: 0, y: 0, w: root.contentCols, h: rows } },
                 ],
             };
         }

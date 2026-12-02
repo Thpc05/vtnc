@@ -490,3 +490,69 @@ ligada, pelo mesmo motivo que um plugin sem entrada conta como habilitado
 uma island não tinha volta a não ser apagando e criando de novo. Uma page
 que não existe continua recusada — vazio é um estado, erro de digitação
 não é.
+
+## Os monitores (0.523)
+
+```
+vtnc monitor list                     telas ligadas + telas configuradas
+vtnc monitor DP-1 get                 uma só
+vtnc monitor DP-1 set factor 1.25     a célula fica mais fina nessa tela
+vtnc monitor DP-1 set policy only     all · block · only
+vtnc monitor DP-1 set islands '["barra"]'
+```
+
+Dois assuntos que estavam decididos desde o começo e que **ninguém podia
+escrever**: o fator de célula por tela (2c.1), lido por `core/grid.mjs`
+desde a 0.501 e escrito por nada no projeto, e a política de islands por
+tela (1c.4).
+
+### O fator
+
+A célula base global vezes este número, por tela — *"ajuste fino em cima
+da escala do Hyprland"* (2c.1). Islands e widgets continuam medidos em
+células, então o layout é o mesmo em qualquer tela; muda só quanto vale
+uma célula.
+
+É recusado fora de `0 < fator ≤ 4`. Zero some com a shell e negativo
+inverte a geometria — os dois irrecuperáveis sem editar o JSON à mão, que
+é o que esta etapa veio evitar. Acima de 4× uma island de 40 células não
+cabe em tela nenhuma que exista hoje.
+
+O botão da página anda de 0,05 e mostra o pixel resultante ao lado: o
+fator sozinho não quer dizer nada.
+
+### A política
+
+As três da 1c.4, palavra por palavra: *"mostrar todas as islands,
+bloquear as de sua escolha ou permitir apenas as de sua escolha"*. Três
+modos e **uma** lista, não duas — uma lista de bloqueio e outra de
+permissão ao mesmo tempo criariam um caso em que as duas discordam, e
+aquela tela não teria resposta.
+
+**Um monitor sem configuração aceita tudo.** É por isso que `monitors: {}`
+é o padrão: plugar uma tela nova não pode fazer a shell sumir dela até
+alguém configurar. Mesmo princípio da 4.3 para plugins — existir já é
+querer.
+
+A política e o `enabled` da island são **duas peneiras em sequência**, não
+uma escolha: `only dock` numa tela não religa uma dock que você desativou.
+
+Nomear uma island que não existe é recusado. Uma lista com um nome errado
+não avisa nada sozinha — ela simplesmente não faz o que você queria, e
+você procura o defeito em outro lugar.
+
+### O nome do monitor não é conferido
+
+De propósito. Configurar uma tela que não está ligada agora tem de
+funcionar, senão não dá para preparar o laptop para a mesa de casa sem
+estar nela. O `list` junta as duas coisas e marca `connected: false` em
+quem está configurado e desplugado, em vez de escondê-lo — uma
+configuração que some da tela parece perdida.
+
+`monitor list` é o único `list` do projeto que conta algo que **não** está
+no `config.json`, e por isso é IPC: só a shell tem `Quickshell.screens`.
+
+Ele devolve `listed` (a lista que você escreveu) e `islands` (quem de fato
+aparece ali, depois da política e do `enabled`) com nomes diferentes de
+propósito: com um só, a tela não teria como mostrar "você bloqueou estas"
+ao lado de "estas estão aqui".

@@ -27,7 +27,11 @@ Item {
                 // reserve zona exclusiva nem segure service nenhum - uma
                 // island invisivel que ainda empurra as janelas do usuario
                 // seria pior do que nenhuma.
-                model: ConfigShape.enabledIslands(root.configRef.data)
+                // 0.523: a politica por monitor (1c.4) entra aqui, no
+                // mesmo lugar em que a 0.522 pos o enabled, e pelo mesmo
+                // motivo — uma island que nao deve estar nesta tela nao e
+                // criada, entao tambem nao reserva espaco nela.
+                model: ConfigShape.islandsForMonitor(root.configRef.data, screenRoot.screen.name)
 
                 Island {
                     required property var modelData

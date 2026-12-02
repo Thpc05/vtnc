@@ -15,6 +15,7 @@ import {
     validatePageSet, parsePageSetValue, defaultPage,
     defaultIsland, nextIslandName, islandNameProblem,
     copyIslandName, freeOffsetNear, keybindsMentioning, islandEnabled,
+    parseMonitorSetValue, validateMonitorSet, defaultMonitorEntry,
     validateAutohideGlobalSet, parseAutohideGlobalValue, defaultAutohide,
     validateHyprlandSet, parseHyprlandSetValue, defaultHyprland,
 } from "../core/config-shape.mjs";
@@ -46,7 +47,7 @@ const VERBS = new Set(["set", "call", "get", "list", "end", "generate", "create"
 // divergiriam no dia em que um namespace novo entrasse, e a divergencia
 // so apareceria quando alguem publicasse um plugin com o nome novo.
 const NAMESPACES = new Set(RESERVED_NAMESPACES.filter((name) => name !== "help"));
-const NAMESPACES_WITH_VERBS = new Set(["island", "page", "service", "autohide", "hyprland", "plugin", "bank"]);
+const NAMESPACES_WITH_VERBS = new Set(["island", "page", "service", "autohide", "hyprland", "plugin", "bank", "monitor"]);
 
 // The shell's own source folder — one level up from cli/ — doubles as its
 // quickshell config name (vtnc-dev while developing, vtnc once installed),
@@ -69,24 +70,30 @@ way around. Ending a call is per-island, not per-page — it just pops
 whatever's on top ("island <name> end"); it lands back on the idle page by
 itself once the stack (up to 5 deep) empties.
 
-island set keys: page, layer, anchor, offset, size, gap, autohide, autohideMode
+island set keys: page, layer, anchor, offset, size, gap, autohide,
+                 autohideMode, enabled
   (anchor/offset/size take one JSON object argument; gap is one whole number
    of cells — never four sides, it only reserves on the anchored edge;
    autohide is true/false; autohideMode is one of always/window/fullscreen.
    autohide/autohideMode left unset on an island fall back to the global
-   autohide values below.)
+   autohide values below. 0.522: "enabled" e desativar, que guarda tudo e
+   so tira de cena (decisao 14.4) — diferente de delete, que apaga; e
+   "page" passou a aceitar "", o estado em que a island nasce, sem o qual
+   vestir uma island nao tinha volta.)
+
+monitor set keys: factor, policy, islands
+  (0.523. "factor" e o ajuste fino da celula naquela tela (2c.1): a celula
+   base global vezes este numero. "policy" e um de all, block, only
+   (1c.4), e "islands" e a lista que block/only usam, num argumento JSON.
+   Um monitor sem configuracao aceita todas as islands, para plugar uma
+   tela nova nao fazer a shell sumir dela. O nome do monitor nao e
+   conferido contra as telas ligadas: configurar um monitor desligado
+   agora tem de funcionar.)
 
 autohide set keys: enabled, mode, distance
   (global, not per-island: enabled/mode are the fallback for islands that
    don't set their own; distance (cells) is global-only, it also decides
    which of the two hide animations an island gets — see island/README.md)
-
-island set keys: page, layer, anchor, offset, size, gap, autohide,
-               autohideMode, enabled
-  (0.522: "enabled" e desativar, que guarda tudo e so tira de cena
-   (decisao 14.4) - diferente de delete, que apaga. "page" passou a
-   aceitar "" nesta etapa: e o estado em que a island nasce, e sem isso
-   vestir uma island nao tinha volta.)
 
 island rename/duplicate (0.522)
   (renomear NAO reescreve os comandos dos seus keybinds: ele lista quais
@@ -157,6 +164,11 @@ examples:
   vtnc hyprland list                current hyprland config, as JSON
   vtnc island create                a new island, with an automatic name
   vtnc island barra create          a new island called "barra"
+  vtnc monitor list                 screens that are on, with their settings
+  vtnc monitor DP-1 get             one monitor's settings
+  vtnc monitor DP-1 set factor 1.25 finer cells on that screen only
+  vtnc monitor DP-1 set policy only
+  vtnc monitor DP-1 set islands '["barra"]'
   vtnc island barra rename topo     renames it; names keybinds you must fix
   vtnc island barra duplicate       a copy beside it, wearing the same page
   vtnc island barra set enabled false   off-screen, everything kept
@@ -247,6 +259,43 @@ function cmdSetHyprland(args) {
     config.hyprland = { ...defaultHyprland(), ...config.hyprland, [key]: value };
     writeConfig(config);
     console.log(JSON.stringify(config.hyprland));
+}
+
+// `vtnc monitor <nome> set <chave> <valor>` (0.523).
+//
+// Dois assuntos que estavam decididos ha tempo sem ninguem poder
+// escreve-los: o fator de celula (2c.1), que `core/grid.mjs` le desde a
+// 0.501 e nada no projeto escrevia, e a politica de islands (1c.4).
+//
+// O nome do monitor NAO e conferido contra as telas ligadas, de
+// proposito: configurar um monitor desligado agora tem de funcionar,
+// senao nao da para preparar o laptop para a mesa de casa sem estar nela.
+// Um nome errado simplesmente nao casa com tela nenhuma, e a pagina
+// Monitors mostra isso pondo o que esta ligado ao lado do que esta
+// configurado.
+function cmdSetMonitor(name, args) {
+    const [key, rawValue] = args;
+    if (!name) {
+        console.error("vtnc: set needs a monitor name, e.g. vtnc monitor DP-1 set factor 1.25");
+        process.exit(1);
+    }
+    if (!key || rawValue === undefined) {
+        console.error("vtnc: set needs a key and a value, e.g. set factor 1.25");
+        process.exit(1);
+    }
+
+    const config = readConfig();
+    const value = parseMonitorSetValue(key, rawValue);
+    const error = validateMonitorSet(key, value, config);
+    if (error) {
+        console.error(`vtnc: ${error}`);
+        process.exit(1);
+    }
+
+    config.monitors = config.monitors ?? {};
+    config.monitors[name] = { ...defaultMonitorEntry(), ...(config.monitors[name] ?? {}), [key]: value };
+    writeConfig(config);
+    console.log(JSON.stringify(config.monitors[name]));
 }
 
 // `vtnc hyprland generate`: writes ~/.config/hypr/vtnc/keybinds.lua from
@@ -736,6 +785,10 @@ function cmdSet(namespace, name, args) {
     }
     if (namespace === "page") {
         cmdSetPage(name, args);
+        return;
+    }
+    if (namespace === "monitor") {
+        cmdSetMonitor(name, args);
         return;
     }
     console.error(`vtnc: set is not supported on namespace "${namespace}" yet`);

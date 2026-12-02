@@ -733,3 +733,34 @@ errar: esconder controle nao e.
 
 Foi medido forcando `editing: true` na face, renderizando e olhando, nao
 por aritmetica.
+
+## 0.523 — os monitores
+
+`tests/cli/monitors.sh` (17 medidas) roda contra shell viva por dois
+motivos. `monitor list` e o unico `list` do projeto que conta algo que
+NAO esta no config.json - quais telas estao ligadas agora - entao so a
+shell pode responde-lo. E a politica da 1c.4 so vale alguma coisa se a
+island sumir mesmo daquela tela; o aninhado tem tres monitores, o que
+torna isso mensuravel.
+
+Ele pega o nome da primeira tela do proprio `monitor list` em vez de
+escrever "HEADLESS-1" a mao: o nome e do compositor, nao nosso.
+
+`tests/cli/monitors-click-path.sh` roda no aninhado, e nao offscreen,
+porque a pagina se monta a partir de Quickshell.screens - sem compositor
+nao ha tela nenhuma para desenhar, e nao haveria o que clicar. Ele clica
+"only chosen" e DEPOIS a island: a segunda so existe na tela depois da
+primeira, entao os dois cliques juntos provam tambem que a tela reage ao
+que a CLI escreveu.
+
+### Dois defeitos que so o render pegou
+
+A linha de uma tela desligada ficava ILEGIVEL. `opacity` no painel o
+mistura com o fundo claro da Settings e clareia o texto ate ele quase
+sumir. Apagar o CONTEUDO em vez do painel resolve: ele desbota contra o
+painel escuro, que e o que se queria. O mesmo defeito estava na pagina
+Islands desde a 0.522, na island desativada, e foi corrigido junto.
+
+A ultima linha do painel saia cortada. A altura vinha de
+`body.implicitHeight`, e com um Flow dentro a implicita e calculada antes
+de ele quebrar as linhas. Passou a vir da altura real.

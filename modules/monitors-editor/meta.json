@@ -1,0 +1,25 @@
+{
+    "module": "monitors-editor",
+    "title": "Monitors editor",
+    "component": "MonitorsEditor.qml",
+    "services": [],
+    "defaultFace": "panel",
+    "placeable": false,
+    "defaultCell": { "w": 28, "h": 20 },
+    "provides": [
+        { "name": "monitors", "kind": "var",
+          "doc": "As telas: o que esta ligado agora somado ao que esta configurado." },
+        { "name": "islandNames", "kind": "var",
+          "doc": "Os nomes de todas as islands, para montar as listas de politica." },
+        { "name": "policies", "kind": "var",
+          "doc": "A lista fechada de politicas: all, block e only (1c.4)." },
+        { "name": "baseCell", "kind": "int",
+          "doc": "A celula base global em pixels, que o fator de cada tela multiplica." },
+        { "name": "nudgeFactor", "kind": "var",
+          "doc": "Funcao (tela, delta) que ajusta o fator de celula daquela tela." },
+        { "name": "setPolicy", "kind": "var",
+          "doc": "Funcao (tela, politica) que troca entre all, block e only." },
+        { "name": "toggleIsland", "kind": "var",
+          "doc": "Funcao (tela, island) que poe ou tira a island da lista da politica." }
+    ]
+}

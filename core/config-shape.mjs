@@ -180,6 +180,103 @@ export const AUTOHIDE_MODES = ["always", "window", "fullscreen"];
 // 12.4, the same closed-list pattern as ISLAND_SETTABLE_KEYS.
 export const AUTOHIDE_GLOBAL_KEYS = ["enabled", "mode", "distance"];
 
+// ---------------------------------------------------------------------
+// Monitores (0.523)
+//
+// Dois assuntos vivem aqui, e os dois ja estavam decididos ha tempo sem
+// ninguem poder escreve-los: o fator de celula por monitor (2c.1), que
+// `core/grid.mjs` le desde a 0.501 e nenhuma parte do projeto escrevia, e
+// a politica de islands por monitor (1c.4).
+
+export const MONITOR_SETTABLE_KEYS = ["factor", "policy", "islands"];
+
+// "Por padrao a island aparece em todos os monitores. Na pagina Monitors o
+// usuario escolhe entre mostrar todas as islands, bloquear as de sua
+// escolha ou permitir apenas as de sua escolha." (1c.4, palavra por
+// palavra.) Tres modos, e nao um par de listas: uma lista de bloqueio e
+// uma de permissao ao mesmo tempo criariam um caso em que as duas
+// discordam, e aquele monitor nao teria resposta.
+export const MONITOR_POLICIES = ["all", "block", "only"];
+
+export function defaultMonitorEntry() {
+    return { factor: 1.0, policy: "all", islands: [] };
+}
+
+export function monitorEntry(config, monitorName) {
+    const entry = (config.monitors ?? {})[monitorName];
+    return Object.assign(defaultMonitorEntry(), entry ?? {});
+}
+
+// Um monitor sem entrada aceita tudo, e e por isso que `monitors: {}` e o
+// padrao: plugar uma tela nova nao pode fazer a shell sumir dela ate
+// alguem configurar. O mesmo principio da 4.3 para plugins.
+export function islandAllowedOn(config, monitorName, islandName) {
+    const entry = monitorEntry(config, monitorName);
+    const listed = (entry.islands ?? []).includes(islandName);
+    if (entry.policy === "block") return !listed;
+    if (entry.policy === "only") return listed;
+    return true;
+}
+
+// O que uma tela recebe: as islands ativas (14.4) que a politica dela
+// deixa passar. E a unica funcao que o IslandManager precisa chamar.
+export function islandsForMonitor(config, monitorName) {
+    return enabledIslands(config)
+        .filter((island) => islandAllowedOn(config, monitorName, island.name));
+}
+
+export function parseMonitorSetValue(key, raw) {
+    if (key === "factor") return Number(raw);
+    if (key === "islands") {
+        try {
+            return JSON.parse(raw);
+        } catch (error) {
+            return undefined;
+        }
+    }
+    return raw; // policy: uma string da lista fechada
+}
+
+export function validateMonitorSet(key, value, config) {
+    if (!MONITOR_SETTABLE_KEYS.includes(key))
+        return `unknown key "${key}" for monitor set (try: ${MONITOR_SETTABLE_KEYS.join(", ")})`;
+
+    if (key === "factor") {
+        if (typeof value !== "number" || !Number.isFinite(value))
+            return `invalid factor: must be a number`;
+        // 2c.1 chama o fator de "ajuste fino em cima da escala do
+        // Hyprland". Um fator de 0 some com a shell e um negativo inverte
+        // a geometria - os dois sao irrecuperaveis sem editar o JSON, que
+        // e justamente o que esta etapa veio evitar. O teto nao e
+        // arbitrario: acima de 4x uma island de 40 celulas passa de
+        // qualquer tela que exista hoje.
+        if (value <= 0) return `invalid factor: must be greater than zero`;
+        if (value > 4) return `invalid factor: ${value} is beyond 4.0, which no screen can show`;
+        return null;
+    }
+
+    if (key === "policy") {
+        return MONITOR_POLICIES.includes(value)
+            ? null
+            : `invalid policy: "${value}" (must be one of: ${MONITOR_POLICIES.join(", ")})`;
+    }
+
+    if (key === "islands") {
+        if (!Array.isArray(value))
+            return `invalid islands: must be a JSON array of island names, e.g. ["barra"]`;
+        for (const name of value) {
+            if (typeof name !== "string") return `invalid islands: every entry must be a name`;
+            // Nomear uma island que nao existe e quase sempre erro de
+            // digitacao, e uma lista com um nome errado nao avisa nada
+            // sozinha: ela simplesmente nao faz o que o usuario queria.
+            if (!findIsland(config, name)) return `no such island: "${name}"`;
+        }
+        return null;
+    }
+
+    return null;
+}
+
 // What `vtnc hyprland set` accepts (0.507). Same closed-list pattern again:
 // "enabled" is the consent flag (decision 10.3b), "keybinds" replaces the
 // whole array in one shot, the same way anchor/offset/size travel as one

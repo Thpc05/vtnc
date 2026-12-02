@@ -1,0 +1,16 @@
+{"edge": "DecidesAbout", "from": "monitor-sem-config-aceita-tudo", "to": "island", "data": {}}
+{"edge": "DecidesAbout", "from": "monitor-sem-config-aceita-tudo", "to": "cli", "data": {}}
+{"edge": "DecidesAbout", "from": "monitor-sem-config-aceita-tudo", "to": "settings", "data": {}}
+{"edge": "DecidesAbout", "from": "monitor-sem-config-aceita-tudo", "to": "density", "data": {}}
+{"edge": "DecidesAbout", "from": "monitor-sem-config-aceita-tudo", "to": "grid", "data": {}}
+{"edge": "DecidesAbout", "from": "monitor-nao-e-conferido-contra-as-telas", "to": "cli", "data": {}}
+{"edge": "DecidesAbout", "from": "monitor-nao-e-conferido-contra-as-telas", "to": "settings", "data": {}}
+{"edge": "DecidesAbout", "from": "fator-de-celula-tem-limites", "to": "density", "data": {}}
+{"edge": "DecidesAbout", "from": "fator-de-celula-tem-limites", "to": "grid", "data": {}}
+{"edge": "DecidesAbout", "from": "fator-de-celula-tem-limites", "to": "cli", "data": {}}
+{"edge": "DecidesAbout", "from": "fator-de-celula-tem-limites", "to": "settings", "data": {}}
+{"edge": "DependsOn", "from": "monitor-sem-config-aceita-tudo", "to": "desativada-some-mas-responde-que-esta-off", "data": {}}
+{"edge": "DependsOn", "from": "monitor-nao-e-conferido-contra-as-telas", "to": "monitor-sem-config-aceita-tudo", "data": {}}
+{"edge": "StepImplements", "from": "0.523", "to": "monitor-sem-config-aceita-tudo", "data": {}}
+{"edge": "StepImplements", "from": "0.523", "to": "monitor-nao-e-conferido-contra-as-telas", "data": {}}
+{"edge": "StepImplements", "from": "0.523", "to": "fator-de-celula-tem-limites", "data": {}}

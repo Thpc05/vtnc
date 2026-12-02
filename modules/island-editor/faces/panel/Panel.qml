@@ -43,10 +43,6 @@ Rectangle {
     border.width: 1
     radius: 4
 
-    // Desativada, o painel inteiro apaga. A island continua editavel —
-    // desativar guarda tudo (14.4) — mas tem de dar para ver de relance
-    // qual esta fora da tela, sem ler rotulo nenhum.
-    opacity: root.islandEnabled ? 1 : 0.55
 
     component Chip: Rectangle {
         id: chip
@@ -112,6 +108,14 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: 10
         spacing: 6
+
+        // Desativada, o CONTEUDO apaga, e nao o painel: baixar a
+        // opacidade do painel o mistura com o fundo claro da Settings e
+        // clareia o texto ate ele quase sumir (medido na 0.523, no
+        // render da pagina Monitors). A island continua editavel —
+        // desativar guarda tudo (14.4) — mas tem de dar para ver de
+        // relance qual esta fora da tela, sem ler rotulo nenhum.
+        opacity: root.islandEnabled ? 1 : 0.55
 
         Row {
             spacing: 10
