@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Camada 4 da 0.521: a página Islands, nos dois estados que importam.
+#
+# O estado VAZIO é o ponto da etapa. Antes dela, "islands": [] deixava
+# aqui só o botão global de autohide, e a página parecia quebrada — a
+# config do Theo estava exatamente assim. Agora tem de dizer o que fazer.
+#
+# Dois renders: sem island nenhuma, e com duas, uma vestida e uma sem page.
+set -uo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+root="$(cd "$here/../.." && pwd)"
+cfg=$(mktemp -d)
+harness="$root/.islands-page-render-test.qml"
+own_nest=""
+
+cleanup() {
+    if [[ -n "$own_nest" ]]; then
+        "$root/tools/headless/nested.sh" stop "$own_nest" || true
+        rm -f "$own_nest"
+    fi
+    rm -f "$harness"
+    rm -rf "$cfg"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+case "$cfg" in /tmp/*) ;; *) echo "RECUSANDO — pasta não descartável" >&2; exit 1 ;; esac
+
+sed 's#\.\./\.\./settings#./settings#' "$here/settings-render.qml" >"$harness"
+
+if [[ -z "${NESTED_PID:-}" ]]; then
+    own_nest=$(mktemp)
+    "$root/tools/headless/nested.sh" start "$own_nest" || { echo "FAIL: compositor aninhado"; exit 1; }
+    # shellcheck disable=SC1090
+    source "$own_nest"
+fi
+
+render() { # $1 = saída
+    rm -f "$1"
+    VTNC_CONFIG_DIR="$cfg" VTNC_RENDER_OUT="$1" VTNC_RENDER_PAGE="Islands" \
+        timeout 40 env QT_QPA_PLATFORM=wayland qs -p "$harness" -n >/dev/null 2>&1
+    [[ -s "$1" ]] || { echo "FAIL: nada foi renderizado em $1"; exit 1; }
+}
+
+cat >"$cfg/config.json" <<'JSON'
+{ "cell": { "base": 8 }, "monitors": {}, "islands": [], "pages": {}, "plugins": {} }
+JSON
+render "$here/islands-page-empty.png"
+
+cat >"$cfg/config.json" <<'JSON'
+{ "cell": { "base": 8 }, "monitors": {},
+  "islands": [
+    { "name": "barra", "anchor": { "top": true, "left": true, "right": true },
+      "offset": {"x":0,"y":0}, "size": {"w":40,"h":4}, "gap": 0, "layer": "top", "page": "bar" },
+    { "name": "island1", "anchor": { "top": true }, "offset": {"x":0,"y":0},
+      "size": {"w":8,"h":3}, "gap": 0, "layer": "top", "page": "" }
+  ],
+  "pages": { "bar": { "grid": {"cols":10,"rows":4}, "widgets": [] } },
+  "plugins": {} }
+JSON
+render "$here/islands-page-two.png"
+
+echo "OK: dois renders da página Islands."
+echo
+echo "  islands-page-empty.png — o estado que a 0.521 veio resolver. Deve"
+echo "  mostrar o botão azul \"new island\" e, ao lado, a frase explicando"
+echo "  que ainda não há nenhuma e que a nova aparece como uma bolinha no"
+echo "  topo da tela. Se esta tela estiver vazia ou só com o autohide, a"
+echo "  etapa não fez o que prometeu."
+echo
+echo "  islands-page-two.png — com duas islands. No lugar da frase deve"
+echo "  aparecer \"Next name: island2\", e cada painel deve ter o botão"
+echo "  \"remove\" ao lado do nome. A island1 está sem page de propósito:"
+echo "  é como uma recém-criada se parece no editor."

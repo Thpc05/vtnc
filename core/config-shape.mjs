@@ -197,6 +197,62 @@ export function defaultPage() {
     return { grid: { cols: 10, rows: 4 }, widgets: [] };
 }
 
+// ---------------------------------------------------------------------
+// Criar uma island (0.521)
+//
+// Ate aqui uma island so existia se alguem a escrevesse no config.json a
+// mao: nem a CLI nem a Settings sabiam criar uma. Pages tinham `create`
+// desde a 0.508; islands, nao.
+
+// O nome de uma island e endereco: a CLI procura por ele (`vtnc island
+// <nome> ...`), e um keybind do usuario pode cita-lo. Por isso ele segue a
+// mesma regra de segmento que um id de plugin - minusculo, sem ponto, sem
+// espaco. Um nome com espaco funcionaria dentro do JSON e quebraria na
+// linha de comando, que e o pior dos dois mundos.
+const ISLAND_NAME = /^[a-z][a-z0-9-]*$/;
+
+export function islandNameProblem(name) {
+    if (!name) return "a island precisa de um nome";
+    if (!ISLAND_NAME.test(name))
+        return `"${name}" precisa ser minusculo, comecar com letra e usar so letras, numeros e hifen`;
+    return null;
+}
+
+// Uma island nova nasce ANCORADA E VISIVEL, nao solta no meio da tela.
+//
+// Sem page ela desenha o estado empty (decisao 14.3): a bolinha de 2x2, no
+// topo, onde da para ver e clicar. O `size` abaixo so passa a valer quando
+// o usuario escolher uma page - ate la ele esta guardado, nao aplicado.
+// Nascer invisivel seria pior do que nao criar: o usuario clica em "new",
+// nada acontece na tela, e ele conclui que o botao esta quebrado.
+//
+// `page: ""` e deliberado e nao e um buraco: escolher a page e o proximo
+// gesto do usuario, e adivinhar uma page existente aqui faria a island
+// nova aparecer vestida de outra coisa qualquer.
+export function defaultIsland(name) {
+    return {
+        name: name,
+        anchor: { top: true },
+        offset: { x: 0, y: 0 },
+        size: { w: 8, h: 3 },
+        gap: 0,
+        layer: "top",
+        page: "",
+    };
+}
+
+// O nome automatico da decisao 14.1. O usuario nao precisa inventar um
+// nome para ver uma island na tela; renomear vem depois, e e dele.
+// Procura o primeiro livre em vez de contar quantas existem, senao apagar
+// a island2 e criar outra devolveria um nome ja usado.
+export function nextIslandName(config, prefix = "island") {
+    const taken = new Set(listIslands(config).map((island) => island.name));
+    for (let n = 1; ; n += 1) {
+        const candidate = prefix + n;
+        if (!taken.has(candidate)) return candidate;
+    }
+}
+
 // anchor/offset/size travel through the CLI as a single JSON-encoded
 // argument (they're objects, not scalars like page/layer); this turns the
 // raw command-line string into the value validateIslandSet checks and

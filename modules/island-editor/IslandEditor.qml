@@ -75,6 +75,15 @@ Item {
         CliRunner.run(["island", islandName, "set", "page", value]);
     }
 
+    // Apagar a island (0.521). Como tudo nesta tela, nao faz nada por
+    // conta propria: e o mesmo comando que alguem digitaria.
+    //
+    // A confirmacao e da face, nao daqui: o module descreve, quem decide
+    // quando perguntar e a tela (3.4d).
+    function remove() {
+        CliRunner.run(["island", islandName, "delete"]);
+    }
+
     onFaceNameChanged: root.loadFace()
 
     // Qt.binding, nao o valor cru: as propriedades iniciais do setSource sao
@@ -102,7 +111,8 @@ Item {
             setLayer: Qt.binding(() => root.setLayer),
             setPage: Qt.binding(() => root.setPage),
             setAutohide: Qt.binding(() => root.setAutohide),
-            setAutohideMode: Qt.binding(() => root.setAutohideMode)
+            setAutohideMode: Qt.binding(() => root.setAutohideMode),
+            remove: Qt.binding(() => root.remove)
         });
     }
 

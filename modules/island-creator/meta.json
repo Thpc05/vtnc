@@ -1,0 +1,26 @@
+{
+    "module": "island-creator",
+    "title": "Island creator",
+    "component": "IslandCreator.qml",
+    "services": [],
+    "defaultFace": "panel",
+    "placeable": false,
+    "defaultCell": { "w": 28, "h": 2 },
+    "provides": [
+        {
+            "name": "count",
+            "kind": "int",
+            "doc": "Quantas islands existem agora, para a tela saber se esta vazia."
+        },
+        {
+            "name": "nextName",
+            "kind": "string",
+            "doc": "O nome automatico que a proxima island vai receber (decisao 14.1)."
+        },
+        {
+            "name": "create",
+            "kind": "var",
+            "doc": "Funcao () que cria uma island nova pela CLI, com o nome automatico."
+        }
+    ]
+}

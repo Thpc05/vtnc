@@ -13,6 +13,7 @@ import { ipcCall } from "./lib/ipc.js";
 import {
     findIsland, findPage, validateIslandSet, parseIslandSetValue,
     validatePageSet, parsePageSetValue, defaultPage,
+    defaultIsland, nextIslandName, islandNameProblem,
     validateAutohideGlobalSet, parseAutohideGlobalValue, defaultAutohide,
     validateHyprlandSet, parseHyprlandSetValue, defaultHyprland,
 } from "../core/config-shape.mjs";
@@ -79,6 +80,14 @@ autohide set keys: enabled, mode, distance
    don't set their own; distance (cells) is global-only, it also decides
    which of the two hide animations an island gets — see island/README.md)
 
+island create/delete (0.521)
+  (uma island nova nasce ancorada no topo, na camada "top" e SEM page, o
+   que a faz desenhar o estado empty da decisao 14.3: a bolinha de 2x2,
+   visivel e clicavel. Escolher a page e o gesto seguinte. Sem nome, o
+   nome e automatico (decisao 14.1) e a CLI o imprime. Apagar tira so a
+   island: a page continua, porque ela e reutilizavel (decisao 1b.3) e
+   pode estar vestida por outras.)
+
 page set keys: grid, widgets
   (0.508: os dois sao um argumento JSON so. "grid" e {"cols":N,"rows":N};
    "widgets" substitui a lista inteira, cada entrada
@@ -130,6 +139,9 @@ examples:
   vtnc hyprland set enabled true    consent: the shell starts writing/reloading
   vtnc hyprland set keybinds '[{"key":"SUPER + Return","commands":["kitty"],"enabled":true}]'
   vtnc hyprland list                current hyprland config, as JSON
+  vtnc island create                a new island, with an automatic name
+  vtnc island barra create          a new island called "barra"
+  vtnc island barra delete          removes it; the page it wore is kept
   vtnc page dashboard create        a new, empty page
   vtnc page dashboard set grid '{"cols":12,"rows":4}'
   vtnc page dashboard set widgets '[{"module":"vtnc.clock","cell":{"x":0,"y":0,"w":6,"h":2}}]'
@@ -295,6 +307,59 @@ function cmdDeletePage(name) {
     writeConfig(config);
     const orphaned = (config.islands ?? []).filter((i) => i.page === name).map((i) => i.name);
     console.log(JSON.stringify({ deleted: name, nowEmpty: orphaned }));
+}
+
+// `vtnc island <nome> create`: uma island nova (0.521).
+//
+// Ate a 0.521 uma island so existia se alguem a escrevesse no config.json
+// a mao - a Settings sabia editar islands e nao sabia fazer uma. Com
+// "islands": [] a pagina Islands mostrava so o botao global de autohide,
+// e a shell inteira parecia nao funcionar.
+//
+// Sem argumento, o nome e automatico (decisao 14.1) e a CLI o imprime,
+// porque e por ele que todo o resto se chama depois.
+function cmdCreateIsland(name) {
+    const config = readConfig();
+    const chosen = name || nextIslandName(config);
+    const problem = islandNameProblem(chosen);
+    if (problem) {
+        console.error(`vtnc: ${problem}`);
+        process.exit(1);
+    }
+    if (findIsland(config, chosen)) {
+        console.error(`vtnc: island already exists: ${chosen}`);
+        process.exit(1);
+    }
+    const island = defaultIsland(chosen);
+    config.islands = [...(config.islands ?? []), island];
+    writeConfig(config);
+    console.log(JSON.stringify(island));
+}
+
+// `vtnc island <nome> delete`: apaga a island.
+//
+// Ao contrario de `plugin delete` (0.514), aqui NAO ha nada mais para
+// apagar: uma island e uma entrada da lista e so isso. A page que ela
+// vestia continua existindo - ela e reutilizavel (decisao 1b.3) e pode
+// estar em outras islands - e apagar a page junto destruiria trabalho que
+// ninguem mandou destruir.
+//
+// Desativar, que guarda tudo e so tira da tela (decisao 14.4), e outro
+// verbo e outro passo. Aqui apaga mesmo.
+function cmdDeleteIsland(name) {
+    if (!name) {
+        console.error("vtnc: delete needs an island name, e.g. vtnc island barra delete");
+        process.exit(1);
+    }
+    const config = readConfig();
+    if (!findIsland(config, name)) {
+        console.error(`vtnc: no such island: ${name}`);
+        process.exit(1);
+    }
+    const gone = findIsland(config, name);
+    config.islands = (config.islands ?? []).filter((island) => island.name !== name);
+    writeConfig(config);
+    console.log(JSON.stringify({ deleted: name, wasWearing: gone.page ?? "" }));
 }
 
 // 0.517: o banco de extensoes. E o UNICO lugar da CLI que toca a rede, e
@@ -653,21 +718,21 @@ if (verb === "generate" && namespace !== "hyprland") {
     console.error(`vtnc: "generate" is only for the hyprland namespace`);
     process.exit(1);
 }
-// `create`/`delete` so existem no namespace page (0.508) — uma island nao se
-// cria nem se apaga pela CLI ainda, e dizer isso aqui e melhor do que deixar
-// a chamada morrer dentro do ipcCall.
 if ((verb === "refresh" || verb === "install") && namespace !== "bank") {
     console.error(`vtnc: "${verb}" is only for the bank namespace`);
     process.exit(1);
 }
-if (verb === "create" && namespace !== "page") {
-    console.error(`vtnc: "create" is only for the page namespace`);
+// `create` serve page (0.508) e island (0.521). Dizer isso aqui e melhor
+// do que deixar a chamada morrer la dentro do ipcCall com uma mensagem
+// sobre funcao inexistente.
+if (verb === "create" && namespace !== "page" && namespace !== "island") {
+    console.error(`vtnc: "create" is only for the page and island namespaces`);
     process.exit(1);
 }
-// `delete` serve page (0.508) e plugin (0.514) - e nos dois ele apaga, nao
-// esconde. Em plugin ele apaga tambem a pasta do disco.
-if (verb === "delete" && namespace !== "page" && namespace !== "plugin") {
-    console.error(`vtnc: "delete" is only for the page and plugin namespaces`);
+// `delete` serve page (0.508), plugin (0.514) e island (0.521) - e nos tres
+// ele apaga, nao esconde. Em plugin ele apaga tambem a pasta do disco.
+if (verb === "delete" && !["page", "plugin", "island"].includes(namespace)) {
+    console.error(`vtnc: "delete" is only for the page, plugin and island namespaces`);
     process.exit(1);
 }
 
@@ -696,10 +761,12 @@ case "generate":
     cmdGenerateHyprland();
     break;
 case "create":
-    cmdCreatePage(name);
+    if (namespace === "island") cmdCreateIsland(name);
+    else cmdCreatePage(name);
     break;
 case "delete":
     if (namespace === "plugin") cmdDeletePlugin(name);
+    else if (namespace === "island") cmdDeleteIsland(name);
     else cmdDeletePage(name);
     break;
 }

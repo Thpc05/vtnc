@@ -1,0 +1,15 @@
+{"edge": "DecidesAbout", "from": "island-nasce-ancorada-e-sem-page", "to": "island", "data": {}}
+{"edge": "DecidesAbout", "from": "apagar-island-nao-leva-a-page", "to": "island", "data": {}}
+{"edge": "DecidesAbout", "from": "island-nasce-ancorada-e-sem-page", "to": "cli", "data": {}}
+{"edge": "DecidesAbout", "from": "apagar-island-nao-leva-a-page", "to": "cli", "data": {}}
+{"edge": "DecidesAbout", "from": "island-nasce-ancorada-e-sem-page", "to": "settings", "data": {}}
+{"edge": "DecidesAbout", "from": "apagar-island-nao-leva-a-page", "to": "settings", "data": {}}
+{"edge": "DecidesAbout", "from": "nome-de-island-e-endereco", "to": "island", "data": {}}
+{"edge": "DecidesAbout", "from": "nome-de-island-e-endereco", "to": "cli", "data": {}}
+{"edge": "DecidesAbout", "from": "serie-0-52x-e-usar-sem-json", "to": "settings", "data": {}}
+{"edge": "DecidesAbout", "from": "serie-0-52x-e-usar-sem-json", "to": "cli", "data": {}}
+{"edge": "DependsOn", "from": "island-nasce-ancorada-e-sem-page", "to": "estado-empty", "data": {}}
+{"edge": "DependsOn", "from": "apagar-island-nao-leva-a-page", "to": "page-reutilizavel", "data": {}}
+{"edge": "StepImplements", "from": "0.521", "to": "island-nasce-ancorada-e-sem-page", "data": {}}
+{"edge": "StepImplements", "from": "0.521", "to": "nome-de-island-e-endereco", "data": {}}
+{"edge": "StepImplements", "from": "0.521", "to": "apagar-island-nao-leva-a-page", "data": {}}

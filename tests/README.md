@@ -675,3 +675,34 @@ A expressao `^\d{4}-\d{2}-\d{2}$` aceita "2026-13-01". Como as datas sao
 o que o Theo pos no lugar de fixar versao, elas sao a unica coisa que o
 usuario tem para saber o que esta baixando, e uma data impossivel ali nao
 serve nem para ordenar. A validacao passou a conferir se a data existe.
+
+## 0.521 — criar e apagar island
+
+`tests/cli/island-create.sh` (17 medidas) roda contra shell viva no
+aninhado, e nao contra o config.json, porque a pergunta desta etapa nao e
+"a CLI escreveu" - e "a island passou a existir PARA A SHELL". Uma island
+escrita no arquivo e ignorada ate o proximo arranque seria o mesmo
+defeito, com o teste passando.
+
+Ele mede tambem o que NAO acontece: apagar uma island nao leva junto a
+page que ela vestia.
+
+`tests/cli/island-create-click-path.sh` fecha o ultimo centimetro: emite o
+clicked do MouseArea de verdade dentro das faces de verdade. E mede a
+confirmacao - o primeiro clique em "remove" so troca o rotulo, e e o
+segundo que apaga. Um botao de apagar que apaga de primeira e o tipo de
+defeito que so aparece depois de ja ter custado alguma coisa.
+
+`tests/visual/islands-page-render.sh` desenha a pagina nos dois estados.
+O vazio e o ponto da etapa: antes dela, "islands": [] deixava ali so o
+botao de autohide.
+
+### A tomada completa e intermitente sob carga
+
+Rodando os 23 scripts de camada 3 em seguida, uma ou outra medida
+sensivel a tempo falha - as do autohide reagindo a janelas, e a da corrida
+de escrita do editor de Pages. Rodados sozinhos, todos passam (conferido
+tres vezes cada). Sao esperas curtas demais para uma maquina ocupada, nao
+defeito do codigo medido, mas tambem nao e ruido que se deva ignorar: um
+teste que falha a toa treina a gente a ignorar teste. Vale alargar as
+esperas desses scripts num passo proprio.

@@ -109,6 +109,11 @@
             "name": "setAutohideMode",
             "kind": "var",
             "doc": "Funcao (modo) que troca o modo de autohide desta island."
+        },
+        {
+            "name": "remove",
+            "kind": "var",
+            "doc": "Funcao () que apaga esta island pela CLI; a page que ela vestia fica."
         }
     ]
 }

@@ -41,17 +41,23 @@ Window {
         if (name === "Islands") {
             const islands = Config.data.islands ?? [];
             const rowsPerIsland = 12;
+            // 0.521: o criador entrou acima do botao global. Com zero
+            // islands ele e a unica coisa na pagina, e e exatamente por
+            // isso que ele existe - antes, "islands": [] deixava aqui so
+            // o botao de autohide e a pagina parecia quebrada.
+            const creatorRows = 4;
             const globalRows = 3;
             return {
-                grid: { cols: root.contentCols, rows: globalRows + islands.length * rowsPerIsland },
+                grid: { cols: root.contentCols, rows: creatorRows + globalRows + islands.length * rowsPerIsland },
                 widgets: [
+                    { module: "vtnc.island-creator", cell: { x: 0, y: 0, w: root.contentCols, h: creatorRows - 1 } },
                     // The one autohide knob that isn't per-island (decision
                     // 12.4): shown once, above every island's own editor.
-                    { module: "vtnc.autohide-settings", cell: { x: 0, y: 0, w: root.contentCols, h: globalRows - 1 } },
+                    { module: "vtnc.autohide-settings", cell: { x: 0, y: creatorRows, w: root.contentCols, h: globalRows - 1 } },
                     ...islands.map((island, index) => ({
                         module: "vtnc.island-editor",
                         islandName: island.name,
-                        cell: { x: 0, y: globalRows + index * rowsPerIsland, w: root.contentCols, h: rowsPerIsland - 1 },
+                        cell: { x: 0, y: creatorRows + globalRows + index * rowsPerIsland, w: root.contentCols, h: rowsPerIsland - 1 },
                     })),
                 ],
             };

@@ -369,3 +369,60 @@ cópia, não link, porque o usuário tem de poder mexer no que baixou e
 porque a remoção da 0.514 recusa seguir link para fora dali. Dali em
 diante ele é um plugin como qualquer outro, achado pela varredura de
 sempre. O banco não é um caminho paralelo de carga.
+
+## Criar e apagar island (0.521)
+
+```
+vtnc island create              uma island nova, com nome automático
+vtnc island barra create        uma island nova chamada "barra"
+vtnc island barra delete        apaga; a page que ela vestia fica
+```
+
+Até a 0.521 uma island só existia se alguém a escrevesse no `config.json`
+à mão. A Settings sabia editar islands e não sabia fazer uma, então uma
+instalação nova — com `"islands": []` — mostrava a página Islands com
+apenas o botão global de autohide, e a shell inteira parecia não
+funcionar.
+
+### Como uma island nova nasce
+
+Ancorada no topo, na camada `top`, e **sem page**. Sem page ela desenha o
+estado empty da decisão 14.3: a bolinha de 2×2, visível e clicável. É de
+propósito — escolher a page é o gesto seguinte do usuário, e adivinhar uma
+page existente faria a island nova aparecer vestida de outra coisa
+qualquer. O que não podia acontecer é ela nascer invisível: o usuário
+clica em "new island", nada muda na tela, e conclui que o botão quebrou.
+
+### O nome
+
+Sem argumento, o nome é automático (decisão 14.1) e a CLI o imprime — é
+por ele que todo o resto se chama depois. Ele segue a mesma regra de
+segmento que um id de plugin: minúsculo, começando por letra, só letras,
+números e hífen. Um nome com espaço funcionaria dentro do JSON e
+quebraria na linha de comando, que é o pior dos dois mundos.
+
+O nome automático procura o primeiro livre, e não conta quantas existem:
+apagar a `island2` e criar outra devolveria um nome já usado.
+
+### Apagar
+
+Ao contrário de `plugin delete` (0.514), aqui não há nada mais para
+apagar: uma island é uma entrada da lista e só isso. A **page continua
+existindo** — ela é reutilizável (1b.3) e pode estar vestida por outras
+islands; apagar a page junto destruiria trabalho que ninguém mandou
+destruir. A saída diz qual page a island vestia, para quem quiser limpar
+depois.
+
+Desativar, que guarda tudo e só tira da tela (decisão 14.4), é outro
+verbo e outro passo. Aqui apaga mesmo. Na tela, o botão pede confirmação
+trocando o próprio rótulo para "really remove?", e desarma sozinho em
+quatro segundos.
+
+### Um limite conhecido
+
+`vtnc island <nome> set page ""` é recusado, porque nenhuma page se chama
+`""`. Então, depois de vestir uma island, não há caminho de volta para o
+estado empty a não ser apagar e criar de novo. Não é defeito desta
+mudança — `set page` sempre foi assim — mas só agora passou a ser
+alcançável, porque só agora islands nascem sem page. Fica medido em
+`tests/unit/island-create.test.mjs` para a 0.522 resolver.

@@ -29,6 +29,7 @@ Rectangle {
     required property var setPage
     required property var setAutohide
     required property var setAutohideMode
+    required property var remove
 
     color: "#262626"
     border.color: "#3a3a3a"
@@ -100,11 +101,38 @@ Rectangle {
         anchors.margins: 10
         spacing: 6
 
-        Text {
-            text: root.islandName
-            color: "white"
-            font.pixelSize: 14
-            font.bold: true
+        Row {
+            spacing: 10
+
+            Text {
+                text: root.islandName
+                color: "white"
+                font.pixelSize: 14
+                font.bold: true
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            // Apagar pede confirmacao, e a confirmacao e o proprio botao
+            // trocando de rotulo. Um dialogo separado roubaria o foco de
+            // uma janela que ja e um painel; aqui o segundo clique e no
+            // mesmo lugar, e qualquer outro clique desiste.
+            Chip {
+                id: removeChip
+                property bool armed: false
+                label: armed ? "really remove?" : "remove"
+                active: armed
+                anchors.verticalCenter: parent.verticalCenter
+                onActivated: {
+                    if (!armed) { armed = true; disarm.restart(); return; }
+                    armed = false;
+                    disarm.stop();
+                    root.remove();
+                }
+            }
+
+            // Sem isto, um "really remove?" esquecido na tela vira uma
+            // armadilha: o proximo clique distraido apaga a island.
+            Timer { id: disarm; interval: 4000; onTriggered: removeChip.armed = false }
         }
 
         Row {
