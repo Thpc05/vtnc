@@ -116,6 +116,15 @@ export function generateWindowsLua() {
         `    match = { class = "${SETTINGS_WINDOW_CLASS}", title = "${SETTINGS_WINDOW_TITLE}" },`,
         "",
         "    float = true,",
+        // Sem isto a janela nascia FORA DA TELA: medido em 1275,-42 numa
+        // tela de 1920x1080, cortada em cima e a direita. Flutuar nao
+        // posiciona — o 0.525 conferiu que ela flutuava e o tamanho, e
+        // nao a posicao, e foi assim que isso passou.
+        //
+        // `center` nao aparece numa varredura de strings do binario do
+        // 0.57; descobri que ele existe testando. Vale como aviso: nesta
+        // versao, a lista de chaves de regra nao se levanta do binario.
+        "    center = true,",
         "})",
         "",
     ].join("\n");

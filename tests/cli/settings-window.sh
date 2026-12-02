@@ -94,4 +94,14 @@ check "e ela ocupa cerca de metade da tela, não a tela inteira" \
 check "o tamanho pedido passou a valer: ela não é mais do tamanho do monitor" \
     "$(win "'cabe' if w[0]['size'][0] < 1800 else 'tela cheia (%d)' % w[0]['size'][0]")" "cabe"
 
+# Flutuar NÃO posiciona. A primeira versão desta etapa conferiu só
+# `floating` e `size`, e a janela nascia em 1275,-42 — fora da tela,
+# cortada em cima e à direita. O Theo cutucou e a medida apareceu.
+check "e ela nasce CENTRADA, e não fora da tela" \
+    "$(win "'centrada' if abs(w[0]['at'][0] + w[0]['size'][0]//2 - 960) < 40 and abs(w[0]['at'][1] + w[0]['size'][1]//2 - 540) < 40 else 'em %d,%d' % tuple(w[0]['at'])")" \
+    "centrada"
+check "e inteira dentro da tela, sem canto cortado" \
+    "$(win "'dentro' if w[0]['at'][0] >= 0 and w[0]['at'][1] >= 0 and w[0]['at'][0]+w[0]['size'][0] <= 1920 and w[0]['at'][1]+w[0]['size'][1] <= 1080 else 'vazando'")" \
+    "dentro"
+
 exit $fail

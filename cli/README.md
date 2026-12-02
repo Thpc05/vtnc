@@ -659,6 +659,17 @@ que ela pede e ignorado e ela ocupa a tela inteira — medido em 1878x1038
 numa tela de 1920x1080. Sem flutuar, nenhum tamanho que a shell escolha
 significa coisa alguma.
 
+E ela precisa de `center = true` junto do `float`: **flutuar nao
+posiciona**. Sem centrar, a janela nascia em 1275,-42 numa tela de
+1920x1080 — fora da tela, cortada em cima e a direita. A primeira versao
+desta etapa conferiu que ela flutuava e o tamanho, e nao a posicao, e foi
+assim que isso passou.
+
+Um aviso para quem for mexer nisto: `center` **nao aparece** numa
+varredura de strings do binario do Hyprland 0.57, e mesmo assim funciona.
+Nesta versao a lista de chaves de regra nao se levanta do binario — tem
+de ser testada.
+
 A regra casa **classe E titulo**. Medido: toda janela do Quickshell se
 apresenta como `org.quickshell` — a do vtnc, a de qualquer outra
 configuracao que a pessoa rode, a da 0.4. Uma regra so pela classe
