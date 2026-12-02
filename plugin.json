@@ -1,6 +1,6 @@
 {
     "id": "vtnc",
-    "version": "0.524.0",
+    "version": "0.525.0",
     "pluginApi": 1,
     "author": "Thpc",
     "description": "The shell's own modules, faces and services.",

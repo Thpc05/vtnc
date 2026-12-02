@@ -1,0 +1,10 @@
+{"edge": "DecidesAbout", "from": "settings-flutua-e-ocupa-meia-tela", "to": "settings", "data": {}}
+{"edge": "DecidesAbout", "from": "settings-flutua-e-ocupa-meia-tela", "to": "screen-decoration", "data": {}}
+{"edge": "DecidesAbout", "from": "settings-flutua-e-ocupa-meia-tela", "to": "hyprland-integration", "data": {}}
+{"edge": "DecidesAbout", "from": "settings-flutua-e-ocupa-meia-tela", "to": "cli", "data": {}}
+{"edge": "DecidesAbout", "from": "settings-grade-segue-a-janela", "to": "settings", "data": {}}
+{"edge": "DecidesAbout", "from": "settings-grade-segue-a-janela", "to": "grid", "data": {}}
+{"edge": "DecidesAbout", "from": "settings-grade-segue-a-janela", "to": "cell", "data": {}}
+{"edge": "DependsOn", "from": "settings-grade-segue-a-janela", "to": "settings-flutua-e-ocupa-meia-tela", "data": {}}
+{"edge": "StepImplements", "from": "0.525", "to": "settings-flutua-e-ocupa-meia-tela", "data": {}}
+{"edge": "StepImplements", "from": "0.525", "to": "settings-grade-segue-a-janela", "data": {}}

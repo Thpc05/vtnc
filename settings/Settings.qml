@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Window
 import "../core"
 import "../page"
+import "../core/settings-layout.mjs" as SettingsLayout
 
 // The Settings: a plain Hyprland window, not a layer-shell surface
 // (decision 1d.6) — it follows normal app placement and dies on
@@ -16,9 +17,31 @@ import "../page"
 Window {
     id: root
 
+    // O titulo NAO e enfeite: e a metade util da regra de janela que o
+    // vtnc escreve para o Hyprland. Toda janela do Quickshell se
+    // apresenta como `org.quickshell` — a do vtnc, a de outra
+    // configuracao qualquer, a da 0.4 — entao a regra casa classe E
+    // titulo, e mudar esta linha solta a regra sem aviso nenhum.
+    // Ver SETTINGS_WINDOW_TITLE em core/hyprland-lua.mjs.
     title: "vtnc Settings"
-    width: 720
-    height: 480
+
+    // Metade da tela, e nao 720x480 cravado. O numero antigo nunca
+    // valeu: a Settings e janela comum e nao camada (1d.6), entao o
+    // Hyprland a AZULEJAVA em tela cheia e o tamanho pedido era
+    // ignorado — medido em 1878x1038 numa tela de 1920x1080. Agora a
+    // regra de janela a faz flutuar, e so por isso este numero passa a
+    // significar alguma coisa.
+    //
+    // 0.7 de cada lado da ~metade da AREA, que foi o pedido. Os tetos
+    // existem porque numa ultrawide 70% da largura e uma janela
+    // inutilizavel. Tudo isto e para regular depois: ate a estilizacao
+    // existir, nao da para saber quanto espaco a Settings realmente
+    // precisa.
+    readonly property real screenW: root.screen ? root.screen.width : 1920
+    readonly property real screenH: root.screen ? root.screen.height : 1080
+    width: Math.round(Math.max(720, Math.min(root.screenW * 0.7, 1280)))
+    height: Math.round(Math.max(480, Math.min(root.screenH * 0.7, 900)))
+
     visible: true
     color: "#1b1b1b"
 
@@ -36,7 +59,24 @@ Window {
     // doesn't apply here; this is just a convenient unit for laying out
     // fixed-size panels inside an ordinary window.
     readonly property real cellPx: 20
-    readonly property int contentCols: 28
+
+    // A grade de conteudo SEGUE a janela, em vez de ser 28 cravado.
+    //
+    // Era esse o buraco que aparecia como "sobra um espacao a direita":
+    // 28 celulas x 20 px dao 560 px fixos, e com a janela esticada pelo
+    // tiler o painel continuava com 560 e o resto ficava vazio. Agora o
+    // painel ocupa a janela em qualquer tamanho.
+    readonly property int contentCols:
+        Math.max(20, Math.floor((root.width - sidebar.width) / root.cellPx))
+
+    // Quais paginas pedem duas colunas: as que tem MUITOS paineis
+    // independentes. Numa pagina de painel unico, duas colunas nao fazem
+    // nada — o painel teria de se dividir por dentro, que e outro
+    // assunto.
+    function panelColumnsFor(name) {
+        const wanted = name === "Islands" ? SettingsLayout.MAX_PANEL_COLUMNS : 1;
+        return SettingsLayout.panelColumns(root.contentCols, wanted);
+    }
 
     function pageConfigFor(name) {
         if (name === "Islands") {
@@ -55,18 +95,26 @@ Window {
             // o botao de autohide e a pagina parecia quebrada.
             const creatorRows = 4;
             const globalRows = 3;
+            // O criador e o botao global ficam de LARGURA INTEIRA, acima
+            // das colunas: os dois valem para a pagina toda, e um deles
+            // numa coluna pareceria pertencer as islands daquele lado.
+            const header = creatorRows + globalRows;
+            const packed = SettingsLayout.packColumns(
+                islands.map((island) => ({
+                    widget: { module: "vtnc.island-editor", islandName: island.name },
+                    rows: rowsPerIsland,
+                })),
+                root.panelColumnsFor("Islands"),
+                header,
+                root.contentCols);
             return {
-                grid: { cols: root.contentCols, rows: creatorRows + globalRows + islands.length * rowsPerIsland },
+                grid: { cols: root.contentCols, rows: packed.rows },
                 widgets: [
                     { module: "vtnc.island-creator", cell: { x: 0, y: 0, w: root.contentCols, h: creatorRows - 1 } },
                     // The one autohide knob that isn't per-island (decision
                     // 12.4): shown once, above every island's own editor.
                     { module: "vtnc.autohide-settings", cell: { x: 0, y: creatorRows, w: root.contentCols, h: globalRows - 1 } },
-                    ...islands.map((island, index) => ({
-                        module: "vtnc.island-editor",
-                        islandName: island.name,
-                        cell: { x: 0, y: creatorRows + globalRows + index * rowsPerIsland, w: root.contentCols, h: rowsPerIsland - 1 },
-                    })),
+                    ...packed.widgets,
                 ],
             };
         }

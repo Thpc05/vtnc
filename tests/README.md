@@ -801,3 +801,22 @@ de duas linhas para DEZ, e a ultima fileira saia para fora do painel. O
 orcamento de altura foi corrigido (`ROLE_ROWS`). Trinta e oito fichas em
 fila continua sendo um controle ruim — isso e problema declarado da
 0.525, que tem o mesmo em maior escala.
+
+## 0.525 — a janela e as colunas
+
+`tests/cli/settings-window.sh` (6 medidas) mede o tamanho da janela pelo
+**compositor**, e nao pelo QML. A diferenca nao e detalhe: a Settings e
+janela comum de Hyprland e nao camada (1d.6), entao ate aqui o compositor
+a azulejava e o `width: 720` dela era simplesmente ignorado — 1878x1038
+numa tela de 1920x1080. Um teste que perguntasse o tamanho ao QML teria
+lido 720 e passado, com a janela ocupando a tela inteira.
+
+Ele usa `NESTED_HYPR_CONFIG`, porque o config compartilhado do aninhado
+de proposito nao puxa os arquivos que o vtnc gera — a mesma necessidade
+que a 0.507 teve. As regras saem da CLI num `XDG_CONFIG_HOME`
+descartavel, nunca no do Theo.
+
+`tests/unit/settings-layout.test.mjs` cobre o empacotamento em colunas. A
+medida que mais importa e que a altura devolvida e a coluna MAIS ALTA e
+nao a soma: errar isso faria a pagina reservar o dobro da altura e rolar
+sem precisar, que e o oposto do que as colunas vieram fazer.

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { hyprParentDir, hyprVtncDir, hyprKeybindsFile, hyprInitFile } from "./hyprland-paths.js";
-import { generateKeybindsLua, generateInitLua } from "../../core/hyprland-lua.mjs";
+import { hyprParentDir, hyprVtncDir, hyprKeybindsFile, hyprInitFile, hyprWindowsFile } from "./hyprland-paths.js";
+import { generateKeybindsLua, generateInitLua, generateWindowsLua } from "../../core/hyprland-lua.mjs";
 import { defaultHyprland } from "../../core/config-shape.mjs";
 
 // Writes ~/.config/hypr/vtnc/keybinds.lua and reloads Hyprland (decisions
@@ -35,6 +35,10 @@ export function syncHyprlandFiles(config) {
     // que o hyprland.lua do usuario nomeia, e e o que deixa o vtnc ganhar
     // outros arquivos sem ele reeditar nada (7.6).
     writeFileSync(hyprInitFile(), generateInitLua());
+    // As regras de janela (0.525). Vao pelo mesmo caminho e pelo mesmo
+    // portao de consentimento dos keybinds: nada e escrito sem
+    // `hyprland.enabled`.
+    writeFileSync(hyprWindowsFile(), generateWindowsLua());
 
     try {
         execFileSync("hyprctl", ["reload"], { encoding: "utf8" });

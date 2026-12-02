@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
     defaultHyprland, validateHyprlandSet, parseHyprlandSetValue,
 } from "../../core/config-shape.mjs";
-import { managedKeys, enabledKeybinds, generateKeybindsLua, generateInitLua, VTNC_LUA_PARTS } from "../../core/hyprland-lua.mjs";
+import { managedKeys, enabledKeybinds, generateKeybindsLua, generateInitLua, generateWindowsLua, VTNC_LUA_PARTS } from "../../core/hyprland-lua.mjs";
 
 test("defaultHyprland starts with consent off and no keybinds", () => {
     assert.deepEqual(defaultHyprland(), { enabled: false, keybinds: [] });
@@ -110,8 +110,27 @@ test("generateInitLua requires every part vtnc generates, and carries the warnin
     }
 });
 
-test("generateInitLua names keybinds today, and nothing the generator doesn't write", () => {
-    assert.deepEqual(VTNC_LUA_PARTS, ["keybinds"]);
+test("o init puxa exatamente as partes que o gerador escreve, e nenhuma a mais", () => {
+    // 0.525: as regras de janela entraram atras dos keybinds. A medida
+    // nao e "sao estas duas" — e que a lista e o arquivo nao podem
+    // divergir: um `require` de um arquivo que ninguem escreve derruba o
+    // config do Hyprland inteiro no arranque, e um arquivo escrito que
+    // ninguem puxa simplesmente nao faz nada e ninguem descobre.
+    assert.deepEqual(VTNC_LUA_PARTS, ["keybinds", "windows"]);
     const required = [...generateInitLua().matchAll(/require\("vtnc\/([a-z-]+)"\)/g)].map((m) => m[1]);
     assert.deepEqual(required, VTNC_LUA_PARTS);
+});
+
+test("0.525: a regra de janela casa classe E titulo, nunca a classe sozinha", () => {
+    // Toda janela do Quickshell se apresenta como `org.quickshell` — a do
+    // vtnc, a de outra configuracao qualquer, a da 0.4 que ainda esta
+    // instalada. So pela classe, esta regra flutuaria programas que nao
+    // sao nossos.
+    const lua = generateWindowsLua();
+    assert.match(lua, /class = "org\.quickshell", title = "vtnc Settings"/);
+    assert.match(lua, /float = true/);
+    assert.match(lua, /DO NOT EDIT BY HAND/);
+    // E o aviso deste arquivo fala deste arquivo: um aviso que mandasse
+    // editar os keybinds para mudar uma regra de janela ensinaria errado.
+    assert.doesNotMatch(lua, /Keybinds page/);
 });

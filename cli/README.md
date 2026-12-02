@@ -642,3 +642,26 @@ imagem, e recusar impediria configurar o tema antes de gerar.
 Limpar um token **apaga a chave** em vez de guardar `""`. A subarvore
 guarda as excecoes; uma chave vazia seria uma excecao que nao e excecao,
 e se acumularia em 38 por modo com o usuario experimentando.
+
+## As regras de janela (0.525)
+
+O vtnc passou a gerar um segundo arquivo ao lado dos keybinds:
+`~/.config/hypr/vtnc/windows.lua`. Ele nao tem comando proprio — sai
+junto do `vtnc hyprland generate`, pelo mesmo portao de consentimento
+(10.3b): nada e escrito sem `hyprland.enabled`.
+
+E a prova de que a 7.6 funciona: o `init.lua` passou a puxa-lo sozinho, e
+quem colou `pcall(require, "vtnc")` no hyprland.lua nao reeditou nada.
+
+Hoje ha uma regra so, e ela e **necessaria**, nao gosto. A Settings e
+janela comum e nao camada (1d.6), entao o Hyprland a azuleja: o tamanho
+que ela pede e ignorado e ela ocupa a tela inteira — medido em 1878x1038
+numa tela de 1920x1080. Sem flutuar, nenhum tamanho que a shell escolha
+significa coisa alguma.
+
+A regra casa **classe E titulo**. Medido: toda janela do Quickshell se
+apresenta como `org.quickshell` — a do vtnc, a de qualquer outra
+configuracao que a pessoa rode, a da 0.4. Uma regra so pela classe
+flutuaria janelas que nao sao nossas, que e exatamente o dano que a 10.3
+proibe. O titulo "vtnc Settings" virou, por isso, parte do contrato:
+muda-lo solta a regra sem aviso nenhum.

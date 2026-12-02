@@ -29,3 +29,10 @@ export function hyprKeybindsFile() {
 export function hyprInitFile() {
     return join(hyprVtncDir(), "init.lua");
 }
+
+// As regras de janela (0.525). O segundo arquivo gerado atras do init, e
+// a prova de que a 7.6 funciona: o usuario nao reeditou o hyprland.lua
+// dele para isto aparecer.
+export function hyprWindowsFile() {
+    return join(hyprVtncDir(), "windows.lua");
+}
