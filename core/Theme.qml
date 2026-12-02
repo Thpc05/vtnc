@@ -40,6 +40,11 @@ QtObject {
         root.mode === "dark" ? "light" : "dark")
 
     function color(token) {
+        // O magenta berrante continua ESCRITO AQUI, e e o unico lugar
+        // do QML onde uma cor escrita a mao e a resposta certa: ele e o
+        // aviso de que alguem pediu um token que nao existe. Cair num
+        // token real esconderia o erro, e cair em `error` o esconderia
+        // melhor ainda, porque vermelho parece intencional.
         return root.colors[token] ?? "#ff00ff";
     }
 

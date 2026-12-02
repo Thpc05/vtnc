@@ -287,8 +287,8 @@ PanelWindow {
             anchors.fill: parent
             visible: !root.hasPage
             radius: Math.min(width, height) / 2
-            color: "#3a3a3a"
-            border.color: "#6a6a6a"
+            color: Theme.color("surfaceContainerHighest")
+            border.color: Theme.color("outline")
             border.width: 1
         }
 
@@ -314,12 +314,18 @@ PanelWindow {
             width: 16
             height: 16
             radius: 8
-            color: "#80000000"
+            // O unico lugar da shell com transparencia: o x do popup
+            // fica sobre o conteudo da page, entao ele precisa de um
+            // veu, nao de uma cor solida. O `scrim` e o token do M3
+            // para exatamente isso; a opacidade entra por Qt.alpha, e
+            // nao escrita no hexadecimal, para a cor continuar vindo do
+            // tema.
+            color: Qt.alpha(Theme.color("scrim"), 0.5)
 
             Text {
                 anchors.centerIn: parent
                 text: "×"
-                color: "white"
+                color: Theme.color("overSurface")
                 font.pixelSize: 12
             }
 

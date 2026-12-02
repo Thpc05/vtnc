@@ -48,7 +48,7 @@ read_theme() {
 
 # ------------------------------- antes de gerar: o estado de instalação nova
 check "sem matugen.json, o singleton diz que não foi gerado" "$(read_theme generated)" "false"
-check "e mesmo assim entrega os 38 tokens" "$(read_theme count)" "38"
+check "e mesmo assim entrega os 42 tokens" "$(read_theme count)" "42"
 check "com a cor de reserva, e não vazio" "$(read_theme primary)" "#99ccfa"
 
 # ------------------------------------------- a CLI escreve, a shell lê
@@ -78,7 +78,7 @@ echo 'isto nao e json' >"$state/matugen.json"
 check "um matugen.json quebrado não deixa a shell sem cor" \
     "$(read_theme generated)" "false"
 check "e os tokens voltam inteiros para a reserva" \
-    "$(read_theme count)" "38"
+    "$(read_theme count)" "42"
 
 # ---------------------------------------------- um token inventado
 check "um token que não existe vira a cor-aviso, e não undefined" \

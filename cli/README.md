@@ -665,3 +665,27 @@ configuracao que a pessoa rode, a da 0.4. Uma regra so pela classe
 flutuaria janelas que nao sao nossas, que e exatamente o dano que a 10.3
 proibe. O titulo "vtnc Settings" virou, por isso, parte do contrato:
 muda-lo solta a regra sem aviso nenhum.
+
+## Aviso e sucesso: dois tokens que o M3 nao tem (0.526)
+
+A tela precisa de um ambar para aviso e um verde para "ligado", e **nem o
+M3 nem o matugen entregam nenhum dos dois**. Medido, nao suposto:
+
+- dos 50 papeis que o matugen 4.2 devolve, `error` e o unico semantico;
+- o `base16` dele, que por convencao teria laranja em `base09` e verde em
+  `base0b`, **nao preserva matiz**: na imagem de teste o "vermelho" saiu
+  roxo e o "laranja" saiu azul. O unico outro backend e o `wal`.
+- a documentacao do M3 confirma `error` como unico papel de estado, e
+  **prescreve** criar papeis proprios para os demais.
+
+Entao `warning`, `overWarning`, `success` e `overSuccess` entraram como
+tokens, e a lista foi de 38 para **42**. Mesmo caminho de `frame` e
+`tintedBackground`.
+
+O limite, dito em voz alta: diferente dos outros 38, estes **nao
+acompanham o papel de parede** sozinhos. Derivar um ambar e um verde da
+imagem exigiria gerar paleta tonal propria em HCT. Eles nascem na reserva
+e o usuario aponta para onde quiser, como qualquer outro token. Por isso
+eles tem `noRole`: sem isso o spec padrao deles seria `error`, e todo
+aviso sairia vermelho-de-erro — exatamente o sinal que a cor existe para
+NAO dar.

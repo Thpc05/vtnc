@@ -1,0 +1,12 @@
+{"edge": "DecidesAbout", "from": "canal-palette-injetado", "to": "face", "data": {}}
+{"edge": "DecidesAbout", "from": "canal-palette-injetado", "to": "widget", "data": {}}
+{"edge": "DecidesAbout", "from": "canal-palette-injetado", "to": "plugin", "data": {}}
+{"edge": "DecidesAbout", "from": "canal-palette-injetado", "to": "settings", "data": {}}
+{"edge": "DecidesAbout", "from": "canal-palette-injetado", "to": "island", "data": {}}
+{"edge": "DecidesAbout", "from": "aviso-e-sucesso-sao-tokens-proprios", "to": "face", "data": {}}
+{"edge": "DecidesAbout", "from": "aviso-e-sucesso-sao-tokens-proprios", "to": "settings", "data": {}}
+{"edge": "DecidesAbout", "from": "aviso-e-sucesso-sao-tokens-proprios", "to": "cli", "data": {}}
+{"edge": "DependsOn", "from": "canal-palette-injetado", "to": "appearance-38-tokens-lista-unica", "data": {}}
+{"edge": "DependsOn", "from": "aviso-e-sucesso-sao-tokens-proprios", "to": "appearance-38-tokens-lista-unica", "data": {}}
+{"edge": "StepImplements", "from": "0.526", "to": "canal-palette-injetado", "data": {}}
+{"edge": "StepImplements", "from": "0.526", "to": "aviso-e-sucesso-sao-tokens-proprios", "data": {}}

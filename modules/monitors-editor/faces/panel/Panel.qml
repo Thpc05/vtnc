@@ -4,6 +4,12 @@ import QtQuick
 // celula, a politica (1c.4) e, quando a politica usa lista, as islands
 // para marcar.
 Item {
+    // As cores da shell (0.526), entregues pelo module. Uma face nao
+    // importa o tema — ela importa so QtQuick (3.5b) e recebe tudo por
+    // propriedade, que e tambem o unico canal que atravessa a fronteira
+    // de um plugin de terceiro.
+    required property var palette
+
     id: root
 
     required property var monitors
@@ -24,14 +30,16 @@ Item {
         width: chipText.implicitWidth + 20
         height: 22
         radius: 11
-        color: !chip.enabled ? "#2e2e2e" : (chip.active ? "#3a6ea5" : "#333333")
+        color: !chip.enabled ? root.palette.surfaceContainerHigh : (chip.active ? root.palette.primary : root.palette.surfaceContainerHigh)
         opacity: chip.enabled ? 1 : 0.5
 
         Text {
             id: chipText
             anchors.centerIn: parent
             text: chip.label
-            color: "white"
+            color: chip.active && chip.enabled
+                ? root.palette.overPrimary
+                : root.palette.overSurface
             font.pixelSize: 11
         }
 
@@ -66,8 +74,8 @@ Item {
                     // calculada antes de ele quebrar as linhas, e a
                     // ultima linha do painel saia cortada.
                     height: body.height + 20
-                    color: "#262626"
-                    border.color: "#3a3a3a"
+                    color: root.palette.surfaceContainer
+                    border.color: root.palette.surfaceContainerHighest
                     border.width: 1
                     radius: 4
 
@@ -95,7 +103,7 @@ Item {
 
                             Text {
                                 text: row.modelData.name
-                                color: "white"
+                                color: root.palette.overSurface
                                 font.pixelSize: 13
                                 font.bold: true
                                 anchors.verticalCenter: parent.verticalCenter
@@ -103,7 +111,7 @@ Item {
 
                             Text {
                                 text: row.modelData.connected ? "connected" : "not connected right now"
-                                color: row.modelData.connected ? "#5a9a6f" : "#888888"
+                                color: row.modelData.connected ? root.palette.success : root.palette.overSurfaceVariant
                                 font.pixelSize: 10
                                 anchors.verticalCenter: parent.verticalCenter
                             }
@@ -116,21 +124,21 @@ Item {
 
                             Text {
                                 text: "cell factor:"
-                                color: "#cccccc"
+                                color: root.palette.overSurface
                                 font.pixelSize: 12
                                 anchors.verticalCenter: parent.verticalCenter
                             }
                             Chip { label: "-"; onActivated: root.nudgeFactor(row.modelData.name, -0.05) }
                             Text {
                                 text: row.modelData.factor.toFixed(2)
-                                color: "white"
+                                color: root.palette.overSurface
                                 font.pixelSize: 12
                                 anchors.verticalCenter: parent.verticalCenter
                             }
                             Chip { label: "+"; onActivated: root.nudgeFactor(row.modelData.name, 0.05) }
                             Text {
                                 text: "= " + row.modelData.cellPx + " px per cell (base " + root.baseCell + ")"
-                                color: "#777777"
+                                color: root.palette.outline
                                 font.pixelSize: 10
                                 anchors.verticalCenter: parent.verticalCenter
                             }
@@ -141,7 +149,7 @@ Item {
 
                             Text {
                                 text: "islands:"
-                                color: "#cccccc"
+                                color: root.palette.overSurface
                                 font.pixelSize: 12
                                 anchors.verticalCenter: parent.verticalCenter
                             }
@@ -182,7 +190,7 @@ Item {
                         Text {
                             visible: row.usesList && root.islandNames.length === 0
                             text: "No islands to choose from yet — make one on the Islands page."
-                            color: "#999999"
+                            color: root.palette.overSurfaceVariant
                             font.pixelSize: 10
                         }
 
@@ -192,7 +200,7 @@ Item {
                             text: row.modelData.islands.length === 0
                                 ? "Nothing shows on this screen."
                                 : "Shows here: " + row.modelData.islands.join(", ")
-                            color: row.modelData.islands.length === 0 ? "#b06a4a" : "#888888"
+                            color: row.modelData.islands.length === 0 ? root.palette.warning : root.palette.overSurfaceVariant
                             font.pixelSize: 10
                             width: body.width
                             wrapMode: Text.WordWrap

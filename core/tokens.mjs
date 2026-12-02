@@ -36,7 +36,7 @@
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
-export const TOKEN_GROUPS = ["Accent", "Surfaces", "Text", "Outline", "Error"];
+export const TOKEN_GROUPS = ["Accent", "Surfaces", "Text", "Outline", "Status"];
 
 // { token, role, group, title, follows?, fallback }
 //
@@ -85,10 +85,35 @@ export const TOKENS = [
     { token: "shadow", role: "shadow", group: "Outline", title: "Shadow", fallback: "#000000" },
     { token: "scrim", role: "scrim", group: "Outline", title: "Scrim", fallback: "#000000" },
 
-    { token: "error", role: "error", group: "Error", title: "Error", fallback: "#ffb4ab" },
-    { token: "overError", role: "on_error", group: "Error", title: "On error", fallback: "#690005" },
-    { token: "errorContainer", role: "error_container", group: "Error", title: "Error container", fallback: "#93000a" },
-    { token: "overErrorContainer", role: "on_error_container", group: "Error", title: "On error container", fallback: "#ffdad6" },
+    { token: "error", role: "error", group: "Status", title: "Error", fallback: "#ffb4ab" },
+    { token: "overError", role: "on_error", group: "Status", title: "On error", fallback: "#690005" },
+    { token: "errorContainer", role: "error_container", group: "Status", title: "Error container", fallback: "#93000a" },
+    { token: "overErrorContainer", role: "on_error_container", group: "Status", title: "On error container", fallback: "#ffdad6" },
+
+    // Aviso e sucesso (0.526). O M3 nao tem nenhum dos dois: `error` e o
+    // unico papel de estado dele, e o matugen 4.2 nao produz mais nada
+    // semantico — MEDIDO nos 50 papeis que ele devolve. O `base16` dele,
+    // que por convencao teria laranja em base09 e verde em base0b, nao
+    // preserva matiz: na imagem de teste o "vermelho" saiu roxo e o
+    // "laranja" saiu azul.
+    //
+    // Entao eles entram como tokens proprios, que e o que a documentacao
+    // do M3 PRESCREVE para estados que ela nao nomeia — nao e gambiarra
+    // nossa. Mesmo caminho de `frame` e `tintedBackground`.
+    //
+    // O limite, dito em voz alta: diferente dos outros 38, estes nao
+    // acompanham o papel de parede sozinhos. Derivar um ambar e um verde
+    // da imagem exigiria gerar paleta tonal propria em HCT, que e
+    // trabalho de outra ordem. Eles nascem na reserva e o usuario aponta
+    // para onde quiser — hex, tom, papel — como qualquer outro token.
+    //
+    // O `role` deles e `error` so para a resolucao ter onde cair; o spec
+    // padrao e substituido pela reserva na pratica, porque pintar um
+    // aviso de vermelho-de-erro e pior do que o ambar fixo.
+    { token: "warning", role: "error", group: "Status", title: "Warning", fallback: "#e0a458", noRole: true },
+    { token: "overWarning", role: "on_error", group: "Status", title: "On warning", fallback: "#3d2a00", noRole: true },
+    { token: "success", role: "error", group: "Status", title: "Success", fallback: "#7fc08f", noRole: true },
+    { token: "overSuccess", role: "on_error", group: "Status", title: "On success", fallback: "#00391a", noRole: true },
 ];
 
 export const TOKEN_NAMES = TOKENS.map((entry) => entry.token);
@@ -127,7 +152,12 @@ export function tonesIn(matugen, palette) {
 // O spec padrao de um token num modo: o papel M3 dele naquele esquema.
 export function defaultSpec(mode, token) {
     const meta = BY_TOKEN[token];
-    return meta ? `${mode}:${meta.role}` : "";
+    // `noRole`: o token nao corresponde a papel M3 nenhum, entao ele nao
+    // tem spec padrao e cai direto na reserva. Devolver `mode + ":error"`
+    // aqui pintaria todo aviso de vermelho-de-erro, que e exatamente o
+    // sinal que a cor existe para NAO dar.
+    if (!meta || meta.noRole) return "";
+    return `${mode}:${meta.role}`;
 }
 
 // A cor que um spec aponta, ou "" quando ele nao resolve.

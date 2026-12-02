@@ -9,6 +9,12 @@ import QtQuick
 // module keeps owning the text, and a face that doesn't want the override
 // simply doesn't declare the option.
 Rectangle {
+    // As cores da shell (0.526), entregues pelo module. Uma face nao
+    // importa o tema — ela importa so QtQuick (3.5b) e recebe tudo por
+    // propriedade, que e tambem o unico canal que atravessa a fronteira
+    // de um plugin de terceiro.
+    required property var palette
+
     id: root
 
     required property string text
@@ -17,12 +23,12 @@ Rectangle {
     readonly property string shownText: options.label !== "" ? options.label : text
 
     color: options.fill
-    border.color: "#808080"
+    border.color: root.palette.outline
     border.width: options.showBorder ? 1 : 0
 
     Text {
         anchors.centerIn: parent
         text: root.shownText
-        color: "white"
+        color: root.palette.overSurface
     }
 }

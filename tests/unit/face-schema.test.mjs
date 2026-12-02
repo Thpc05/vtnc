@@ -99,18 +99,18 @@ test("a shell recusa uma escolha que nao esta na lista", () => {
     assert.match(validateOptionValue(choice, "right"), /left, center/);
 });
 
-test("0.524: um controle de cor nomeia um dos 38 tokens, e os sete papeis morreram", () => {
+test("0.524: um controle de cor nomeia um dos 42 tokens, e os sete papeis morreram", () => {
     // A 3.4c dizia em letras que a lista de sete valia "ate o bloco de
     // Appearance existir". Ele existe, entao ela morreu — e `accent`,
     // que nunca foi papel M3 nenhum, morreu junto.
     assert.deepEqual(COLOR_TOKENS, TOKEN_NAMES);
-    assert.equal(COLOR_TOKENS.length, 38);
+    assert.equal(COLOR_TOKENS.length, 42);
     for (const value of COLOR_TOKENS) assert.equal(validateOptionValue(role, value), null);
     assert.ok(!COLOR_TOKENS.includes("accent"));
     assert.match(validateOptionValue(role, "accent"), /token de cor/);
     assert.match(validateOptionValue(role, "#ff0000"), /token de cor/);
 
-    // A recusa NAO despeja os 38 nomes: uma mensagem de 38 nomes numa
+    // A recusa NAO despeja os 42 nomes: uma mensagem de 38 nomes numa
     // linha nao se le, e ela diz onde estao em vez de recitar.
     assert.ok(validateOptionValue(role, "roxo").length < 80);
 });

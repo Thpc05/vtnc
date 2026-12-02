@@ -10,6 +10,12 @@ import QtQuick
 // turned into colours (decision 3.4d — the face describes, the shell
 // decides). So nothing here has to guard against a bad value.
 Rectangle {
+    // As cores da shell (0.526), entregues pelo module. Uma face nao
+    // importa o tema — ela importa so QtQuick (3.5b) e recebe tudo por
+    // propriedade, que e tambem o unico canal que atravessa a fronteira
+    // de um plugin de terceiro.
+    required property var palette
+
     id: root
 
     required property string time
@@ -17,7 +23,7 @@ Rectangle {
 
     readonly property string shownTime: options.showSeconds ? time : time.slice(0, 5)
 
-    color: "#202020"
+    color: root.palette.surfaceContainerLow
 
     Text {
         anchors.verticalCenter: parent.verticalCenter

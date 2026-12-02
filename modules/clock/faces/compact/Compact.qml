@@ -8,6 +8,12 @@ import QtQuick
 // in this face's meta. Ver o comentario em Digital.qml sobre o canal
 // `options`.
 Rectangle {
+    // As cores da shell (0.526), entregues pelo module. Uma face nao
+    // importa o tema — ela importa so QtQuick (3.5b) e recebe tudo por
+    // propriedade, que e tambem o unico canal que atravessa a fronteira
+    // de um plugin de terceiro.
+    required property var palette
+
     id: root
 
     required property string time
@@ -21,7 +27,7 @@ Rectangle {
     Text {
         anchors.centerIn: parent
         text: root.shownTime
-        color: "white"
+        color: root.palette.overSurface
         font.pixelSize: 14
         font.bold: true
     }

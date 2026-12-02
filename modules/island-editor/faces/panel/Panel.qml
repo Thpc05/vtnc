@@ -6,6 +6,12 @@ import QtQuick
 // and autohide modes, and the functions that are the only way this ever
 // changes anything.
 Rectangle {
+    // As cores da shell (0.526), entregues pelo module. Uma face nao
+    // importa o tema — ela importa so QtQuick (3.5b) e recebe tudo por
+    // propriedade, que e tambem o unico canal que atravessa a fronteira
+    // de um plugin de terceiro.
+    required property var palette
+
     id: root
 
     required property string islandName
@@ -38,8 +44,8 @@ Rectangle {
     required property var rename
     required property var clearPage
 
-    color: "#262626"
-    border.color: "#3a3a3a"
+    color: root.palette.surfaceContainer
+    border.color: root.palette.surfaceContainerHighest
     border.width: 1
     radius: 4
 
@@ -53,12 +59,12 @@ Rectangle {
         width: label.length * 8 + 20
         height: 24
         radius: 12
-        color: active ? "#3a6ea5" : "#3a3a3a"
+        color: active ? root.palette.primary : root.palette.surfaceContainerHighest
 
         Text {
             anchors.centerIn: parent
             text: chip.label
-            color: "white"
+            color: active ? root.palette.overPrimary : root.palette.overSurface
             font.pixelSize: 12
         }
 
@@ -78,19 +84,19 @@ Rectangle {
 
         Text {
             text: label + ":"
-            color: "#cccccc"
+            color: root.palette.overSurface
             font.pixelSize: 12
             anchors.verticalCenter: parent.verticalCenter
         }
         Rectangle {
             id: decrementButton
-            width: 20; height: 20; radius: 3; color: "#3a3a3a"
-            Text { anchors.centerIn: parent; text: "-"; color: "white" }
+            width: 20; height: 20; radius: 3; color: root.palette.surfaceContainerHighest
+            Text { anchors.centerIn: parent; text: "-"; color: root.palette.overSurface }
             MouseArea { anchors.fill: parent; onClicked: decrementButton.parent.decremented() }
         }
         Text {
             text: value
-            color: "white"
+            color: root.palette.overSurface
             font.pixelSize: 12
             width: 24
             horizontalAlignment: Text.AlignHCenter
@@ -98,8 +104,8 @@ Rectangle {
         }
         Rectangle {
             id: incrementButton
-            width: 20; height: 20; radius: 3; color: "#3a3a3a"
-            Text { anchors.centerIn: parent; text: "+"; color: "white" }
+            width: 20; height: 20; radius: 3; color: root.palette.surfaceContainerHighest
+            Text { anchors.centerIn: parent; text: "+"; color: root.palette.overSurface }
             MouseArea { anchors.fill: parent; onClicked: incrementButton.parent.incremented() }
         }
     }
@@ -122,7 +128,7 @@ Rectangle {
 
             Text {
                 text: root.islandName
-                color: "white"
+                color: root.palette.overSurface
                 font.pixelSize: 14
                 font.bold: true
                 anchors.verticalCenter: parent.verticalCenter
@@ -193,8 +199,8 @@ Rectangle {
                     width: 180
                     height: 24
                     radius: 4
-                    color: "#1d1d1d"
-                    border.color: renameField.activeFocus ? "#3a6ea5" : "#3a3a3a"
+                    color: root.palette.surfaceContainerLowest
+                    border.color: renameField.activeFocus ? root.palette.primary : root.palette.surfaceContainerHighest
                     border.width: 1
                     anchors.verticalCenter: parent.verticalCenter
 
@@ -203,7 +209,7 @@ Rectangle {
                         property bool editing: false
                         anchors.fill: parent
                         anchors.margins: 5
-                        color: "white"
+                        color: root.palette.overSurface
                         font.pixelSize: 12
                         selectByMouse: true
                         onAccepted: {
@@ -228,7 +234,7 @@ Rectangle {
                 visible: root.keybindsAtRisk.length > 0
                 text: "⚠ these keybinds name \"" + root.islandName + "\" and will stop working: "
                       + root.keybindsAtRisk.join(", ") + ". Edit them yourself after renaming."
-                color: "#c8a45a"
+                color: root.palette.warning
                 font.pixelSize: 10
                 width: 420
                 wrapMode: Text.WordWrap
@@ -236,14 +242,14 @@ Rectangle {
 
             Text {
                 text: "Next duplicate would be called: " + root.copyName
-                color: "#666666"
+                color: root.palette.outlineVariant
                 font.pixelSize: 10
             }
         }
 
         Row {
             spacing: 8
-            Text { text: "anchor:"; color: "#cccccc"; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: "anchor:"; color: root.palette.overSurface; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
             Repeater {
                 model: root.edges
                 delegate: Chip {
@@ -295,7 +301,7 @@ Rectangle {
 
         Row {
             spacing: 8
-            Text { text: "layer:"; color: "#cccccc"; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: "layer:"; color: root.palette.overSurface; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
             Repeater {
                 model: root.layers
                 delegate: Chip {
@@ -309,7 +315,7 @@ Rectangle {
 
         Row {
             spacing: 8
-            Text { text: "page:"; color: "#cccccc"; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: "page:"; color: root.palette.overSurface; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
             // Desvestir: de volta ao estado empty sem apagar a island. So
             // existe desde a 0.522 — antes, vestir nao tinha volta.
             Chip {
@@ -330,7 +336,7 @@ Rectangle {
 
         Row {
             spacing: 8
-            Text { text: "autohide:"; color: "#cccccc"; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: "autohide:"; color: root.palette.overSurface; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
             Chip {
                 label: root.autohide ? "on" : "off"
                 active: root.autohide

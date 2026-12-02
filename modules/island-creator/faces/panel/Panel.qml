@@ -7,6 +7,12 @@ import QtQuick
 // shell esta quebrada ou se simplesmente nao ha nada ainda, e a resposta
 // certa e a segunda.
 Rectangle {
+    // As cores da shell (0.526), entregues pelo module. Uma face nao
+    // importa o tema — ela importa so QtQuick (3.5b) e recebe tudo por
+    // propriedade, que e tambem o unico canal que atravessa a fronteira
+    // de um plugin de terceiro.
+    required property var palette
+
     id: root
 
     required property int count
@@ -15,8 +21,8 @@ Rectangle {
 
     // O mesmo painel das outras linhas da pagina. Sem ele esta linha
     // flutuava solta sobre o fundo, parecendo de outra tela.
-    color: "#262626"
-    border.color: "#3a3a3a"
+    color: root.palette.surfaceContainer
+    border.color: root.palette.surfaceContainerHighest
     border.width: 1
     radius: 4
 
@@ -31,14 +37,19 @@ Rectangle {
             width: newText.implicitWidth + 24
             height: 26
             radius: 13
-            color: newArea.containsMouse ? "#4a7eb5" : "#3a6ea5"
+            // O hover sai do PROPRIO token, clareado, e nao de um
+            // segundo azul escrito a mao: assim ele acompanha o tema em
+            // vez de descolar dele no dia em que o primary mudar.
+            color: newArea.containsMouse
+                ? Qt.lighter(root.palette.primary, 1.15)
+                : root.palette.primary
             anchors.verticalCenter: parent.verticalCenter
 
             Text {
                 id: newText
                 anchors.centerIn: parent
                 text: "new island"
-                color: "white"
+                color: root.palette.overPrimary
                 font.pixelSize: 12
             }
 
@@ -55,7 +66,7 @@ Rectangle {
             text: root.count === 0
                 ? "No islands yet. A new one appears at the top of the screen as a small dot until you give it a page."
                 : "Next name: " + root.nextName
-            color: root.count === 0 ? "#cccccc" : "#777777"
+            color: root.count === 0 ? root.palette.overSurface : root.palette.outline
             font.pixelSize: 11
             width: root.width - newText.implicitWidth - 54
             wrapMode: Text.WordWrap

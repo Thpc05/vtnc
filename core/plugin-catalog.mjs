@@ -24,9 +24,15 @@ import {
     PLUGIN_API_CURRENT,
 } from "./plugin-manifest.mjs";
 
-// `options` nao entra no `provides` de ninguem: e o canal que o vtnc da a
-// toda face (decisao 3.4), nao algo que este ou aquele module inventou.
-export const FRAMEWORK_PROPERTIES = ["options"];
+// Os canais que o vtnc da a TODA face, e que por isso nao entram no
+// `provides` de module nenhum: eles nao sao algo que este ou aquele
+// module inventou.
+//
+// `options` (3.4) sao as opcoes da face ja resolvidas; `palette` (0.526)
+// e o mapa token->cor do modo atual. Os dois chegam por propriedade
+// injetada pelo mesmo motivo: uma face importa so QtQuick (3.5b), e um
+// plugin de terceiro nem poderia importar sem duplicar os singletons.
+export const FRAMEWORK_PROPERTIES = ["options", "palette"];
 
 function url(root, dir, component) {
     const base = dir ? root + "/" + dir : root;

@@ -54,7 +54,7 @@ check "sem o matugen ter rodado, o list já responde (a shell nasce com cor)" \
     "$(t list | python3 -c "
 import json,sys
 d = json.load(sys.stdin)
-print(d['generated'], len(d['tokens']))")" "False 38"
+print(d['generated'], len(d['tokens']))")" "False 42"
 check "e cada token já tem uma cor, nunca vazio" \
     "$(t list | python3 -c "
 import json,sys

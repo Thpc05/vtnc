@@ -4,6 +4,12 @@ import QtQuick
 // banco oferece. Nenhuma delas sabe fazer nada — todas as ações são as
 // funções que o module injetou, e todas elas chamam a CLI.
 Rectangle {
+    // As cores da shell (0.526), entregues pelo module. Uma face nao
+    // importa o tema — ela importa so QtQuick (3.5b) e recebe tudo por
+    // propriedade, que e tambem o unico canal que atravessa a fronteira
+    // de um plugin de terceiro.
+    required property var palette
+
     id: root
 
     required property var installed
@@ -18,8 +24,8 @@ Rectangle {
     required property var remove
     required property string builtinId
 
-    color: "#262626"
-    border.color: "#3a3a3a"
+    color: root.palette.surfaceContainer
+    border.color: root.palette.surfaceContainerHighest
     border.width: 1
     radius: 4
 
@@ -33,14 +39,16 @@ Rectangle {
         width: chipText.implicitWidth + 20
         height: 20
         radius: 10
-        color: !chip.enabled ? "#2e2e2e" : (chip.active ? "#3a6ea5" : "#333333")
+        color: !chip.enabled ? root.palette.surfaceContainerHigh : (chip.active ? root.palette.primary : root.palette.surfaceContainerHigh)
         opacity: chip.enabled ? 1 : 0.5
 
         Text {
             id: chipText
             anchors.centerIn: parent
             text: chip.label
-            color: "white"
+            color: chip.active && chip.enabled
+                ? root.palette.overPrimary
+                : root.palette.overSurface
             font.pixelSize: 11
         }
 
@@ -52,7 +60,7 @@ Rectangle {
     }
 
     component Heading: Text {
-        color: "#dddddd"
+        color: root.palette.overSurface
         font.pixelSize: 12
         font.bold: true
     }
@@ -87,13 +95,13 @@ Rectangle {
 
                         Text {
                             text: pluginRow.modelData.id
-                            color: "#eeeeee"
+                            color: root.palette.overSurface
                             font.pixelSize: 12
                             anchors.verticalCenter: parent.verticalCenter
                         }
                         Text {
                             text: pluginRow.modelData.version + " · " + pluginRow.modelData.author
-                            color: "#777777"
+                            color: root.palette.outline
                             font.pixelSize: 10
                             anchors.verticalCenter: parent.verticalCenter
                         }
@@ -122,7 +130,7 @@ Rectangle {
                             required property var modelData
                             leftPadding: 12
                             text: "⚠ " + modelData
-                            color: "#b06a4a"
+                            color: root.palette.warning
                             font.pixelSize: 10
                             width: column.width - 12
                             wrapMode: Text.WordWrap
@@ -131,7 +139,7 @@ Rectangle {
                 }
             }
 
-            Rectangle { width: column.width; height: 1; color: "#3a3a3a" }
+            Rectangle { width: column.width; height: 1; color: root.palette.surfaceContainerHighest }
 
             // ------------------------------------------------ o banco
             Row {
@@ -140,7 +148,7 @@ Rectangle {
                 Chip { label: "refresh"; onActivated: root.refreshBank() }
                 Text {
                     text: "the only button here that uses the network"
-                    color: "#777777"
+                    color: root.palette.outline
                     font.pixelSize: 10
                     anchors.verticalCenter: parent.verticalCenter
                 }
@@ -149,7 +157,7 @@ Rectangle {
             Text {
                 visible: !root.bankDownloaded
                 text: "The bank has not been downloaded yet. Press refresh, or run: vtnc bank refresh"
-                color: "#999999"
+                color: root.palette.overSurfaceVariant
                 font.pixelSize: 11
                 width: column.width
                 wrapMode: Text.WordWrap
@@ -165,7 +173,7 @@ Rectangle {
 
                     width: column.width
                     height: offerBody.implicitHeight + 16
-                    color: "#2d2d2d"
+                    color: root.palette.surfaceContainerHigh
                     radius: 4
 
                     Row {
@@ -179,7 +187,7 @@ Rectangle {
                         Rectangle {
                             width: 72
                             height: 48
-                            color: "#1d1d1d"
+                            color: root.palette.surfaceContainerLowest
                             radius: 3
 
                             Image {
@@ -194,7 +202,7 @@ Rectangle {
                                 visible: !offerRow.modelData.preview
                                 text: "no\npreview"
                                 horizontalAlignment: Text.AlignHCenter
-                                color: "#555555"
+                                color: root.palette.outlineVariant
                                 font.pixelSize: 9
                             }
                         }
@@ -207,13 +215,13 @@ Rectangle {
                                 spacing: 8
                                 Text {
                                     text: offerRow.modelData.title
-                                    color: "#eeeeee"
+                                    color: root.palette.overSurface
                                     font.pixelSize: 12
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
                                 Text {
                                     text: "by " + offerRow.modelData.author
-                                    color: "#777777"
+                                    color: root.palette.outline
                                     font.pixelSize: 10
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
@@ -221,7 +229,7 @@ Rectangle {
 
                             Text {
                                 text: offerRow.modelData.summary
-                                color: "#aaaaaa"
+                                color: root.palette.overSurfaceVariant
                                 font.pixelSize: 10
                                 width: parent.width
                                 wrapMode: Text.WordWrap
@@ -234,7 +242,7 @@ Rectangle {
                             Text {
                                 visible: offerRow.modelData.capabilities.length > 0
                                 text: "declares: " + offerRow.modelData.capabilities.join(", ")
-                                color: "#c8a45a"
+                                color: root.palette.warning
                                 font.pixelSize: 10
                                 width: parent.width
                                 wrapMode: Text.WordWrap
@@ -243,7 +251,7 @@ Rectangle {
                             Text {
                                 text: "added " + offerRow.modelData.created
                                       + " · updated " + offerRow.modelData.updated
-                                color: "#666666"
+                                color: root.palette.outlineVariant
                                 font.pixelSize: 9
                             }
 
@@ -269,7 +277,7 @@ Rectangle {
                 delegate: Text {
                     required property var modelData
                     text: "⚠ bank entry rejected — " + modelData
-                    color: "#b06a4a"
+                    color: root.palette.warning
                     font.pixelSize: 10
                     width: column.width
                     wrapMode: Text.WordWrap

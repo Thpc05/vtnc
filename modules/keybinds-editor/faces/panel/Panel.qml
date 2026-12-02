@@ -8,6 +8,12 @@ import QtQuick
 // are all open text, so this introduces TextInput, committed only on
 // onEditingFinished to avoid spawning a CliRunner process per keystroke.
 Rectangle {
+    // As cores da shell (0.526), entregues pelo module. Uma face nao
+    // importa o tema — ela importa so QtQuick (3.5b) e recebe tudo por
+    // propriedade, que e tambem o unico canal que atravessa a fronteira
+    // de um plugin de terceiro.
+    required property var palette
+
     id: root
 
     required property bool consentGiven
@@ -17,8 +23,8 @@ Rectangle {
     required property var removeKeybind
     required property var updateKeybind
 
-    color: "#262626"
-    border.color: "#3a3a3a"
+    color: root.palette.surfaceContainer
+    border.color: root.palette.surfaceContainerHighest
     border.width: 1
     radius: 4
 
@@ -31,12 +37,12 @@ Rectangle {
         width: label.length * 7 + 20
         height: 22
         radius: 11
-        color: active ? "#3a6ea5" : "#3a3a3a"
+        color: active ? root.palette.primary : root.palette.surfaceContainerHighest
 
         Text {
             anchors.centerIn: parent
             text: chip.label
-            color: "white"
+            color: active ? root.palette.overPrimary : root.palette.overSurface
             font.pixelSize: 12
         }
 
@@ -54,8 +60,8 @@ Rectangle {
         property string placeholder: ""
         signal committed(string value)
 
-        color: "#1b1b1b"
-        border.color: input.activeFocus ? "#3a6ea5" : "#3a3a3a"
+        color: root.palette.surfaceContainerLowest
+        border.color: input.activeFocus ? root.palette.primary : root.palette.surfaceContainerHighest
         border.width: 1
         radius: 3
 
@@ -64,7 +70,7 @@ Rectangle {
             anchors.fill: parent
             anchors.margins: 6
             verticalAlignment: TextInput.AlignVCenter
-            color: "white"
+            color: root.palette.overSurface
             font.pixelSize: 12
             clip: true
             selectByMouse: true
@@ -75,7 +81,7 @@ Rectangle {
             anchors.fill: input
             visible: input.text.length === 0 && !input.activeFocus
             text: field.placeholder
-            color: "#777777"
+            color: root.palette.outline
             font.pixelSize: 12
             verticalAlignment: Text.AlignVCenter
         }
@@ -90,7 +96,7 @@ Rectangle {
             spacing: 8
             Text {
                 text: "Hyprland integration:"
-                color: "#cccccc"
+                color: root.palette.overSurface
                 font.pixelSize: 12
                 anchors.verticalCenter: parent.verticalCenter
             }
@@ -103,7 +109,7 @@ Rectangle {
                 text: root.consentGiven
                     ? "vtnc writes ~/.config/hypr/vtnc and reloads Hyprland on every change."
                     : "nothing is written to disk until this is on."
-                color: "#999999"
+                color: root.palette.overSurfaceVariant
                 font.pixelSize: 11
                 anchors.verticalCenter: parent.verticalCenter
             }
@@ -121,13 +127,13 @@ Rectangle {
         // The pcall only keeps Hyprland quiet when the file isn't there yet.
         Text {
             text: "Add this line at the END of your hyprland.lua once, or nothing below takes effect:"
-            color: "#999999"
+            color: root.palette.overSurfaceVariant
             font.pixelSize: 11
         }
 
         Text {
             text: "pcall(require, \"vtnc\")"
-            color: "#cccccc"
+            color: root.palette.overSurface
             font.pixelSize: 12
             font.family: "monospace"
         }
@@ -135,9 +141,9 @@ Rectangle {
         Row {
             spacing: 8
             width: parent.width
-            Text { text: "key"; color: "#999999"; font.pixelSize: 11; width: 110 }
-            Text { text: "commands (; separated)"; color: "#999999"; font.pixelSize: 11; width: 180 }
-            Text { text: "description"; color: "#999999"; font.pixelSize: 11; width: 110 }
+            Text { text: "key"; color: root.palette.overSurfaceVariant; font.pixelSize: 11; width: 110 }
+            Text { text: "commands (; separated)"; color: root.palette.overSurfaceVariant; font.pixelSize: 11; width: 180 }
+            Text { text: "description"; color: root.palette.overSurfaceVariant; font.pixelSize: 11; width: 110 }
         }
 
         Repeater {

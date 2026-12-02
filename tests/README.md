@@ -820,3 +820,35 @@ descartavel, nunca no do Theo.
 medida que mais importa e que a altura devolvida e a coluna MAIS ALTA e
 nao a soma: errar isso faria a pagina reservar o dobro da altura e rolar
 sem precisar, que e o oposto do que as colunas vieram fazer.
+
+## 0.526 — a shell puxa do tema
+
+Duas medidas, e elas se cobrem porque sozinha nenhuma das duas bastaria.
+
+`tests/qml/no-hardcoded-colours.sh` e grep, de proposito: a regra que o
+Theo deu e sobre o TEXTO dos arquivos — "todos puxarem dos token e nao
+declararem nada sozinhos" — e qualquer coisa mais esperta deixaria passar
+o caso que importa, que e alguem escrever uma cor nova amanha por pressa.
+Ele pegou 27 `color: "white"` que eu tinha deixado para tras depois de
+trocar os hexadecimais, e e por isso que ele existe.
+
+Mas contar texto nao prova que a cor LIGOU em coisa nenhuma.
+`tests/visual/themed-render.sh` renderiza a mesma tela tres vezes — na
+reserva, com um tema gerado de uma imagem, e no modo claro — e REPROVA
+se duas sairem iguais. Se a troca nao tivesse ligado nada, o grep
+passaria e este falharia.
+
+### O que o render pegou, e o grep nao pegaria
+
+A ficha SELECIONADA ficou com texto quase branco sobre o azul do
+`primary`. Onde o fundo depende de `active`, o texto tem de depender
+tambem: `overPrimary` quando aceso, `overSurface` quando nao. Sao quatro
+fichas, e nenhuma delas e gosto — e contraste.
+
+O botao "new island" perdeu o hover: ele tinha dois azuis escritos a mao
+e o meu mapa colapsou os dois no mesmo token. Voltou como
+`Qt.lighter(primary, 1.15)`, que acompanha o tema em vez de descolar
+dele.
+
+E tres paineis usavam a cor da JANELA onde queriam a cor de PAINEL:
+sumiam contra o fundo no escuro e brilhavam demais no claro.

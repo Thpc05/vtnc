@@ -26,8 +26,21 @@ Item {
     // Qt.binding, nao o valor cru: as propriedades iniciais do setSource sao
     // atribuicoes, entao um valor direto congelaria a face no primeiro
     // quadro. Tudo o que o module publica (meta.json, `provides`) viaja assim.
+    // O canal `palette` (0.526): o mapa token->cor do modo atual,
+    // entregue a TODA face, do mesmo jeito que o canal `options`.
+    //
+    // Injetado, nunca importado. Uma face importa so QtQuick (3.5b) e
+    // recebe tudo por propriedade — e, para um plugin de terceiro, um
+    // `import` por URL absoluta duplicaria os singletons em vez de
+    // compartilha-los. Entao a cor atravessa a fronteira como dado.
+    //
+    // O mapa INTEIRO, e nao os tokens que a face declarar: assim um
+    // plugin de fora se pinta no tema do usuario sem declarar nada, e
+    // nao ha como uma face esquecer um token e ficar sem cor so quando
+    // alguem abre aquela tela.
     function loadFace() {
         faceLoader.setSource(PluginRegistry.resolvedFaceUrl("vtnc.square", root.faceName), {
+            palette: Qt.binding(() => Theme.colors),
             text: Qt.binding(() => root.text),
             options: Qt.binding(() => root.faceOptions)
         });

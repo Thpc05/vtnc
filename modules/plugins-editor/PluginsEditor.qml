@@ -64,6 +64,9 @@ Item {
     function loadFace() {
         if (root.faceUrl === "") return;
         faceLoader.setSource(root.faceUrl, {
+            // O canal `palette` (0.526) — ver o comentario igual nos
+            // outros modules. Injetado, nunca importado.
+            palette: Qt.binding(() => Theme.colors),
             installed: Qt.binding(() => root.installed),
             offered: Qt.binding(() => root.offered),
             bankProblems: Qt.binding(() => root.bankProblems),

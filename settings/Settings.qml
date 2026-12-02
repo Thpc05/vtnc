@@ -43,7 +43,7 @@ Window {
     height: Math.round(Math.max(480, Math.min(root.screenH * 0.7, 900)))
 
     visible: true
-    color: "#1b1b1b"
+    color: Theme.color("background")
 
     // The ten Settings pages (decision 8.1); Islands (0.503), Keybinds
     // (0.507), Pages (0.508), Plugins (0.517) and Monitors (0.523) are
@@ -240,7 +240,7 @@ Window {
             id: sidebar
             width: 160
             height: parent.height
-            color: "#111111"
+            color: Theme.color("surfaceContainerLowest")
 
             Column {
                 anchors.fill: parent
@@ -254,14 +254,14 @@ Window {
 
                         width: sidebar.width
                         height: 36
-                        color: modelData === root.currentPage ? "#3a6ea5" : "transparent"
+                        color: modelData === root.currentPage ? Theme.color("primary") : "transparent"
 
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             anchors.left: parent.left
                             anchors.leftMargin: 12
                             text: entry.modelData
-                            color: "white"
+                            color: Theme.color("overSurface")
                             font.pixelSize: 13
                         }
 

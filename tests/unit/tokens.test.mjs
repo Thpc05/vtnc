@@ -26,8 +26,8 @@ const MATUGEN = {
 };
 
 test("a tabela esta inteira e sem token repetido", () => {
-    assert.equal(TOKENS.length, 38);
-    assert.equal(new Set(TOKEN_NAMES).size, 38);
+    assert.equal(TOKENS.length, 42);
+    assert.equal(new Set(TOKEN_NAMES).size, 42);
     for (const entry of TOKENS) {
         assert.ok(entry.title, `${entry.token} sem titulo`);
         assert.ok(TOKEN_GROUPS.includes(entry.group), `${entry.token} num grupo que nao existe`);
@@ -39,14 +39,14 @@ test("a tabela esta inteira e sem token repetido", () => {
     // grupo.
     let counted = 0;
     for (const group of TOKEN_GROUPS) counted += tokensInGroup(group).length;
-    assert.equal(counted, 38);
+    assert.equal(counted, 42);
 });
 
 test("sem matugen, cada token cai na reserva dele", () => {
     // O estado de uma instalacao nova. Uma shell que nasce invisivel ate
     // alguem gerar um tema nao e uma shell.
     const colors = resolveAll(null, {}, "dark");
-    assert.equal(Object.keys(colors).length, 38);
+    assert.equal(Object.keys(colors).length, 42);
     for (const entry of TOKENS)
         assert.equal(colors[entry.token], entry.fallback);
 });

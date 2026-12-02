@@ -8,6 +8,12 @@ import QtQuick
 // Cru de proposito: isto e andaime da Settings. A passada estetica dos
 // faces e de um passo bem mais tarde, depois que a estrutura fechar.
 Rectangle {
+    // As cores da shell (0.526), entregues pelo module. Uma face nao
+    // importa o tema — ela importa so QtQuick (3.5b) e recebe tudo por
+    // propriedade, que e tambem o unico canal que atravessa a fronteira
+    // de um plugin de terceiro.
+    required property var palette
+
     id: root
 
     required property var pageNames
@@ -33,8 +39,8 @@ Rectangle {
     required property string lastOptionRefusal
     required property var colorRoles
 
-    color: "#262626"
-    border.color: "#3a3a3a"
+    color: root.palette.surfaceContainer
+    border.color: root.palette.surfaceContainerHighest
     border.width: 1
     radius: 4
 
@@ -47,12 +53,12 @@ Rectangle {
         width: label.length * 7 + 20
         height: 22
         radius: 11
-        color: active ? "#3a6ea5" : "#3a3a3a"
+        color: active ? root.palette.primary : root.palette.surfaceContainerHighest
 
         Text {
             anchors.centerIn: parent
             text: chip.label
-            color: "white"
+            color: active ? root.palette.overPrimary : root.palette.overSurface
             font.pixelSize: 12
         }
 
@@ -75,12 +81,12 @@ Rectangle {
         width: label.length * 5.5 + 12
         height: 18
         radius: 9
-        color: active ? "#3a6ea5" : "#3a3a3a"
+        color: active ? root.palette.primary : root.palette.surfaceContainerHighest
 
         Text {
             anchors.centerIn: parent
             text: roleChip.label
-            color: "white"
+            color: active ? root.palette.overPrimary : root.palette.overSurface
             font.pixelSize: 9
         }
 
@@ -103,14 +109,14 @@ Rectangle {
 
         Text {
             text: stepper.label
-            color: "#999999"
+            color: root.palette.overSurfaceVariant
             font.pixelSize: 11
             anchors.verticalCenter: parent.verticalCenter
         }
         Chip { label: "-"; onActivated: stepper.stepped(-1) }
         Text {
             text: String(stepper.value)
-            color: "white"
+            color: root.palette.overSurface
             font.pixelSize: 12
             width: 20
             horizontalAlignment: Text.AlignHCenter
@@ -129,7 +135,7 @@ Rectangle {
             spacing: 6
             Text {
                 text: "Pages:"
-                color: "#cccccc"
+                color: root.palette.overSurface
                 font.pixelSize: 12
                 anchors.verticalCenter: parent.verticalCenter
             }
@@ -150,8 +156,8 @@ Rectangle {
             Rectangle {
                 width: 130
                 height: 24
-                color: "#1b1b1b"
-                border.color: newName.activeFocus ? "#3a6ea5" : "#3a3a3a"
+                color: root.palette.surfaceContainerLowest
+                border.color: newName.activeFocus ? root.palette.primary : root.palette.surfaceContainerHighest
                 border.width: 1
                 radius: 3
 
@@ -160,7 +166,7 @@ Rectangle {
                     anchors.fill: parent
                     anchors.margins: 6
                     verticalAlignment: TextInput.AlignVCenter
-                    color: "white"
+                    color: root.palette.overSurface
                     font.pixelSize: 12
                     clip: true
                     selectByMouse: true
@@ -171,7 +177,7 @@ Rectangle {
                     anchors.fill: newName
                     visible: newName.text.length === 0 && !newName.activeFocus
                     text: "new page name"
-                    color: "#777777"
+                    color: root.palette.outline
                     font.pixelSize: 12
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -201,7 +207,7 @@ Rectangle {
 
             Text {
                 text: "grid of " + root.selectedPage + ":"
-                color: "#cccccc"
+                color: root.palette.overSurface
                 font.pixelSize: 12
                 anchors.verticalCenter: parent.verticalCenter
             }
@@ -224,7 +230,7 @@ Rectangle {
 
             Text {
                 text: "add widget:"
-                color: "#999999"
+                color: root.palette.overSurfaceVariant
                 font.pixelSize: 11
                 anchors.verticalCenter: parent.verticalCenter
             }
@@ -242,7 +248,7 @@ Rectangle {
         Text {
             visible: root.selectedPage !== "" && root.widgets.length === 0
             text: "no widgets in this page yet"
-            color: "#777777"
+            color: root.palette.outline
             font.pixelSize: 11
         }
 
@@ -264,7 +270,7 @@ Rectangle {
 
                 Text {
                     text: widgetRow.modelData.module
-                    color: "white"
+                    color: root.palette.overSurface
                     font.pixelSize: 12
                     width: 90
                     elide: Text.ElideRight
@@ -307,7 +313,7 @@ Rectangle {
 
                     Text {
                         text: "face:"
-                        color: "#777777"
+                        color: root.palette.outline
                         font.pixelSize: 11
                         anchors.verticalCenter: parent.verticalCenter
                     }
@@ -367,7 +373,7 @@ Rectangle {
                     visible: ownScreen.failed
                     leftPadding: 90
                     text: "⚠ this face's own options screen failed to load — showing the generated controls"
-                    color: "#b06a4a"
+                    color: root.palette.warning
                     font.pixelSize: 10
                 }
 
@@ -375,7 +381,7 @@ Rectangle {
                     visible: root.lastOptionRefusal !== ""
                     leftPadding: 90
                     text: "⚠ option refused by the shell — " + root.lastOptionRefusal
-                    color: "#b06a4a"
+                    color: root.palette.warning
                     font.pixelSize: 10
                 }
 
@@ -404,7 +410,7 @@ Rectangle {
 
                         Text {
                             text: optionRow.modelData.title + ":"
-                            color: "#777777"
+                            color: root.palette.outline
                             font.pixelSize: 11
                             anchors.verticalCenter: parent.verticalCenter
                         }
@@ -431,7 +437,7 @@ Rectangle {
                             }
                             Text {
                                 text: String(optionRow.value)
-                                color: "white"
+                                color: root.palette.overSurface
                                 font.pixelSize: 12
                                 width: 26
                                 horizontalAlignment: Text.AlignHCenter
@@ -446,7 +452,7 @@ Rectangle {
                             Text {
                                 visible: (optionRow.modelData.unit ?? "plain") !== "plain"
                                 text: optionRow.modelData.unit ?? ""
-                                color: "#666666"
+                                color: root.palette.outlineVariant
                                 font.pixelSize: 10
                                 anchors.verticalCenter: parent.verticalCenter
                             }
@@ -490,8 +496,8 @@ Rectangle {
                             visible: optionRow.modelData.kind === "text"
                             width: 150
                             height: 22
-                            color: "#1b1b1b"
-                            border.color: optionField.activeFocus ? "#3a6ea5" : "#3a3a3a"
+                            color: root.palette.surfaceContainerLowest
+                            border.color: optionField.activeFocus ? root.palette.primary : root.palette.surfaceContainerHighest
                             border.width: 1
                             radius: 3
 
@@ -500,7 +506,7 @@ Rectangle {
                                 anchors.fill: parent
                                 anchors.margins: 5
                                 verticalAlignment: TextInput.AlignVCenter
-                                color: "white"
+                                color: root.palette.overSurface
                                 font.pixelSize: 11
                                 clip: true
                                 selectByMouse: true
@@ -521,7 +527,7 @@ Rectangle {
                         required property var modelData
                         leftPadding: 90
                         text: "⚠ option rejected: " + modelData.error
-                        color: "#b06a4a"
+                        color: root.palette.warning
                         font.pixelSize: 10
                     }
                 }
