@@ -81,37 +81,41 @@ refused() { v page shared set widgets "$1" 2>&1 >/dev/null; }
 
 # ------------------------------- critério 5: os defaults que a face declarou
 check "sem nada guardado, a shell entrega os defaults declarados pela face" \
-    "$(opts 0)" "align=center color=text fontSize=20 showSeconds=True"
+    "$(opts 0)" "align=center color=overSurface fontSize=20 showSeconds=True"
 
 # ------------------------------------------- critério 6: mudar uma opção
 set_widgets '[{"module":"vtnc.clock","face":"digital","cell":{"x":0,"y":0,"w":6,"h":2},
                "options":{"digital":{"fontSize":32,"showSeconds":false}}}]'
 sleep 0.6
 check "mudar uma opção chega na shell viva (critério 6)" \
-    "$(opts 0)" "align=center color=text fontSize=32 showSeconds=False"
+    "$(opts 0)" "align=center color=overSurface fontSize=32 showSeconds=False"
 
 # ---------------------------- critério 2: a shell recusa o que a face não pediu
 check "um número fora do min/max é recusado antes do config.json (critério 2)" \
     "$(refused '[{"module":"vtnc.clock","face":"digital","cell":{"x":0,"y":0,"w":6,"h":2},"options":{"digital":{"fontSize":500}}}]' | grep -c 'entre 8 e 72')" "1"
 check "uma escolha fora da lista é recusada" \
     "$(refused '[{"module":"vtnc.clock","face":"digital","cell":{"x":0,"y":0,"w":6,"h":2},"options":{"digital":{"align":"diagonal"}}}]' | grep -c 'left, center, right')" "1"
-check "um papel de cor que não existe é recusado" \
-    "$(refused '[{"module":"vtnc.clock","face":"digital","cell":{"x":0,"y":0,"w":6,"h":2},"options":{"digital":{"color":"#ff0000"}}}]' | grep -c 'papel de cor')" "1"
+# 0.524: os defaults mudaram de nome junto com a tabela. `text` virou
+# `overSurface`, `accent` virou `primary` e `surfaceAlt` virou
+# `surfaceContainerHigh` — os sete papéis inventados da 3.4b deram lugar
+# aos 38 tokens, e `accent` em particular nunca foi papel M3 nenhum.
+check "0.524: um token de cor que não existe é recusado" \
+    "$(refused '[{"module":"vtnc.clock","face":"digital","cell":{"x":0,"y":0,"w":6,"h":2},"options":{"digital":{"color":"#ff0000"}}}]' | grep -c 'token de cor')" "1"
 check "e nenhuma das três recusas mexeu no que estava guardado" \
-    "$(opts 0)" "align=center color=text fontSize=32 showSeconds=False"
+    "$(opts 0)" "align=center color=overSurface fontSize=32 showSeconds=False"
 
 # ------------------------------------- 4.4: trocar de face e voltar
 set_widgets '[{"module":"vtnc.clock","face":"compact","cell":{"x":0,"y":0,"w":6,"h":2},
                "options":{"digital":{"fontSize":32,"showSeconds":false},"compact":{"showSeconds":true}}}]'
 sleep 0.6
 check "a face compact vê as opções DELE, não as do digital (4.4)" \
-    "$(opts 0)" "fill=accent showSeconds=True"
+    "$(opts 0)" "fill=primary showSeconds=True"
 
 set_widgets '[{"module":"vtnc.clock","face":"digital","cell":{"x":0,"y":0,"w":6,"h":2},
                "options":{"digital":{"fontSize":32,"showSeconds":false},"compact":{"showSeconds":true}}}]'
 sleep 0.6
 check "voltar ao digital reencontra as opções dele intactas (4.4)" \
-    "$(opts 0)" "align=center color=text fontSize=32 showSeconds=False"
+    "$(opts 0)" "align=center color=overSurface fontSize=32 showSeconds=False"
 
 # --------------------- opção guardada que nao serve mais cai no default
 # A config é um arquivo que o usuário edita à mão: um valor que a face não
@@ -125,6 +129,6 @@ json.dump(doc, open(path, "w"), indent=2)
 PYEOF
 sleep 0.8
 check "um valor impossível escrito à mão no arquivo cai no default" \
-    "$(opts 0)" "align=center color=text fontSize=20 showSeconds=False"
+    "$(opts 0)" "align=center color=overSurface fontSize=20 showSeconds=False"
 
 exit "$fail"

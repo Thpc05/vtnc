@@ -20,7 +20,7 @@
             "key": "fill",
             "kind": "role",
             "title": "Fill",
-            "default": "surfaceAlt"
+            "default": "surfaceContainerHigh"
         }
     ]
 }

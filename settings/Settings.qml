@@ -88,9 +88,17 @@ Window {
             for (const key of Object.keys(pages)) {
                 let cost = 0;
                 for (const widget of (pages[key].widgets ?? [])) {
-                    // Uma linha por opcao, e uma linha A MAIS por opcao de
-                    // cor: os sete papeis nao cabem numa linha so e o Flow
-                    // os quebra em duas.
+                    // Uma linha por opcao, e ROLE_ROWS por opcao de cor.
+                    //
+                    // Eram sete papeis, que o Flow quebrava em duas
+                    // linhas. Desde a 0.524 sao 38 TOKENS, e o Flow os
+                    // quebra em dez — com duas, a ultima fileira de
+                    // fichas saia para fora do painel, medido num render.
+                    //
+                    // Trinta e oito fichas em fila e um controle ruim, e
+                    // isto so impede que ele CORTE. A pagina de
+                    // Appearance (0.525) tem o mesmo problema em maior
+                    // escala e e la que ele se resolve de verdade.
                     // 0.516: uma face pode trazer tela propria, e aí o
                     // custo dela é o que ela declarou — limitado pelo
                     // manifesto, não pelo que ela pedir aqui. Conta-se o
@@ -102,7 +110,10 @@ Window {
                         const declared = face.options ?? [];
                         const roles = declared.filter((option) => option.kind === "role").length;
                         const screen = PluginRegistry.optionsScreenOf(widget.module, face.face);
-                        options = Math.max(options, declared.length + roles, screen.rows);
+                        const ROLE_ROWS = 11;
+                        options = Math.max(options,
+                                           declared.length + roles * ROLE_ROWS,
+                                           screen.rows);
                     }
                     cost += 4 + options;
                 }

@@ -38,3 +38,11 @@ export function pluginStateDir(id) {
 export function stateDir() {
     return process.env.VTNC_STATE_DIR || join(homedir(), ".local", "state", "vtnc");
 }
+
+// Onde o matugen deixa a saida dele (0.524). E estado, e nao config
+// (criterio 6.5): e 100% operado pela shell e pela CLI, ninguem abre
+// este arquivo a mao. A imagem escolhida, essa sim, seria config — mas
+// escolher wallpaper esta fora do vtnc por enquanto.
+export function matugenFile() {
+    return join(stateDir(), "matugen.json");
+}

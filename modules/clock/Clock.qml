@@ -42,7 +42,8 @@ Item {
     // dado a toda face, e nao algo que este module inventou.
     readonly property var faceOptions: FaceSchema.resolveFaceOptions(
         PluginRegistry.optionSchemaOf("vtnc.clock", root.faceName),
-        FaceSchema.storedOptionsFor(root.widgetConfig, root.faceName))
+        FaceSchema.storedOptionsFor(root.widgetConfig, root.faceName),
+        Theme.colors)
 
     onFaceNameChanged: root.loadFace()
 

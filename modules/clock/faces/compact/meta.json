@@ -14,7 +14,7 @@
             "key": "fill",
             "kind": "role",
             "title": "Pill colour",
-            "default": "accent"
+            "default": "primary"
         }
     ]
 }

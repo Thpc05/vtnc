@@ -271,7 +271,7 @@ Item {
             setOption: Qt.binding(() => root.setOption),
             optionsScreenOf: Qt.binding(() => root.optionsScreenOf),
             lastOptionRefusal: Qt.binding(() => root.lastOptionRefusal),
-            colorRoles: Qt.binding(() => FaceSchema.COLOR_ROLES)
+            colorRoles: Qt.binding(() => FaceSchema.COLOR_TOKENS)
         });
     }
 

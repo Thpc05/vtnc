@@ -23,6 +23,12 @@ import { syncHyprlandFiles } from "./lib/hyprland-write.js";
 import { loadCatalog } from "./lib/plugins.js";
 import { pluginDir, pluginStateDir } from "./lib/paths.js";
 import { defaultPluginEntry } from "../core/config-shape.mjs";
+import {
+    themeMode, themeScheme, themeColors, themeSpec, defaultTheme,
+    THEME_MODES, THEME_SCHEMES, validateThemeGlobalSet, validateThemeSet,
+} from "../core/config-shape.mjs";
+import { TOKENS, TOKEN_GROUPS, tokenMeta, resolveToken, describeSpec } from "../core/tokens.mjs";
+import { generate as runMatugen, readMatugen, ThemeError, DEFAULT_SCHEME } from "./lib/theme.js";
 import { commandsOf, commandEntry, RESERVED_NAMESPACES } from "../core/plugin-catalog.mjs";
 import { bankEntry } from "../core/bank.mjs";
 import { refreshBank, localIndex, installFromBank, fetchPluginFolder, bankUrl, BankError }
@@ -47,7 +53,7 @@ const VERBS = new Set(["set", "call", "get", "list", "end", "generate", "create"
 // divergiriam no dia em que um namespace novo entrasse, e a divergencia
 // so apareceria quando alguem publicasse um plugin com o nome novo.
 const NAMESPACES = new Set(RESERVED_NAMESPACES.filter((name) => name !== "help"));
-const NAMESPACES_WITH_VERBS = new Set(["island", "page", "service", "autohide", "hyprland", "plugin", "bank", "monitor"]);
+const NAMESPACES_WITH_VERBS = new Set(["island", "page", "service", "autohide", "hyprland", "plugin", "bank", "monitor", "theme"]);
 
 // The shell's own source folder — one level up from cli/ — doubles as its
 // quickshell config name (vtnc-dev while developing, vtnc once installed),
@@ -795,6 +801,162 @@ function cmdSet(namespace, name, args) {
     process.exit(1);
 }
 
+// ------------------------------------------------- o tema (0.524)
+//
+// Nada aqui passa pela IPC, e isso e a decisao do passo e nao uma
+// economia: o tema inteiro sai de dois arquivos em disco - o config.json
+// e a saida do matugen - entao a CLI o responde com a shell fechada. Uma
+// pergunta sobre cor que so o processo da shell soubesse responder seria
+// a 6.3 ao contrario, e quebraria `vtnc theme list` num script de
+// arranque, que e justamente onde ele serve.
+//
+// A shell nao precisa ser avisada: o Config e o Theme vigiam os dois
+// arquivos (watchChanges) e repintam sozinhos.
+function themeTree(config) {
+    const theme = config.theme ?? {};
+    const colors = themeColors(config);
+    return {
+        mode: themeMode(config),
+        scheme: themeScheme(config),
+        colors: { light: Object.assign({}, colors.light), dark: Object.assign({}, colors.dark) },
+    };
+}
+
+function describeToken(matugen, config, token) {
+    const meta = tokenMeta(token);
+    const out = { token: token, title: meta.title, group: meta.group, role: meta.role };
+    if (meta.follows) out.follows = meta.follows;
+    for (const mode of THEME_MODES) {
+        const spec = themeSpec(config, mode, token);
+        out[mode] = {
+            color: resolveToken(matugen, themeColors(config), mode, token),
+            spec: spec,
+            label: describeSpec(spec),
+        };
+    }
+    return out;
+}
+
+function cmdTheme(name, verb, args) {
+    const config = readConfig();
+    const matugen = readMatugen();
+
+    if (verb === "generate") {
+        const image = name ?? args[0];
+        if (!image) {
+            console.error("vtnc: generate needs an image, e.g. vtnc theme generate ~/wall.png");
+            process.exit(1);
+        }
+        let result;
+        try {
+            result = runMatugen(image, themeScheme(config));
+        } catch (error) {
+            if (error instanceof ThemeError) {
+                console.error(`vtnc: ${error.message}`);
+                process.exit(1);
+            }
+            throw error;
+        }
+        console.log(JSON.stringify({
+            generated: true,
+            scheme: result.scheme,
+            // Quantos papeis e paletas a imagem rendeu: e o unico sinal
+            // de que valeu a pena, ja que nada na tela muda na hora se o
+            // usuario nao mexeu em token nenhum.
+            roles: Object.keys(result.parsed.colors ?? {}).length,
+            palettes: Object.keys(result.parsed.palettes ?? {}).length,
+        }, null, 2));
+        return;
+    }
+
+    if (verb === "list") {
+        console.log(JSON.stringify({
+            mode: themeMode(config),
+            scheme: themeScheme(config),
+            generated: matugen !== null,
+            groups: TOKEN_GROUPS,
+            tokens: TOKENS.map((entry) => describeToken(matugen, config, entry.token)),
+        }, null, 2));
+        return;
+    }
+
+    if (verb === "get") {
+        if (!name) {
+            console.log(JSON.stringify(Object.assign(themeTree(config), { generated: matugen !== null }), null, 2));
+            return;
+        }
+        if (!tokenMeta(name)) {
+            console.error(`vtnc: no such color token: "${name}" (vtnc theme list shows all ${TOKENS.length})`);
+            process.exit(1);
+        }
+        console.log(JSON.stringify(describeToken(matugen, config, name), null, 2));
+        return;
+    }
+
+    if (verb !== "set") {
+        console.error(`vtnc: theme takes set, get, list, generate — not ${verb}`);
+        process.exit(1);
+    }
+
+    // Sem nome, `set` mexe no tema inteiro: `vtnc theme set mode dark`.
+    // Com nome, o nome e um token e a chave e o MODO:
+    // `vtnc theme primary set dark "#ff0000"`. O modo cai onde a chave de
+    // um `set` normal cairia e o spec onde cairia o valor, entao nao ha
+    // gramatica nova para aprender.
+    const next = Object.assign(defaultTheme(), themeTree(config));
+
+    if (!name) {
+        const [key, value] = args;
+        if (!key || value === undefined) {
+            console.error("vtnc: set needs a key and a value, e.g. vtnc theme set mode light");
+            process.exit(1);
+        }
+        const problem = validateThemeGlobalSet(key, value);
+        if (problem) {
+            console.error(`vtnc: ${problem}`);
+            process.exit(1);
+        }
+        next[key] = value;
+        writeConfig(Object.assign({}, config, { theme: next }));
+        console.log(JSON.stringify({ set: key, to: value }, null, 2));
+        return;
+    }
+
+    const [mode, ...rest] = args;
+    if (!mode) {
+        console.error(`vtnc: set needs a mode and a spec, e.g. vtnc theme ${name} set dark "#ff0000"`);
+        process.exit(1);
+    }
+    // Um spec vazio e permitido e significa "volta ao automatico". E por
+    // isso que rest.length e 0 nao e erro: `vtnc theme primary set dark`
+    // limpa, em vez de obrigar a digitar aspas vazias.
+    const spec = rest.length === 0 ? "" : String(rest.join(" "));
+
+    const problem = validateThemeSet(name, mode, spec);
+    if (problem) {
+        console.error(`vtnc: ${problem}`);
+        process.exit(1);
+    }
+
+    const forMode = Object.assign({}, next.colors[mode]);
+    // Limpar APAGA a chave em vez de guardar "". A subarvore guarda as
+    // excecoes; uma chave vazia seria uma excecao que nao e excecao, e
+    // ela se acumularia em 37 por modo com o usuario experimentando.
+    if (spec === "") delete forMode[name];
+    else forMode[name] = spec;
+    next.colors = Object.assign({}, next.colors);
+    next.colors[mode] = forMode;
+
+    writeConfig(Object.assign({}, config, { theme: next }));
+    console.log(JSON.stringify({
+        token: name,
+        mode: mode,
+        spec: spec,
+        label: describeSpec(spec),
+        color: resolveToken(readMatugen(), next.colors, mode, name),
+    }, null, 2));
+}
+
 const argv = process.argv.slice(2);
 
 if (argv.length === 0) {
@@ -853,11 +1015,13 @@ if (namespace === "page" && verb === "end") {
     console.error('vtnc: ending a call is per-island, not per-page: vtnc island <name> end');
     process.exit(1);
 }
-// `generate` is hyprland-only (0.507) — it's a local write+reload, not an
-// IPC verb, so every other namespace rejects it here instead of failing
-// inside ipcCall with a confusing "function not found".
-if (verb === "generate" && namespace !== "hyprland") {
-    console.error(`vtnc: "generate" is only for the hyprland namespace`);
+// `generate` nao e verbo de IPC: nos dois lugares em que existe, ele e
+// uma escrita local. No hyprland (0.507) ele escreve os arquivos e
+// recarrega; no theme (0.524) ele roda o matugen e escreve o JSON de
+// estado. Qualquer outro namespace o recusa aqui, em vez de falhar
+// dentro do ipcCall com um "function not found" que nao explica nada.
+if (verb === "generate" && namespace !== "hyprland" && namespace !== "theme") {
+    console.error(`vtnc: "generate" is only for the hyprland and theme namespaces`);
     process.exit(1);
 }
 if ((verb === "refresh" || verb === "install") && namespace !== "bank") {
@@ -882,6 +1046,11 @@ if (verb === "create" && namespace !== "page" && namespace !== "island") {
 if (verb === "delete" && !["page", "plugin", "island"].includes(namespace)) {
     console.error(`vtnc: "delete" is only for the page, plugin and island namespaces`);
     process.exit(1);
+}
+
+if (namespace === "theme") {
+    cmdTheme(name, verb, args);
+    process.exit(0);
 }
 
 if (namespace === "bank") {

@@ -556,3 +556,89 @@ Ele devolve `listed` (a lista que você escreveu) e `islands` (quem de fato
 aparece ali, depois da política e do `enabled`) com nomes diferentes de
 propósito: com um só, a tela não teria como mostrar "você bloqueou estas"
 ao lado de "estas estão aqui".
+
+## O tema (0.524)
+
+```
+vtnc theme generate ~/wall.png        roda o matugen e guarda a saida
+vtnc theme list                       os 38 tokens, nos dois modos
+vtnc theme primary get                um so
+vtnc theme primary set dark "#ff0000" cor fixa
+vtnc theme primary set dark tone:primary:90
+vtnc theme primary set dark light:primary
+vtnc theme background set dark oled
+vtnc theme primary set dark           volta ao automatico
+vtnc theme set mode light             o modo da shell
+vtnc theme set scheme scheme-vibrant  como o matugen le a imagem
+```
+
+A decisao 3.4c dizia, em letras, que os sete papeis de cor dela valiam
+*"ate o bloco de Appearance existir"*. Esse bloco nunca tinha sido
+desenhado — nao ha bloco 20 nos 19. O Theo fechou o desenho em
+2026-12-01: **o padrao de fabrica e o preset dele, que usa matugen, e o
+usuario personaliza cada token como quiser.**
+
+### Nada disto passa pela IPC
+
+E a afirmacao do passo, nao uma economia. O tema inteiro sai de dois
+arquivos em disco — o `config.json` e a saida do matugen — entao a CLI o
+responde **com a shell fechada**. Uma pergunta sobre cor que so o
+processo da shell soubesse responder seria a 6.3 ao contrario, e
+quebraria `vtnc theme list` num script de arranque, que e justamente onde
+ele serve.
+
+A shell nao precisa ser avisada: o `Config` e o `Theme` vigiam os dois
+arquivos e repintam sozinhos.
+
+### Quem roda o matugen
+
+A CLI, e so quando alguem pede. A shell nunca abre processo externo — a
+mesma divisao do banco da 0.517, e a 4.17 levada adiante: um processo
+aberto pela shell roda antes de a tela aparecer e falha onde ninguem ve.
+
+Duas coisas **medidas** contra o matugen 4.2.0, nao supostas:
+
+1. Os sinalizadores sao **globais** e vem antes do subcomando. Depois de
+   `image` eles sao recusados.
+2. Sem `--prefer`, numa imagem com mais de uma cor candidata, o matugen
+   quer escolha do usuario e **recusa se nao detectar terminal**. Como
+   quem chama isto quase sempre e um botao da tela, sem terminal nenhum,
+   a preferencia e obrigatoria — sem ela o caso comum falharia e so o
+   caso de teste passaria. Escolhemos `saturation`: de um papel de
+   parede, a cor que vira acento deve ser a mais viva.
+
+A saida vai inteira para a pasta de **estado** (criterio 6.5: ninguem
+abre este arquivo a mao), e e trocada, nao mesclada — ela e a saida de
+UMA imagem, e misturar duas daria um tema que nenhuma delas produz.
+
+### Como um token vira cor
+
+Tres degraus, nesta ordem: o **spec** que o usuario escolheu, o **papel
+M3 padrao** do token, a **cor de reserva**.
+
+| spec | o que faz |
+|---|---|
+| `light:<papel>` / `dark:<papel>` | um papel do matugen, de qualquer um dos dois esquemas |
+| `tone:<paleta>:<tom>` | um tom de paleta |
+| `#rrggbb` | cor fixa |
+| `oled` | preto puro no escuro, branco puro no claro |
+| vazio | automatico |
+
+A reserva existe porque uma shell que nasce invisivel ate alguem gerar um
+tema nao e uma shell. E e por isso tambem que um spec que nao resolve —
+um papel que aquela imagem nao produziu — **cai no padrao** em vez de
+virar vazio.
+
+`follows` faz um token herdar outro enquanto nao tem spec: a moldura da
+tela segue o fundo, para quem nunca abrir a pagina nao ficar com uma
+borda de cor errada.
+
+### O que se recusa, e o que nao
+
+Recusa-se a **forma** errada de um spec, que nunca vai resolver. Nao se
+recusa um papel que a imagem de **hoje** nao tem: ele pode vir na proxima
+imagem, e recusar impediria configurar o tema antes de gerar.
+
+Limpar um token **apaga a chave** em vez de guardar `""`. A subarvore
+guarda as excecoes; uma chave vazia seria uma excecao que nao e excecao,
+e se acumularia em 38 por modo com o usuario experimentando.

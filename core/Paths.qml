@@ -30,6 +30,11 @@ QtObject {
     readonly property string bankRepoDir: stateDir + "/bank/repo"
     readonly property string bankIndexFile: bankRepoDir + "/index.json"
 
+    // A saida do matugen (0.524). Estado, e nao config (criterio 6.5):
+    // ninguem abre este arquivo a mao — quem o escreve e `vtnc theme
+    // generate` e quem o le e o singleton Theme.
+    readonly property string matugenFile: stateDir + "/matugen.json"
+
     function pluginStateDir(id) {
         return stateDir + "/plugins/" + id;
     }

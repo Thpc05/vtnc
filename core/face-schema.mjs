@@ -14,7 +14,7 @@
 // Puro, sem I/O e sem QML: o node testa isto direto e a shell importa o
 // mesmo arquivo, entao os dois nunca discordam sobre o que e valido.
 
-import { colorForRole } from "./palette.mjs";
+import { TOKEN_NAMES, tokenMeta } from "./tokens.mjs";
 
 // A lista fechada da decisao 3.4b. Uma face nao pode inventar controle
 // fora dela; quando precisar de mais, usa o escape da 3.4 (trazer tela
@@ -26,9 +26,16 @@ export const CONTROL_KINDS = ["toggle", "number", "choice", "text", "role"];
 // furaria o modelo de celulas num monitor com fator diferente.
 export const NUMBER_UNITS = ["plain", "cell", "px"];
 
-// Os papeis de cor da 3.4c, provisorios ate o bloco de Appearance existir.
-// Uma face nomeia o papel, nunca a cor.
-export const COLOR_ROLES = ["primary", "accent", "surface", "surfaceAlt", "text", "textMuted", "border"];
+// O que um controle `role` pode nomear (0.524).
+//
+// Eram sete papeis inventados aqui, e a 3.4c dizia em letras que eles
+// valiam "ate o bloco de Appearance existir". Ele existe agora, entao a
+// lista de sete morreu: uma face nomeia um dos 37 TOKENS, diretamente.
+//
+// Sem camada no meio de proposito. Sete papeis traduzidos para tokens
+// depois seriam dois vocabularios para documentar, e a pergunta "o que e
+// `accent`, afinal?" nao teria resposta no M3 — nao existe esse papel.
+export const COLOR_TOKENS = TOKEN_NAMES;
 
 // Teto do `text`. A shell impoe, a face nao escolhe: uma opcao de texto e
 // rotulo, nao campo de documento, e sem teto um valor absurdo iria parar no
@@ -125,7 +132,11 @@ export function validateOptionValue(declaration, value) {
         return value.length <= TEXT_MAX_LENGTH ? null : `passa de ${TEXT_MAX_LENGTH} caracteres`;
     }
     case "role":
-        return COLOR_ROLES.includes(value) ? null : `precisa ser um papel de cor: ${COLOR_ROLES.join(", ")}`;
+        // A mensagem NAO lista os 37: uma recusa de 37 nomes numa linha
+        // nao se le. Ela diz quantos ha e onde estao.
+        return COLOR_TOKENS.includes(value)
+            ? null
+            : `precisa ser um token de cor (sao ${COLOR_TOKENS.length}, em core/tokens.mjs)`;
     default:
         return `controle "${declaration.kind}" nao existe`;
     }
@@ -220,16 +231,24 @@ export function withOption(widget, face, key, value) {
 }
 
 // O que a face de fato recebe no canal `options`: os valores resolvidos,
-// com todo papel de cor JA TRADUZIDO em cor pela paleta. A face nunca ve
-// o nome do papel nem escolhe a cor - ele pede "a cor de destaque" no meta
-// e recebe uma cor pronta. E o que deixa o bloco de Appearance trocar a
-// shell inteira sem tocar em face nenhum (3.4c), e e a 3.4d outra vez: o
-// face descreve, a shell decide.
-export function resolveFaceOptions(schema, stored) {
+// com todo token de cor JA TRADUZIDO em cor. A face nunca ve o nome do
+// token nem escolhe a cor - ela pede um token no meta e recebe uma cor
+// pronta. E o que deixa o tema trocar a shell inteira sem tocar em face
+// nenhuma (3.4c), e e a 3.4d outra vez: a face descreve, a shell decide.
+//
+// `colors` e o mapa token->cor do modo atual, que o singleton Theme
+// produz. Ele entra como ARGUMENTO, e nao importado daqui: este arquivo
+// e puro e o tema depende de um arquivo em disco. Sem ele, cada token
+// cai na reserva, que e o estado "antes de o matugen rodar" — nunca uma
+// face sem cor.
+export function resolveFaceOptions(schema, stored, colors) {
     const values = resolveOptions(schema, stored);
+    const table = colors ?? {};
     for (const declaration of usableSchema(schema)) {
         if (declaration.kind === "role") {
-            values[declaration.key] = colorForRole(values[declaration.key]);
+            const token = values[declaration.key];
+            const meta = tokenMeta(token);
+            values[declaration.key] = table[token] ?? (meta ? meta.fallback : "#ff00ff");
         }
     }
     return values;

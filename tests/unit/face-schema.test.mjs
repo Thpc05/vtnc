@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import {
     CONTROL_KINDS,
     NUMBER_UNITS,
-    COLOR_ROLES,
+    COLOR_TOKENS,
     TEXT_MAX_LENGTH,
     validateOptionDeclaration,
     validateOptionValue,
@@ -21,10 +21,10 @@ import {
     storedOptionsFor,
     withOption,
 } from "../../core/face-schema.mjs";
+import { TOKEN_NAMES, tokenMeta } from "../../core/tokens.mjs";
 
 import { optionSchemaOf } from "../../core/plugin-catalog.mjs";
 import { loadCatalog } from "../../cli/lib/plugins.js";
-import { PROVISIONAL_PALETTE, colorForRole } from "../../core/palette.mjs";
 
 const toggle = { key: "showSeconds", kind: "toggle", title: "Show seconds", default: true };
 const number = { key: "fontSize", kind: "number", title: "Font size", default: 20, min: 8, max: 72, step: 2, unit: "px" };
@@ -33,7 +33,7 @@ const choice = {
     choices: [{ value: "left", title: "Left" }, { value: "center", title: "Center" }],
 };
 const text = { key: "label", kind: "text", title: "Label", default: "" };
-const role = { key: "color", kind: "role", title: "Colour", default: "text" };
+const role = { key: "color", kind: "role", title: "Colour", default: "overSurface" };
 
 test("a lista de controles e fechada e tem os cinco da decisao 3.4b", () => {
     assert.deepEqual(CONTROL_KINDS, ["toggle", "number", "choice", "text", "role"]);
@@ -99,11 +99,20 @@ test("a shell recusa uma escolha que nao esta na lista", () => {
     assert.match(validateOptionValue(choice, "right"), /left, center/);
 });
 
-test("a shell recusa um papel de cor que nao existe, e so aceita os sete", () => {
-    assert.deepEqual(COLOR_ROLES, ["primary", "accent", "surface", "surfaceAlt", "text", "textMuted", "border"]);
-    for (const value of COLOR_ROLES) assert.equal(validateOptionValue(role, value), null);
-    assert.match(validateOptionValue(role, "#ff0000"), /papel de cor/);
-    assert.match(validateOptionValue(role, "roxo"), /papel de cor/);
+test("0.524: um controle de cor nomeia um dos 38 tokens, e os sete papeis morreram", () => {
+    // A 3.4c dizia em letras que a lista de sete valia "ate o bloco de
+    // Appearance existir". Ele existe, entao ela morreu — e `accent`,
+    // que nunca foi papel M3 nenhum, morreu junto.
+    assert.deepEqual(COLOR_TOKENS, TOKEN_NAMES);
+    assert.equal(COLOR_TOKENS.length, 38);
+    for (const value of COLOR_TOKENS) assert.equal(validateOptionValue(role, value), null);
+    assert.ok(!COLOR_TOKENS.includes("accent"));
+    assert.match(validateOptionValue(role, "accent"), /token de cor/);
+    assert.match(validateOptionValue(role, "#ff0000"), /token de cor/);
+
+    // A recusa NAO despeja os 38 nomes: uma mensagem de 38 nomes numa
+    // linha nao se le, e ela diz onde estao em vez de recitar.
+    assert.ok(validateOptionValue(role, "roxo").length < 80);
 });
 
 test("a shell impoe teto no texto, a face nao escolhe", () => {
@@ -149,17 +158,23 @@ test("a face nunca recebe uma chave que nao declarou", () => {
     assert.deepEqual(values, { showSeconds: false });
 });
 
-test("o papel de cor chega à face ja virado cor, nunca o nome", () => {
-    const painted = resolveFaceOptions([role], { color: "accent" });
-    assert.equal(painted.color, PROVISIONAL_PALETTE.accent);
-    assert.notEqual(painted.color, "accent");
+test("o token de cor chega à face ja virado cor, nunca o nome", () => {
+    const painted = resolveFaceOptions([role], { color: "primary" }, { primary: "#ff0000" });
+    assert.equal(painted.color, "#ff0000");
+    assert.notEqual(painted.color, "primary");
 });
 
-test("a paleta cobre todos os papeis, e um papel desconhecido nao vira vazio", () => {
-    for (const name of COLOR_ROLES) {
-        assert.match(PROVISIONAL_PALETTE[name], /^#[0-9a-f]{6}$/, `o papel ${name} nao tem cor`);
-    }
-    assert.equal(colorForRole("nao-existe"), PROVISIONAL_PALETTE.text);
+test("sem tema resolvido, a face recebe a reserva — nunca vazio nem o nome", () => {
+    // Acontece de verdade: o Theme so tem cor depois de o FileView
+    // carregar, e o primeiro desenho da shell pode chegar antes.
+    const painted = resolveFaceOptions([role], { color: "primary" }, null);
+    assert.equal(painted.color, tokenMeta("primary").fallback);
+    assert.match(painted.color, /^#[0-9a-f]{6}$/);
+});
+
+test("um token fora da tabela vira a cor-aviso, e nao undefined", () => {
+    const painted = resolveFaceOptions([role], { color: "primary" }, {});
+    assert.match(painted.color, /^#[0-9a-f]{6}$/);
 });
 
 // --- a decisao 4.4 ----------------------------------------------------

@@ -18,7 +18,8 @@ Item {
     // da decisao 3.4, entregue sem o module olhar o conteudo.
     readonly property var faceOptions: FaceSchema.resolveFaceOptions(
         PluginRegistry.optionSchemaOf("vtnc.square", root.faceName),
-        FaceSchema.storedOptionsFor(root.widgetConfig, root.faceName))
+        FaceSchema.storedOptionsFor(root.widgetConfig, root.faceName),
+        Theme.colors)
 
     onFaceNameChanged: root.loadFace()
 

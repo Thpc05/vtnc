@@ -4,6 +4,7 @@
 
 import { optionSchemaOf, faceMeta } from "./plugin-catalog.mjs";
 import { usableSchema, validateOptionValue } from "./face-schema.mjs";
+import { tokenMeta, specProblem } from "./tokens.mjs";
 
 export function defaultConfig() {
     return {
@@ -14,7 +15,74 @@ export function defaultConfig() {
         autohide: defaultAutohide(),
         hyprland: defaultHyprland(),
         plugins: {},
+        theme: defaultTheme(),
     };
+}
+
+// O tema (0.524). `mode` e claro ou escuro; `colors` guarda, por modo, o
+// spec que o usuario escolheu para cada token — e so os que ele mexeu.
+// Um token sem spec cai no padrao dele, entao esta subarvore comeca vazia
+// e fica pequena: ela guarda as EXCECOES, nao o tema.
+export function defaultTheme() {
+    return { mode: "dark", scheme: "scheme-tonal-spot", colors: { light: {}, dark: {} } };
+}
+
+export const THEME_MODES = ["light", "dark"];
+export const THEME_GLOBAL_KEYS = ["mode", "scheme"];
+
+// Os esquemas do matugen 4.2. A lista esta escrita aqui, e nao lida do
+// binario, porque a CLI precisa recusar um esquema errado ANTES de
+// gastar um processo — e porque a pagina de Appearance precisa oferecer
+// as opcoes sem rodar nada.
+export const THEME_SCHEMES = [
+    "scheme-content", "scheme-expressive", "scheme-fidelity",
+    "scheme-fruit-salad", "scheme-monochrome", "scheme-neutral",
+    "scheme-rainbow", "scheme-tonal-spot", "scheme-vibrant", "scheme-smart",
+];
+
+export function themeScheme(config) {
+    const scheme = (config.theme ?? {}).scheme;
+    return THEME_SCHEMES.includes(scheme) ? scheme : "scheme-tonal-spot";
+}
+
+export function themeMode(config) {
+    const mode = (config.theme ?? {}).mode;
+    return THEME_MODES.includes(mode) ? mode : "dark";
+}
+
+export function themeColors(config) {
+    const colors = (config.theme ?? {}).colors ?? {};
+    return { light: colors.light ?? {}, dark: colors.dark ?? {} };
+}
+
+export function themeSpec(config, mode, token) {
+    return (themeColors(config)[mode] ?? {})[token] ?? "";
+}
+
+export function validateThemeGlobalSet(key, value) {
+    if (!THEME_GLOBAL_KEYS.includes(key))
+        return `unknown key "${key}" for theme set (try: ${THEME_GLOBAL_KEYS.join(", ")})`;
+    if (key === "mode")
+        return THEME_MODES.includes(value)
+            ? null
+            : `invalid mode: "${value}" (must be one of: ${THEME_MODES.join(", ")})`;
+    if (key === "scheme")
+        return THEME_SCHEMES.includes(value)
+            ? null
+            : `invalid scheme: "${value}" (must be one of: ${THEME_SCHEMES.join(", ")})`;
+    return null;
+}
+
+// `vtnc theme <token> set <modo> <spec>`: o modo entra onde a `chave` de
+// um `set` normal entraria, e o spec onde entraria o valor. Mesma forma
+// de `island <nome> set <chave> <valor>`, entao nao ha gramatica nova
+// para aprender.
+export function validateThemeSet(token, mode, spec) {
+    if (!tokenMeta(token))
+        return `no such color token: "${token}"`;
+    if (!THEME_MODES.includes(mode))
+        return `invalid mode: "${mode}" (must be one of: ${THEME_MODES.join(", ")})`;
+    return specProblem(spec);
 }
 
 // A subarvore de um plugin (0.514). Tudo o que um plugin guarda na

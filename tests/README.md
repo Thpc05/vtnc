@@ -764,3 +764,40 @@ Islands desde a 0.522, na island desativada, e foi corrigido junto.
 A ultima linha do painel saia cortada. A altura vinha de
 `body.implicitHeight`, e com um Flow dentro a implicita e calculada antes
 de ele quebrar as linhas. Passou a vir da altura real.
+
+## 0.524 — o tema
+
+`tests/cli/theme.sh` (29 medidas) roda OFFSCREEN, e nao contra shell
+viva, e isso e a afirmacao do passo: o tema inteiro sai de dois arquivos
+em disco, entao a CLI o responde com a shell fechada. Se ele precisasse
+da shell no ar, nao serviria num script de arranque.
+
+Ele chama o **matugen de verdade**. A imagem e gerada ali, com
+imagemagick: um PNG versionado so para teste e peso morto, e uma imagem
+do Theo tornaria o resultado dependente da maquina dele. Sem matugen ou
+sem imagemagick, o script PULA em vez de falhar.
+
+`tests/cli/theme-singleton.sh` (12 medidas) prova o outro lado: a CLI
+escreve, a SHELL le. Sem ele o passo provaria so metade — o matugen.json
+podia estar perfeito e o singleton Theme nunca abri-lo.
+
+### Uma armadilha que custou caro
+
+Um singleton do QML **so nasce no primeiro acesso**, e o FileView dele
+carrega depois disso, de forma assincrona. Lendo `Theme.color()` direto
+no disparo do Timer, o singleton nascia naquele instante e a cor saia da
+reserva mesmo com o arquivo em disco perfeito — sempre, de forma
+reprodutivel, e sem erro nenhum.
+
+Parece defeito da shell e nao e: la o Config e lido no arranque pelo
+IslandManager, muito antes de alguem perguntar uma cor. Um harness que
+toca singletons tem de toca-los no `Component.onCompleted` e so ler
+depois.
+
+### O que o render pegou
+
+Com 38 tokens, o Flow de fichas do controle `role` na pagina Pages passou
+de duas linhas para DEZ, e a ultima fileira saia para fora do painel. O
+orcamento de altura foi corrigido (`ROLE_ROWS`). Trinta e oito fichas em
+fila continua sendo um controle ruim — isso e problema declarado da
+0.525, que tem o mesmo em maior escala.
