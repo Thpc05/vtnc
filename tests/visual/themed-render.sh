@@ -29,7 +29,11 @@ case "$cfg:$state:$work" in /tmp/*:/tmp/*:/tmp/*) ;;
 
 command -v matugen >/dev/null || { echo "themed-render.sh: PULANDO — sem matugen"; exit 0; }
 
-sed 's#\.\./\.\./settings#./settings#' "$here/settings-render.qml" >"$harness"
+# O core entra na reescrita junto com o settings: desde a 0.527 o
+# settings-render.qml importa "../../core", que a partir da raiz do
+# repositorio aponta para FORA dele.
+sed 's#\.\./\.\./settings#./settings#; s#\.\./\.\./core#./core#' \
+    "$here/settings-render.qml" >"$harness"
 
 if [[ -z "${NESTED_PID:-}" ]]; then
     own_nest=$(mktemp)

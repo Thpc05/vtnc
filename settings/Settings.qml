@@ -81,14 +81,24 @@ Window {
     function pageConfigFor(name) {
         if (name === "Islands") {
             const islands = Config.data.islands ?? [];
-            // 0.522: 12 linhas bastavam ate a linha de renomear existir.
-            // Aberta, ela acrescenta o campo, o aviso dos keybinds (que
-            // quebra em duas linhas) e o nome da proxima copia — e com 12
-            // o painel cortava as linhas "page" e "autohide", medido num
-            // render. Se abrir ou nao e estado interno do widget e nao da
-            // config, entao daqui nao da para saber: reserva-se sempre o
-            // pior caso, que sobra espaco em vez de esconder controle.
-            const rowsPerIsland = 16;
+            // 12 linhas para um painel fechado, 16 para o que esta
+            // renomeando.
+            //
+            // A linha de renomear acrescenta o campo, o aviso dos
+            // keybinds (que quebra em duas linhas) e o nome da proxima
+            // copia — com 12, aberta, ela cortava "page" e "autohide",
+            // medido num render na 0.522. A saida de entao foi reservar
+            // sempre o pior caso, porque abrir era estado interno do
+            // widget e daqui nao havia como saber. Custava 4 linhas
+            // vazias em CADA painel enquanto ninguem renomeia, e as duas
+            // colunas da 0.525 dobraram esse vazio na tela.
+            //
+            // Na 0.527 o estado subiu para o EditorState, que e onde
+            // esta pagina ja olha, e so a island aberta paga as 4 linhas.
+            // E uma por vez, entao a pagina cresce de 4 linhas no
+            // maximo, nunca de 4 por island.
+            const closedRows = 12;
+            const renamingRows = 16;
             // 0.521: o criador entrou acima do botao global. Com zero
             // islands ele e a unica coisa na pagina, e e exatamente por
             // isso que ele existe - antes, "islands": [] deixava aqui so
@@ -102,7 +112,7 @@ Window {
             const packed = SettingsLayout.packColumns(
                 islands.map((island) => ({
                     widget: { module: "vtnc.island-editor", islandName: island.name },
-                    rows: rowsPerIsland,
+                    rows: EditorState.isRenamingIsland(island.name) ? renamingRows : closedRows,
                 })),
                 root.panelColumnsFor("Islands"),
                 header,

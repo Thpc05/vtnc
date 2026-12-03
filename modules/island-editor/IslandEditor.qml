@@ -109,6 +109,17 @@ Item {
         CliRunner.run(["island", islandName, "rename", to]);
     }
 
+    // 0.527: se a linha de renomear esta aberta deixou de ser segredo do
+    // widget. Ela muda a ALTURA do painel, e a altura e da pagina — que
+    // reservava sempre o pior caso porque daqui nao dava para saber.
+    // Agora mora no EditorState, de onde a pagina le, e chega na face
+    // como propriedade, do mesmo jeito que todo o resto.
+    readonly property bool renaming: EditorState.isRenamingIsland(root.islandName)
+
+    function setRenaming(value) {
+        EditorState.setRenamingIsland(root.islandName, value);
+    }
+
     // Desvestir: voltar ao estado empty sem apagar. So existe desde a
     // 0.522 — antes, `set page ""` era recusado.
     function clearPage() {
@@ -163,7 +174,9 @@ Item {
             setEnabled: Qt.binding(() => root.setEnabled),
             duplicate: Qt.binding(() => root.duplicate),
             rename: Qt.binding(() => root.rename),
-            clearPage: Qt.binding(() => root.clearPage)
+            clearPage: Qt.binding(() => root.clearPage),
+            renaming: Qt.binding(() => root.renaming),
+            setRenaming: Qt.binding(() => root.setRenaming)
         });
     }
 

@@ -146,3 +146,31 @@ A base que não conhece ninguém acima dela: nenhum arquivo aqui importa
 Os tipos QML daqui são expostos via `qmldir` (singletons), não por import de
 arquivo único — ver nota em `../AGENTS.md`-adjacente: imports de arquivo
 único com `as` não funcionam de forma confiável neste Quickshell.
+
+## `EditorState.qml` — estado transitório da tela de Settings (0.527)
+
+Vive em memória, nunca no disco, e **nunca é lido pela CLI**. É disso que
+ele se distingue do `IslandState`, que é estado da island viva e sai no
+`island get`.
+
+Hoje guarda uma coisa só: `renamingIsland`, o nome da única island com a
+linha de renomear aberta.
+
+Por que precisou existir. A altura de uma página sai da config, e só
+dela — o que estava certo enquanto nada na tela mudava de tamanho, e
+deixou de estar quando o painel de island ganhou a linha de renomear.
+Como abrir era estado interno do widget, a página não tinha como saber e
+reservava sempre o pior caso: **16 linhas por painel, 4 delas vazias**
+enquanto ninguém renomeia. Com as duas colunas da 0.525 esse vazio ficou
+visivelmente dobrado.
+
+A saída não foi a página adivinhar: foi o estado subir um nível, para
+onde a página já olha. A face continua sem saber que isto existe — ela
+recebe `renaming` e `setRenaming` por propriedade, como tudo o mais
+(3.5b), e é o module que fala com o singleton. Um plugin de terceiro
+ganha o mesmo canal sem importar nada.
+
+**Uma island renomeando por vez**, e não um conjunto: o aviso da 14.1
+fala dos keybinds *daquele* nome, e duas linhas abertas poriam dois
+avisos na tela sem dizer qual é de qual. Abrir a segunda fecha a
+primeira.

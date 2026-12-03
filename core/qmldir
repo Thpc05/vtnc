@@ -7,3 +7,4 @@ HyprlandSync 1.0 HyprlandSync.qml
 singleton PluginRegistry 1.0 PluginRegistry.qml
 singleton BankIndex 1.0 BankIndex.qml
 singleton Theme 1.0 Theme.qml
+singleton EditorState 1.0 EditorState.qml

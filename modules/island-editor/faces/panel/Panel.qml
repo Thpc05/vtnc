@@ -27,6 +27,8 @@ Rectangle {
     required property var edges
     required property var layers
     required property var autohideModes
+    required property bool renaming
+    required property var setRenaming
     required property var setAnchorEdge
     required property var nudgeOffset
     required property var nudgeSize
@@ -151,17 +153,14 @@ Rectangle {
                 onActivated: root.duplicate()
             }
 
+            // Abrir e fechar nao e mais estado deste campo: e a altura do
+            // painel, e a pagina precisa saber (0.527). Vem e vai pelo
+            // par `renaming`/`setRenaming` que o module injeta.
             Chip {
-                label: renameField.editing ? "cancel" : "rename"
-                active: renameField.editing
+                label: root.renaming ? "cancel" : "rename"
+                active: root.renaming
                 anchors.verticalCenter: parent.verticalCenter
-                onActivated: {
-                    renameField.editing = !renameField.editing;
-                    if (renameField.editing) {
-                        renameField.text = root.islandName;
-                        renameField.forceActiveFocus();
-                    }
-                }
+                onActivated: root.setRenaming(!root.renaming)
             }
 
             Chip {
@@ -189,8 +188,26 @@ Rectangle {
         // comando e texto livre (7.5), e adivinhar dentro dele estragaria
         // mais do que consertaria.
         Column {
-            visible: renameField.editing
+            visible: root.renaming
             spacing: 4
+
+            id: renameRow
+
+            // O texto e o foco entram quando a linha abre, e nao no
+            // clique: quem abre pode ser outro painel fechando o seu, e
+            // ai nao ha clique nenhum aqui.
+            //
+            // E preciso das DUAS entradas. `onVisibleChanged` so dispara
+            // numa MUDANCA, e um painel que nasce ja renomeando comeca
+            // visivel — nao ha mudanca, e o campo ficava em branco.
+            // Visto num render, nao deduzido.
+            function prefill() {
+                renameField.text = root.islandName;
+                renameField.forceActiveFocus();
+            }
+
+            onVisibleChanged: if (visible) renameRow.prefill()
+            Component.onCompleted: if (visible) renameRow.prefill()
 
             Row {
                 spacing: 8
@@ -206,14 +223,13 @@ Rectangle {
 
                     TextInput {
                         id: renameField
-                        property bool editing: false
                         anchors.fill: parent
                         anchors.margins: 5
                         color: root.palette.overSurface
                         font.pixelSize: 12
                         selectByMouse: true
                         onAccepted: {
-                            editing = false;
+                            root.setRenaming(false);
                             root.rename(text);
                         }
                     }
@@ -224,7 +240,7 @@ Rectangle {
                     active: true
                     anchors.verticalCenter: parent.verticalCenter
                     onActivated: {
-                        renameField.editing = false;
+                        root.setRenaming(false);
                         root.rename(renameField.text);
                     }
                 }

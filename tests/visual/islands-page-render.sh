@@ -27,7 +27,12 @@ trap 'exit 130' INT TERM
 
 case "$cfg" in /tmp/*) ;; *) echo "RECUSANDO — pasta não descartável" >&2; exit 1 ;; esac
 
-sed 's#\.\./\.\./settings#./settings#' "$here/settings-render.qml" >"$harness"
+# O core entra na reescrita junto com o settings (0.527). Sem isso, o
+# `import "../../core"` do harness aponta para FORA do repositorio a
+# partir da raiz, o import falha calado, e o EditorState que a linha de
+# renomear usa simplesmente nao existe — os dois renders saiam iguais.
+sed 's#\.\./\.\./settings#./settings#; s#\.\./\.\./core#./core#' \
+    "$here/settings-render.qml" >"$harness"
 
 if [[ -z "${NESTED_PID:-}" ]]; then
     own_nest=$(mktemp)
@@ -36,9 +41,10 @@ if [[ -z "${NESTED_PID:-}" ]]; then
     source "$own_nest"
 fi
 
-render() { # $1 = saída
+render() { # $1 = saída, $2 = island com a linha de renomear aberta (opcional)
     rm -f "$1"
     VTNC_CONFIG_DIR="$cfg" VTNC_RENDER_OUT="$1" VTNC_RENDER_PAGE="Islands" \
+        VTNC_RENDER_RENAMING="${2:-}" \
         timeout 40 env QT_QPA_PLATFORM=wayland qs -p "$harness" -n >/dev/null 2>&1
     [[ -s "$1" ]] || { echo "FAIL: nada foi renderizado em $1"; exit 1; }
 }
@@ -65,7 +71,12 @@ cat >"$cfg/config.json" <<'JSON'
 JSON
 render "$here/islands-page-two.png"
 
-echo "OK: dois renders da página Islands."
+# 0.527: o mesmo config, com a linha de renomear da "barra" aberta. Os
+# dois PNGs lado a lado são a medida: o painel fechado encolheu, e o
+# aberto não cortou nada.
+render "$here/islands-page-renaming.png" barra
+
+echo "OK: três renders da página Islands."
 echo
 echo "  islands-page-empty.png — o estado que a 0.521 veio resolver. Deve"
 echo "  mostrar o botão azul \"new island\" e, ao lado, a frase explicando"
@@ -81,3 +92,12 @@ echo "  tela, sem ler rótulo nenhum; ela continua editável, porque"
 echo "  desativar guarda tudo (14.4). A island1 está sem page de"
 echo "  propósito: é como uma recém-criada se parece, e o chip \"none\""
 echo "  da linha page deve estar aceso nela."
+echo
+echo "  islands-page-renaming.png — o MESMO config, com a linha de"
+echo "  renomear da \"barra\" aberta. É o par que a 0.527 precisa:"
+echo "  comparado com o anterior, os painéis fechados devem ter encolhido"
+echo "  (eram 16 linhas cada, agora 12), e o painel da \"barra\" deve"
+echo "  mostrar INTEIRO o campo, o botão apply, o aviso dos keybinds e,"
+echo "  abaixo deles, as linhas \"page\" e \"autohide\" — se qualquer uma"
+echo "  dessas estiver cortada, as 12 linhas não bastam e o número está"
+echo "  errado. É exatamente esse corte que fez a 0.522 reservar 16."

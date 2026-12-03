@@ -149,6 +149,16 @@
             "name": "clearPage",
             "kind": "var",
             "doc": "Funcao () que desveste a island, de volta ao estado empty."
+        },
+        {
+            "name": "renaming",
+            "kind": "bool",
+            "doc": "Se a linha de renomear desta island esta aberta. Muda a ALTURA do painel, entao nao e segredo do widget: mora no EditorState, de onde a pagina de Settings le para reservar o espaco (0.527)."
+        },
+        {
+            "name": "setRenaming",
+            "kind": "var",
+            "doc": "Funcao (bool) que abre ou fecha a linha de renomear. Uma island por vez: abrir esta fecha a que estiver aberta."
         }
     ]
 }
