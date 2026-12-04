@@ -1,0 +1,13 @@
+{"edge": "DecidesAbout", "from": "altura-de-pagina-tem-estado-de-tela", "to": "settings", "data": {}}
+{"edge": "DecidesAbout", "from": "altura-de-pagina-tem-estado-de-tela", "to": "island", "data": {}}
+{"edge": "DecidesAbout", "from": "altura-de-pagina-tem-estado-de-tela", "to": "face", "data": {}}
+{"edge": "DecidesAbout", "from": "colocacao-em-coluna-usa-altura-fechada", "to": "settings", "data": {}}
+{"edge": "DecidesAbout", "from": "colocacao-em-coluna-usa-altura-fechada", "to": "grid", "data": {}}
+{"edge": "DecidesAbout", "from": "revert-volta-ao-ultimo-preset-aplicado", "to": "preset", "data": {}}
+{"edge": "DecidesAbout", "from": "revert-volta-ao-ultimo-preset-aplicado", "to": "settings", "data": {}}
+{"edge": "DecidesAbout", "from": "revert-volta-ao-ultimo-preset-aplicado", "to": "cli", "data": {}}
+{"edge": "DecidesAbout", "from": "presets-de-fabrica-sao-os-do-theo", "to": "preset", "data": {}}
+{"edge": "DecidesAbout", "from": "presets-de-fabrica-sao-os-do-theo", "to": "startup", "data": {}}
+{"edge": "DependsOn", "from": "colocacao-em-coluna-usa-altura-fechada", "to": "altura-de-pagina-tem-estado-de-tela", "data": {}}
+{"edge": "StepImplements", "from": "0.527", "to": "altura-de-pagina-tem-estado-de-tela", "data": {}}
+{"edge": "StepImplements", "from": "0.528", "to": "colocacao-em-coluna-usa-altura-fechada", "data": {}}
