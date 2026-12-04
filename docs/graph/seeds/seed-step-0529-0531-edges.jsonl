@@ -1,0 +1,12 @@
+{"edge": "DecidesAbout", "from": "dependencia-e-lembrete-nao-portao", "to": "dependency", "data": {}}
+{"edge": "DecidesAbout", "from": "dependencia-e-lembrete-nao-portao", "to": "settings", "data": {}}
+{"edge": "DecidesAbout", "from": "dependencia-e-lembrete-nao-portao", "to": "cli", "data": {}}
+{"edge": "DecidesAbout", "from": "dois-tipos-de-dependencia-e-o-que-quebra", "to": "dependency", "data": {}}
+{"edge": "DecidesAbout", "from": "dois-tipos-de-dependencia-e-o-que-quebra", "to": "plugin", "data": {}}
+{"edge": "DecidesAbout", "from": "dois-tipos-de-dependencia-e-o-que-quebra", "to": "cli", "data": {}}
+{"edge": "StepImplements", "from": "0.529", "to": "revert-volta-ao-ultimo-preset-aplicado", "data": {}}
+{"edge": "StepImplements", "from": "0.529", "to": "presets-de-fabrica-sao-os-do-theo", "data": {}}
+{"edge": "StepImplements", "from": "0.531", "to": "dependencia-e-lembrete-nao-portao", "data": {}}
+{"edge": "StepImplements", "from": "0.531", "to": "dois-tipos-de-dependencia-e-o-que-quebra", "data": {}}
+{"edge": "Supersedes", "from": "dependencia-e-lembrete-nao-portao", "to": "aba-de-dependencias", "data": {}}
+{"edge": "Supersedes", "from": "dependencia-e-lembrete-nao-portao", "to": "volta-para-a-ultima-config-boa", "data": {}}

@@ -26,6 +26,12 @@ Settings {
     Component.onCompleted: {
         const renaming = Quickshell.env("VTNC_RENDER_RENAMING");
         if (renaming) EditorState.renamingIsland = renaming;
+
+        // 0.531: o mesmo para o item aberto da pagina Dependencies.
+        // Nao chega junto com o render: a lista vem da CLI, entao o
+        // pedido fica guardado e e aplicado quando a resposta chega.
+        const expand = Quickshell.env("VTNC_RENDER_EXPAND");
+        if (expand) root.wantExpanded = expand;
     }
 
     // O fundo da JANELA, repintado dentro do contentItem.
@@ -44,6 +50,15 @@ Settings {
         anchors.fill: parent
         z: -1
         color: Theme.color("background")
+    }
+
+    property string wantExpanded: ""
+
+    Connections {
+        target: Dependencies
+        function onLoadedChanged() {
+            if (root.wantExpanded !== "") Dependencies.expanded = root.wantExpanded;
+        }
     }
 
     Timer {

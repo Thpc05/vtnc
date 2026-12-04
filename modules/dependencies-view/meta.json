@@ -1,0 +1,15 @@
+{
+    "module": "dependencies-view",
+    "title": "Dependencies",
+    "component": "DependenciesView.qml",
+    "services": [],
+    "defaultFace": "panel",
+    "provides": [
+        { "name": "dependencies", "kind": "var", "doc": "O que os plugins ligados precisam que exista fora do vtnc, e se foi achado." },
+        { "name": "summary", "kind": "string", "doc": "Uma frase sobre o conjunto, incluindo que nada disto bloqueia." },
+        { "name": "loaded", "kind": "bool", "doc": "Se a resposta da CLI ja chegou." },
+        { "name": "expanded", "kind": "string", "doc": "Qual item esta aberto, ou vazio. Um por vez." },
+        { "name": "toggle", "kind": "var", "doc": "Funcao (nome) que abre ou fecha um item." },
+        { "name": "recheck", "kind": "var", "doc": "Funcao () que confere tudo de novo (5.4)." }
+    ]
+}

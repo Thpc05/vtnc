@@ -1,12 +1,13 @@
 {
     "id": "vtnc",
-    "version": "0.529.0",
+    "version": "0.531.0",
     "pluginApi": 1,
     "author": "Thpc",
     "description": "The shell's own modules, faces and services.",
     "modules": [
         "modules/autohide-settings",
         "modules/clock",
+        "modules/dependencies-view",
         "modules/island-creator",
         "modules/island-editor",
         "modules/keybinds-editor",
@@ -22,6 +23,7 @@
         "modules/autohide-settings/faces/panel",
         "modules/clock/faces/compact",
         "modules/clock/faces/digital",
+        "modules/dependencies-view/faces/panel",
         "modules/island-creator/faces/panel",
         "modules/island-editor/faces/panel",
         "modules/keybinds-editor/faces/panel",
@@ -35,5 +37,39 @@
     ],
     "services": [
         "services/clock"
+    ],
+    "dependencies": [
+        {
+            "need": "command",
+            "name": "hyprctl",
+            "what": "Hyprland's control tool. It ships with Hyprland itself.",
+            "breaks": "Keybinds, window rules and the exclusive zone stop being applied. The shell still draws.",
+            "install": {
+                "arch": "pacman -S hyprland",
+                "fedora": "dnf install hyprland",
+                "any": "install Hyprland from your distribution"
+            }
+        },
+        {
+            "need": "command",
+            "name": "matugen",
+            "what": "Builds a Material colour scheme out of an image.",
+            "breaks": "`vtnc theme generate` fails. Colours you set by hand keep working, and so do the fallbacks.",
+            "install": {
+                "arch": "paru -S matugen-bin",
+                "any": "cargo install matugen"
+            }
+        },
+        {
+            "need": "command",
+            "name": "git",
+            "what": "Fetches the extension bank.",
+            "breaks": "`vtnc bank refresh` and installing a plugin from the bank fail. Plugins already installed keep working.",
+            "install": {
+                "arch": "pacman -S git",
+                "fedora": "dnf install git",
+                "any": "install git from your distribution"
+            }
+        }
     ]
 }

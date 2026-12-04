@@ -754,3 +754,53 @@ padrão e o fallback (20.9). Um preset do usuário com o mesmo nome de um
 de fábrica **ganha**, e o de fábrica continua intocado no disco — é o que
 deixa alguém partir de um de fábrica e salvar por cima sem perder o
 original.
+
+## `vtnc dependency` — o bloco 5, sem o portão
+
+```
+vtnc dependency list [distro]     o que os plugins ligados precisam, e se existe
+vtnc dependency <nome> get [distro]
+```
+
+**Isto nunca recusa nada.** A 5.4 original mandava não aplicar a config
+quando faltasse algo, e a 5b.4 existia só para dar para onde voltar
+depois dessa recusa. O Theo substituiu as duas em 2026-12-04: nas
+palavras dele, se alguém quiser rodar o vtnc sem Hyprland, *"mesmo q
+pareça ridículo, a nossa cli não vai fazer nada contra"*. A saída diz
+isso em campo próprio (`"blocking": false`) **e** em palavras no resumo,
+porque quem ler um `found: false` num script precisa saber que não é
+motivo para parar.
+
+**Dois tipos**: `command` (um binário no PATH) e `font` (uma família que
+o fontconfig ache). **Pacote não é um tipo** — verificar um pacote
+exigiria saber a distro e o gerenciador dela, e erraria em metade das
+máquinas. O nome do pacote entra como **dica de instalação**, que é
+texto, e texto não mente sobre o que está instalado.
+
+Um plugin declara no manifesto:
+
+```json
+"dependencies": [
+    { "need": "command", "name": "matugen",
+      "what": "Builds a Material colour scheme out of an image.",
+      "breaks": "`vtnc theme generate` fails. Colours set by hand keep working.",
+      "install": { "arch": "paru -S matugen-bin", "any": "cargo install matugen" } }
+]
+```
+
+`breaks` é **obrigatório** e substitui um campo de severidade: ele diz ao
+usuário se ele se importa, enquanto `optional: true` não diria nada — e,
+como nada bloqueia, severidade não teria consequência alguma.
+
+**Onde a checagem roda**: aqui, chamada pela página Dependencies e pelo
+arranque. **Não** no caminho de escrita da config. Enquanto a ideia era
+um portão, checar a cada `set` fazia sentido; para um lembrete é gasto
+puro, e ninguém leria o aviso ali.
+
+Um plugin **desligado** não pede nada, e dois plugins que pedem a mesma
+coisa viram um item só — com os dois motivos, porque desinstalar um
+deles muda o que se perde.
+
+`font` pode responder "não sei": se o `fc-list` não existir, não dá para
+afirmar nem que a fonte está lá nem que não está, e acusar falta que
+pode não existir é pior do que admitir que não se sabe.

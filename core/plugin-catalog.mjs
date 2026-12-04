@@ -49,9 +49,11 @@ function url(root, dir, component) {
 // Esta lista e a mesma do `cli/vtnc`. Ela vive aqui porque e o catalogo
 // que recusa, e a CLI a importa daqui - duas copias divergiriam no dia em
 // que um namespace novo entrasse.
+import { manifestDependencies, dependencyProblems } from "./dependencies.mjs";
+
 export const RESERVED_NAMESPACES = [
     "island", "page", "widget", "service", "monitor",
-    "preset", "theme", "autohide", "hyprland", "plugin", "bank", "help",
+    "preset", "theme", "autohide", "hyprland", "plugin", "bank", "dependency", "help",
 ];
 
 export function emptyCatalog() {
@@ -76,6 +78,12 @@ export function buildCatalog(scanned, options = {}) {
             author: manifest ? manifest.author : null,
             description: manifest ? manifest.description ?? "" : "",
             builtin: found.builtin === true,
+            // O que este plugin precisa que exista FORA do vtnc (0.531).
+            // Viaja na entrada do catalogo porque e quem monta a lista
+            // de lembretes, e nao ha outra forma de alcancar o manifesto
+            // depois: a entrada guarda campos escolhidos, nao o
+            // manifesto inteiro.
+            dependencies: manifestDependencies(manifest),
             loaded: false,
             compatible: false,
             enabled: true,
@@ -112,6 +120,16 @@ export function buildCatalog(scanned, options = {}) {
             entry.problems.push(problem);
             catalog.problems.push(`${entry.id}: ${problem}`);
             continue;
+        }
+
+        // Uma dependencia mal declarada e problema DO PLUGIN, como
+        // qualquer outro erro de manifesto, e aparece na pagina de
+        // Plugins junto dos demais. Nao impede o plugin de carregar:
+        // seria estranho recusar o plugin inteiro por causa do texto de
+        // um lembrete que, ele proprio, nao bloqueia nada.
+        for (const problem of dependencyProblems(manifest)) {
+            entry.problems.push(problem);
+            catalog.problems.push(`${entry.id}: ${problem}`);
         }
 
         entry.compatible = apiCompatible(manifest.pluginApi);

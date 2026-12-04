@@ -242,6 +242,21 @@ Window {
                 ],
             };
         }
+        if (name === "Dependencies") {
+            // 6 linhas pagam o cabecalho (resumo, botao, a frase de que
+            // nada disto bloqueia) e 3 por item fechado. O aberto
+            // acrescenta 6 pelas quatro linhas que ele revela — e vai
+            // como `grow`, nao somado em `rows`, senao abrir um item
+            // mandaria outro de coluna (20.7).
+            const deps = Dependencies.items;
+            const rows = 7 + 3 * deps.length + (Dependencies.expanded === "" ? 0 : 6);
+            return {
+                grid: { cols: root.contentCols, rows: rows },
+                widgets: [
+                    { module: "vtnc.dependencies-view", cell: { x: 0, y: 0, w: root.contentCols, h: rows } },
+                ],
+            };
+        }
         if (name === "Presets") {
             // 14 linhas pagam o cabecalho de salvar (titulo, campo, as
             // fichas de parte, a linha do aplicado) e 4 por preset: o

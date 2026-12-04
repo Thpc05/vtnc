@@ -197,3 +197,14 @@ observador veria a escrita pela metade.
 frase, não um booleano. A 6.2 deixa um preset ser parcial, então "este
 preset não tinha esta parte" vai acontecer o tempo todo, e um botão
 apagado sem explicação faria o usuário procurar defeito onde não há.
+
+## `Dependencies.qml` — a última resposta sobre o que falta (0.531)
+
+Mesma forma do [`Presets.qml`](#presetsqml--a-última-resposta-da-cli-sobre-presets-0529),
+e pelo mesmo motivo: quem olha o PATH e o fontconfig é a CLI.
+
+Está em `core/` e não dentro do module porque a **altura** da página
+depende de quantos itens há e de qual está aberto, e a página calcula a
+própria altura antes de montar qualquer coisa (20.6). Um item aberto por
+vez, e o crescimento viaja como `grow` (20.7) — somá-lo em `rows` faria
+abrir um item mandar outro de coluna.

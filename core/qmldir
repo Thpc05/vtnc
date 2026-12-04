@@ -9,3 +9,4 @@ singleton BankIndex 1.0 BankIndex.qml
 singleton Theme 1.0 Theme.qml
 singleton EditorState 1.0 EditorState.qml
 singleton Presets 1.0 Presets.qml
+singleton Dependencies 1.0 Dependencies.qml
