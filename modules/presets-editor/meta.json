@@ -1,0 +1,18 @@
+{
+    "module": "presets-editor",
+    "title": "Presets",
+    "component": "PresetsEditor.qml",
+    "services": [],
+    "defaultFace": "panel",
+    "provides": [
+        { "name": "presets", "kind": "var", "doc": "Os presets achados: nome, se e de fabrica, que partes tem e quando foi salvo." },
+        { "name": "parts", "kind": "var", "doc": "As partes que um preset pode conter, com o nome da pagina de cada uma." },
+        { "name": "applied", "kind": "var", "doc": "Qual preset esta aplicado e, por parte, o motivo de o Revert estar indisponivel." },
+        { "name": "loaded", "kind": "bool", "doc": "Se a resposta da CLI ja chegou. Falso no primeiro quadro." },
+        { "name": "factoryDirEmpty", "kind": "bool", "doc": "Se nao ha preset de fabrica nenhum, que e o estado de hoje (20.9)." },
+        { "name": "save", "kind": "var", "doc": "Funcao (nome, partes) que salva a config atual como preset, pela CLI." },
+        { "name": "apply", "kind": "var", "doc": "Funcao (nome) que aplica um preset." },
+        { "name": "remove", "kind": "var", "doc": "Funcao (nome) que apaga um preset do usuario. Os de fabrica sao read-only (6.4)." },
+        { "name": "nameProblem", "kind": "var", "doc": "Funcao (nome) que devolve por que aquele nome nao serve, ou vazio." }
+    ]
+}

@@ -174,3 +174,26 @@ ganha o mesmo canal sem importar nada.
 fala dos keybinds *daquele* nome, e duas linhas abertas poriam dois
 avisos na tela sem dizer qual é de qual. Abrir a segunda fecha a
 primeira.
+
+## `Presets.qml` — a última resposta da CLI sobre presets (0.529)
+
+Não é um `FileView` como o `Config`, e não podia ser: um preset é um
+arquivo numa **pasta**, mais a pasta de fábrica dentro da shell. Um
+índice escrito pela CLI — como o do banco, na 0.517 — não veria um
+arquivo que alguém largasse ali à mão.
+
+Então a tela **pergunta**, e quem responde é a mesma CLI de sempre, com o
+mesmo JSON que o usuário veria no terminal. Isso trouxe
+`CliRunner.query(args, onResult)` ao lado do `run`: perguntar, e não só
+mandar. A fronteira da 6.3 não muda — a Settings continua sem lógica
+própria.
+
+Dois modules leem daqui (a página de Presets e o Revert de cada página),
+e por isso a pergunta é feita num lugar só. Quem muda alguma coisa chama
+`refresh()` depois; não há observador de pasta, de propósito, porque um
+observador veria a escrita pela metade.
+
+**Por que o motivo viaja junto.** `revertProblem(page)` devolve uma
+frase, não um booleano. A 6.2 deixa um preset ser parcial, então "este
+preset não tinha esta parte" vai acontecer o tempo todo, e um botão
+apagado sem explicação faria o usuário procurar defeito onde não há.

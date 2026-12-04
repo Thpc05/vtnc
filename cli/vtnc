@@ -31,13 +31,24 @@ import { TOKENS, TOKEN_GROUPS, tokenMeta, resolveToken, describeSpec } from "../
 import { generate as runMatugen, readMatugen, ThemeError, DEFAULT_SCHEME } from "./lib/theme.js";
 import { commandsOf, commandEntry, RESERVED_NAMESPACES } from "../core/plugin-catalog.mjs";
 import { bankEntry } from "../core/bank.mjs";
+import {
+    PRESET_SLICES, SLICE_NAMES, sliceOfPage, validateSliceName, validatePresetName,
+    buildPreset, presetSlices, applyPreset, revertProblem, revertSlice,
+} from "../core/presets.mjs";
+import {
+    listPresets, readPreset, writePreset, deletePreset, readApplied, writeApplied,
+    userPresetDir, factoryPresetDir, PresetError,
+} from "./lib/preset-store.js";
 import { refreshBank, localIndex, installFromBank, fetchPluginFolder, bankUrl, BankError }
     from "./lib/bank.js";
 
 // `refresh` e `install` entram na 0.517, so para o namespace `bank` - a
 // recusa de usa-los noutro lugar esta logo abaixo, junto com as outras.
+// `save`, `apply` e `revert` entram na 0.529, so para `preset` - a recusa
+// de usa-los noutro lugar esta junto com as outras, no despacho.
 const VERBS = new Set(["set", "call", "get", "list", "end", "generate", "create", "delete",
-                       "refresh", "install", "rename", "duplicate"]);
+                       "refresh", "install", "rename", "duplicate",
+                       "save", "apply", "revert"]);
 // The full namespace list from decision 4b.3 — widget/monitor/preset/theme
 // are listed even though they have no verbs yet (also decision 4b.3).
 // `autohide` (0.505) is one of the "futuros" 4b.3 already names the list
@@ -53,7 +64,7 @@ const VERBS = new Set(["set", "call", "get", "list", "end", "generate", "create"
 // divergiriam no dia em que um namespace novo entrasse, e a divergencia
 // so apareceria quando alguem publicasse um plugin com o nome novo.
 const NAMESPACES = new Set(RESERVED_NAMESPACES.filter((name) => name !== "help"));
-const NAMESPACES_WITH_VERBS = new Set(["island", "page", "service", "autohide", "hyprland", "plugin", "bank", "monitor", "theme"]);
+const NAMESPACES_WITH_VERBS = new Set(["island", "page", "service", "autohide", "hyprland", "plugin", "bank", "monitor", "theme", "preset"]);
 
 // The shell's own source folder — one level up from cli/ — doubles as its
 // quickshell config name (vtnc-dev while developing, vtnc once installed),
@@ -837,6 +848,165 @@ function describeToken(matugen, config, token) {
     return out;
 }
 
+// Os presets (bloco 6). O unico lugar da shell com botao de salvar e a
+// pagina de Presets (6.3) — e, como sempre, ela nao faz nada por conta
+// propria: ela chama isto aqui.
+function cmdPreset(name, verb, args) {
+    const config = readConfig();
+
+    if (verb === "list") {
+        console.log(JSON.stringify({
+            userDir: userPresetDir(),
+            factoryDir: factoryPresetDir(),
+            // As fatias com o nome da PAGINA junto: e a tela que vai
+            // desenhar as caixas, e ela nao deve inventar rotulo.
+            parts: PRESET_SLICES.map((entry) => ({
+                part: entry.slice, page: entry.page, title: entry.title,
+            })),
+            applied: appliedSummary(),
+            presets: listPresets(),
+        }, null, 2));
+        return;
+    }
+
+    if (verb === "revert") {
+        // Nameless: `vtnc preset revert islands`. A fatia e o argumento,
+        // porque Revert nao e de um preset escolhido — e do ultimo
+        // aplicado, que a shell ja sabe qual e (6.3).
+        const slice = sliceArgument(name, args);
+        const record = readApplied();
+        const { config: next, problem } = revertSlice(config, record, slice);
+        if (problem) {
+            console.error(`vtnc: ${problem}`);
+            process.exit(1);
+        }
+        writeConfig(next);
+        syncHyprlandFiles(next);
+        console.log(JSON.stringify({ reverted: slice, toPreset: record.name }, null, 2));
+        return;
+    }
+
+    if (!name) {
+        if (verb === "get") {
+            console.log(JSON.stringify(appliedSummary(), null, 2));
+            return;
+        }
+        console.error(`vtnc: ${verb} needs a preset name, e.g. vtnc preset "My setup" ${verb}`);
+        process.exit(1);
+    }
+
+    if (verb === "save") {
+        const problem = validatePresetName(name);
+        if (problem) {
+            console.error(`vtnc: ${problem}`);
+            process.exit(1);
+        }
+        // Sem argumento, salva TUDO. Salvar o todo e o caso comum e
+        // deixar de fora e o raro, entao o padrao e o todo (decisao do
+        // Theo) — e um `save` sem parte nenhuma guardaria um preset que
+        // nao faz nada, que e pior do que um erro.
+        const slices = args.length > 0 ? parseSlices(args[0]) : SLICE_NAMES;
+        const preset = buildPreset(config, slices);
+        if (presetSlices(preset).length === 0) {
+            console.error(`vtnc: a preset with no parts would do nothing — pick at least one of: ${SLICE_NAMES.join(", ")}`);
+            process.exit(1);
+        }
+        writePreset(name, preset);
+        console.log(JSON.stringify({ saved: name, parts: presetSlices(preset) }, null, 2));
+        return;
+    }
+
+    try {
+        if (verb === "get") {
+            const { preset, factory } = readPreset(name);
+            console.log(JSON.stringify({ name: name, factory: factory, preset: preset }, null, 2));
+            return;
+        }
+
+        if (verb === "apply") {
+            const { preset } = readPreset(name);
+            const next = applyPreset(config, preset);
+            writeConfig(next);
+            // O retrato VAI PARA O DISCO depois de a config valer, e nao
+            // antes: se escrever a config falhar, o Revert nao pode
+            // passar a apontar para um ponto que nunca existiu.
+            writeApplied(name, preset);
+            syncHyprlandFiles(next);
+            console.log(JSON.stringify({ applied: name, parts: presetSlices(preset) }, null, 2));
+            return;
+        }
+
+        if (verb === "delete") {
+            deletePreset(name);
+            console.log(JSON.stringify({ deleted: name }, null, 2));
+            return;
+        }
+    } catch (error) {
+        if (error instanceof PresetError) {
+            console.error(`vtnc: ${error.message}`);
+            process.exit(1);
+        }
+        throw error;
+    }
+
+    console.error(`vtnc: preset takes list, get, save, apply, delete, revert — not ${verb}`);
+    process.exit(1);
+}
+
+// O que a tela precisa saber para desenhar os Revert: qual preset esta
+// aplicado e, POR FATIA, o motivo de o Revert estar indisponivel.
+//
+// O motivo viaja junto em vez de um booleano porque um botao desligado
+// sem explicacao e pior que botao nenhum, e a 6.2 garante que "o preset
+// nao tinha esta parte" vai acontecer sempre.
+function appliedSummary() {
+    const record = readApplied();
+    const revert = {};
+    for (const slice of SLICE_NAMES) revert[slice] = revertProblem(record, slice) ?? null;
+    return {
+        name: record ? record.name : null,
+        appliedAt: record ? record.appliedAt : null,
+        parts: record && record.preset ? presetSlices(record.preset) : [],
+        revert: revert,
+    };
+}
+
+function sliceArgument(name, args) {
+    const raw = name ?? args[0];
+    // A tela fala em pagina ("Islands"), a CLI em fatia ("islands"): os
+    // dois valem, para um comando digitado a mao nao exigir saber a
+    // traducao.
+    const slice = sliceOfPage(raw) ?? raw;
+    const problem = validateSliceName(slice);
+    if (problem) {
+        console.error(`vtnc: ${problem}`);
+        process.exit(1);
+    }
+    return slice;
+}
+
+function parseSlices(raw) {
+    let parsed;
+    try {
+        parsed = JSON.parse(raw);
+    } catch {
+        console.error(`vtnc: the parts must be a JSON array, e.g. '["islands","appearance"]'`);
+        process.exit(1);
+    }
+    if (!Array.isArray(parsed)) {
+        console.error(`vtnc: the parts must be a JSON array, e.g. '["islands","appearance"]'`);
+        process.exit(1);
+    }
+    for (const slice of parsed) {
+        const problem = validateSliceName(slice);
+        if (problem) {
+            console.error(`vtnc: ${problem}`);
+            process.exit(1);
+        }
+    }
+    return parsed;
+}
+
 function cmdTheme(name, verb, args) {
     const config = readConfig();
     const matugen = readMatugen();
@@ -1043,9 +1213,21 @@ if (verb === "create" && namespace !== "page" && namespace !== "island") {
 }
 // `delete` serve page (0.508), plugin (0.514) e island (0.521) - e nos tres
 // ele apaga, nao esconde. Em plugin ele apaga tambem a pasta do disco.
-if (verb === "delete" && !["page", "plugin", "island"].includes(namespace)) {
-    console.error(`vtnc: "delete" is only for the page, plugin and island namespaces`);
+if (verb === "delete" && !["page", "plugin", "island", "preset"].includes(namespace)) {
+    console.error(`vtnc: "delete" is only for the page, plugin, island and preset namespaces`);
     process.exit(1);
+}
+
+for (const only of ["save", "apply", "revert"]) {
+    if (verb === only && namespace !== "preset") {
+        console.error(`vtnc: "${only}" is only for the preset namespace`);
+        process.exit(1);
+    }
+}
+
+if (namespace === "preset") {
+    cmdPreset(name, verb, args);
+    process.exit(0);
 }
 
 if (namespace === "theme") {

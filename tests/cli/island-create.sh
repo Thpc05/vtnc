@@ -119,6 +119,6 @@ check "apagar do meio libera o nome de volta" \
 check "create não existe para autohide" \
     "$(v autohide create 2>&1 >/dev/null | grep -c 'only for the page and island')" "1"
 check "delete não existe para hyprland" \
-    "$(v hyprland delete 2>&1 >/dev/null | grep -c 'only for the page, plugin and island')" "1"
+    "$(v hyprland delete 2>&1 >/dev/null | grep -c 'only for the page, plugin, island and preset')" "1"
 
 exit $fail

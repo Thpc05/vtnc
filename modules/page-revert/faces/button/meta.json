@@ -1,0 +1,6 @@
+{
+    "face": "button",
+    "module": "vtnc.page-revert",
+    "title": "Button",
+    "component": "Button.qml"
+}

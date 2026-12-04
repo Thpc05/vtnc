@@ -1,0 +1,6 @@
+{
+    "face": "panel",
+    "module": "vtnc.presets-editor",
+    "title": "Panel",
+    "component": "Panel.qml"
+}

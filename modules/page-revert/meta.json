@@ -1,0 +1,13 @@
+{
+    "module": "page-revert",
+    "title": "Revert this page",
+    "component": "PageRevert.qml",
+    "services": [],
+    "defaultFace": "button",
+    "provides": [
+        { "name": "pageName", "kind": "string", "doc": "A pagina da Settings a que este Revert pertence." },
+        { "name": "presetName", "kind": "string", "doc": "O nome do preset para onde o Revert volta, ou vazio se nao ha nenhum." },
+        { "name": "problem", "kind": "string", "doc": "Por que o Revert esta indisponivel, numa frase; vazio quando esta disponivel." },
+        { "name": "revert", "kind": "var", "doc": "Funcao () que devolve a fatia desta pagina ao ultimo preset aplicado." }
+    ]
+}

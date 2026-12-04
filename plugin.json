@@ -1,33 +1,37 @@
 {
     "id": "vtnc",
-    "version": "0.526.0",
+    "version": "0.529.0",
     "pluginApi": 1,
     "author": "Thpc",
     "description": "The shell's own modules, faces and services.",
     "modules": [
         "modules/autohide-settings",
         "modules/clock",
+        "modules/island-creator",
         "modules/island-editor",
         "modules/keybinds-editor",
+        "modules/monitors-editor",
         "modules/not-built",
+        "modules/page-revert",
         "modules/pages-editor",
-        "modules/square",
         "modules/plugins-editor",
-        "modules/island-creator",
-        "modules/monitors-editor"
+        "modules/presets-editor",
+        "modules/square"
     ],
     "faces": [
         "modules/autohide-settings/faces/panel",
         "modules/clock/faces/compact",
         "modules/clock/faces/digital",
+        "modules/island-creator/faces/panel",
         "modules/island-editor/faces/panel",
         "modules/keybinds-editor/faces/panel",
+        "modules/monitors-editor/faces/panel",
         "modules/not-built/faces/placeholder",
+        "modules/page-revert/faces/button",
         "modules/pages-editor/faces/panel",
-        "modules/square/faces/default",
         "modules/plugins-editor/faces/panel",
-        "modules/island-creator/faces/panel",
-        "modules/monitors-editor/faces/panel"
+        "modules/presets-editor/faces/panel",
+        "modules/square/faces/default"
     ],
     "services": [
         "services/clock"

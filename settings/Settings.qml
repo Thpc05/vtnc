@@ -2,6 +2,7 @@ import Quickshell
 import QtQuick
 import QtQuick.Window
 import "../core"
+import "../core/presets.mjs" as PresetsJs
 import "../page"
 import "../core/settings-layout.mjs" as SettingsLayout
 
@@ -241,10 +242,47 @@ Window {
                 ],
             };
         }
+        if (name === "Presets") {
+            // 14 linhas pagam o cabecalho de salvar (titulo, campo, as
+            // fichas de parte, a linha do aplicado) e 4 por preset: o
+            // nome com os botoes, mais a linha do que ele contem.
+            const rows = 14 + 4 * Presets.presets.length;
+            return {
+                grid: { cols: root.contentCols, rows: rows },
+                widgets: [
+                    { module: "vtnc.presets-editor", cell: { x: 0, y: 0, w: root.contentCols, h: rows } },
+                ],
+            };
+        }
         return {
             grid: { cols: root.contentCols, rows: 6 },
             widgets: [
                 { module: "vtnc.not-built", pageName: name, cell: { x: 0, y: 0, w: root.contentCols, h: 6 } },
+            ],
+        };
+    }
+
+    // O Revert que a 6.3 pede em TODA pagina que edita config, posto num
+    // lugar so em vez de repetido em cada ramo acima.
+    //
+    // Ele entra no TOPO e empurra o resto para baixo, porque voltar atras
+    // e sobre a pagina inteira e nao sobre o controle que estiver mais
+    // perto; e na pagina de Presets ele nao existe, porque la o botao e
+    // o de salvar (6.3).
+    readonly property int revertRows: 4
+
+    function withRevert(name, built) {
+        if (!PresetsJs.sliceOfPage(name)) return built;
+        return {
+            grid: { cols: built.grid.cols, rows: built.grid.rows + root.revertRows },
+            widgets: [
+                {
+                    module: "vtnc.page-revert", pageName: name,
+                    cell: { x: 0, y: 0, w: built.grid.cols, h: root.revertRows - 1 },
+                },
+                ...built.widgets.map((w) => Object.assign({}, w, {
+                    cell: Object.assign({}, w.cell, { y: w.cell.y + root.revertRows }),
+                })),
             ],
         };
     }
@@ -294,7 +332,7 @@ Window {
             width: root.width - sidebar.width
             height: root.height
             cellPx: root.cellPx
-            pageConfig: root.pageConfigFor(root.currentPage)
+            pageConfig: root.withRevert(root.currentPage, root.pageConfigFor(root.currentPage))
         }
     }
 }

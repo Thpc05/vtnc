@@ -58,3 +58,22 @@ mesma coluna**. A outra coluna não sente nada.
 Quem for acrescentar outro controle que abre e fecha segue o mesmo par:
 a altura fechada em `rows`, a diferença em `grow`. Somar tudo em `rows`
 volta a trazer o salto.
+
+## O Revert, e por que ele não é um desfazer (0.529)
+
+A 6.3 pede Revert em toda página que não é a de Presets. Ele **não**
+descarta edições não salvas, porque não existem: a Settings não tem
+lógica própria e a CLI escreve direto no `config.json` (4b.4), então
+todo clique já é permanente no instante em que acontece.
+
+Revert volta ao **último preset aplicado**, e só a **fatia daquela
+página**. Quando aquele preset não continha a fatia — o que a 6.2
+garante que vai acontecer, porque salvar é parcial —, o botão fica
+apagado **dizendo isso**, nomeando o preset. Sem preset aplicado nenhum,
+todo Revert nasce apagado, e a página de Presets é a única que funciona
+desde o primeiro minuto.
+
+Ele entra num lugar só, em `withRevert()`, e não repetido em cada ramo
+do `pageConfigFor`: o botão vai no **topo** e empurra o resto para baixo,
+porque voltar atrás é sobre a página inteira, e não sobre o controle que
+estiver mais perto dele.

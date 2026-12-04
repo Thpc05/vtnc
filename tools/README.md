@@ -101,3 +101,18 @@ Continuam fora do alcance dele:
 A regra que sai disto: pergunta sobre **conteudo** se responde no
 aninhado; pergunta sobre **posicao, tamanho ou escala de janela** se
 responde na tela do Theo, pedida a ele a cada vez.
+
+## O fundo que o render não capturava (2026-12-04)
+
+`grabToImage(contentItem)` **não inclui o `color` da Window**. Medido:
+tudo o que nenhum widget cobria saía com alpha 0, e um visualizador
+mostra transparência como **branco**.
+
+Todo render feito até aqui tinha essa faixa, e eu a li como fundo — ela
+nunca me levou a uma conclusão errada, mas podia, porque um fundo claro
+numa shell escura é exatamente o tipo de coisa que a camada 4 existe
+para pegar. Hoje o `settings-render.qml` repinta a cor da janela num
+`Rectangle` atrás de tudo.
+
+Não é maquiagem: a janela de verdade pinta essa cor. O render é que não
+a estava capturando.

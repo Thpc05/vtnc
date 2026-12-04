@@ -713,3 +713,44 @@ e o usuario aponta para onde quiser, como qualquer outro token. Por isso
 eles tem `noRole`: sem isso o spec padrao deles seria `error`, e todo
 aviso sairia vermelho-de-erro — exatamente o sinal que a cor existe para
 NAO dar.
+
+## `vtnc preset` — o bloco 6
+
+```
+vtnc preset list                          tudo: os de fábrica, os do usuário,
+                                          as partes possíveis e o que está aplicado
+vtnc preset get                           só o aplicado, com o motivo de cada Revert
+vtnc preset <nome> get                    um preset
+vtnc preset <nome> save ['["islands"]']   salva a config atual; sem argumento, TUDO
+vtnc preset <nome> apply
+vtnc preset <nome> delete
+vtnc preset revert <parte|Página>         devolve aquela fatia ao último aplicado
+```
+
+Tudo isto funciona **com a shell fechada**, e isso não é economia de
+teste: é a afirmação do passo. Um preset é um arquivo, e se `apply`
+exigisse a shell no ar ele não serviria no arranque — que é exatamente
+onde a 14.2 vai precisar dele.
+
+**As partes** são `appearance`, `islands`, `pages`, `monitors`,
+`keybinds` e `plugins`, e cada uma junta as chaves de config que uma
+página da Settings edita. O `revert` aceita tanto a parte (`islands`)
+quanto o nome da página (`Islands`), para um comando digitado à mão não
+exigir saber a tradução.
+
+**Uma parte salva vazia é diferente de uma parte não salva**, e é nisso
+que a 6.2 inteira se apoia: um preset que salvou `islands` sem nenhuma
+island, ao ser aplicado, **apaga** as islands; um que não salvou
+`islands` deixa as que houver. Por isso a lista de partes é guardada
+explicitamente ao lado dos dados, em vez de deduzida das chaves
+presentes.
+
+**A pasta de fábrica** fica dentro da pasta da shell, read-only (6.4):
+"assim é impossível de corromper, que é o ponto dele". A CLI nunca
+escreve lá — nem com `save`, nem com `delete`. Hoje ela nasce **vazia**,
+e a maquinaria funciona vazia: o Theo vai criar os presets de fábrica com
+o próprio vtnc depois que a shell estiver estilizada, e um deles será o
+padrão e o fallback (20.9). Um preset do usuário com o mesmo nome de um
+de fábrica **ganha**, e o de fábrica continua intocado no disco — é o que
+deixa alguém partir de um de fábrica e salvar por cima sem perder o
+original.

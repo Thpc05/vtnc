@@ -28,6 +28,24 @@ Settings {
         if (renaming) EditorState.renamingIsland = renaming;
     }
 
+    // O fundo da JANELA, repintado dentro do contentItem.
+    //
+    // MEDIDO em 2026-12-04: `grabToImage(contentItem)` nao inclui o
+    // `color` da Window, entao tudo o que nenhum widget cobria saia com
+    // alpha 0 — e um visualizador mostra transparencia como BRANCO. Todo
+    // render ate aqui tinha essa faixa, e eu a li como fundo. Nunca me
+    // levou a uma conclusao errada, mas podia: um fundo claro numa shell
+    // escura e exatamente o tipo de coisa que a camada 4 existe para
+    // pegar.
+    //
+    // Nao e maquiagem: a janela de verdade PINTA esta cor. O render e
+    // que nao a estava capturando.
+    Rectangle {
+        anchors.fill: parent
+        z: -1
+        color: Theme.color("background")
+    }
+
     Timer {
         running: true
         interval: 500
