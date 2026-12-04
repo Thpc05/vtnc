@@ -78,3 +78,75 @@ test("sem painel nenhum, a pagina tem a altura do cabecalho e nada mais", () => 
     assert.deepEqual(widgets, []);
     assert.equal(rows, 7);
 });
+
+// --- 0.528: crescer nao pode remexer a colocacao ----------------------
+//
+// O defeito que isto fecha apareceu num render da 0.527, nao num
+// raciocinio: abrir a linha de renomear de UM painel mandava outro
+// painel, que ninguem tocou, para a outra coluna.
+test("um painel que cresce não muda a coluna de nenhum outro", () => {
+    const blocks = [
+        { widget: { n: "a" }, rows: 12 },
+        { widget: { n: "b" }, rows: 12 },
+        { widget: { n: "c" }, rows: 12 },
+    ];
+    const colunaDe = (packed) => {
+        const out = {};
+        for (const w of packed.widgets) out[w.n] = w.cell.x;
+        return out;
+    };
+
+    const parado = colunaDe(packColumns(blocks, 2, 7, 60));
+
+    // O mesmo config, com "a" aberto. As colunas têm de ser as MESMAS.
+    const crescido = packColumns(
+        blocks.map((b) => (b.widget.n === "a" ? Object.assign({}, b, { grow: 4 }) : b)),
+        2, 7, 60);
+
+    assert.deepStrictEqual(colunaDe(crescido), parado,
+        "abrir um painel moveu outro de coluna");
+});
+
+test("o que cresce empurra para baixo só quem está abaixo dele, na coluna dele", () => {
+    const blocks = [
+        { widget: { n: "a" }, rows: 12, grow: 4 }, // coluna 0
+        { widget: { n: "b" }, rows: 12 },          // coluna 1
+        { widget: { n: "c" }, rows: 12 },          // coluna 0, abaixo de "a"
+        { widget: { n: "d" }, rows: 12 },          // coluna 1, abaixo de "b"
+    ];
+    const packed = packColumns(blocks, 2, 7, 60);
+    const y = {};
+    const h = {};
+    for (const w of packed.widgets) { y[w.n] = w.cell.y; h[w.n] = w.cell.h; }
+
+    assert.strictEqual(h.a, 15, "o painel aberto é o único que fica mais alto");
+    assert.strictEqual(h.c, 11, "o de baixo não muda de altura, só de lugar");
+    assert.strictEqual(y.c, y.a + 16, "e desce exatamente o que o de cima cresceu");
+    assert.strictEqual(y.d, y.b + 12, "a outra coluna não sente nada");
+});
+
+test("a altura da página conta o crescimento da coluna certa", () => {
+    const base = [
+        { widget: { n: "a" }, rows: 12 },
+        { widget: { n: "b" }, rows: 12 },
+    ];
+    const parado = packColumns(base, 2, 7, 60);
+    const crescido = packColumns(
+        [Object.assign({}, base[0], { grow: 4 }), base[1]], 2, 7, 60);
+
+    assert.strictEqual(parado.rows, 19);
+    assert.strictEqual(crescido.rows, 23, "a página cresce com o painel aberto");
+});
+
+test("sem grow, nada muda em relação a como era antes da 0.528", () => {
+    const blocks = [
+        { widget: { n: "a" }, rows: 12 },
+        { widget: { n: "b" }, rows: 16 },
+        { widget: { n: "c" }, rows: 12 },
+    ];
+    const packed = packColumns(blocks, 2, 7, 60);
+    assert.deepStrictEqual(
+        packed.widgets.map((w) => [w.n, w.cell.x, w.cell.y, w.cell.h]),
+        [["a", 0, 7, 11], ["b", 30, 7, 15], ["c", 0, 19, 11]]);
+    assert.strictEqual(packed.rows, 31);
+});

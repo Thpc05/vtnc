@@ -41,12 +41,20 @@ vez, a página cresce 4 linhas no máximo, nunca 4 por island.
 Se outra tela precisar do mesmo, o caminho já está aberto: o estado vai
 para o `EditorState`, nunca para a config e nunca para dentro do widget.
 
-**Um efeito colateral que o render mostrou e que ainda não foi tratado:**
-como as colunas são empacotadas pela altura (cada bloco vai para a coluna
-mais curta), mudar a altura de um painel pode fazer **outro painel mudar
-de coluna**. Visto em `tests/visual/islands-page-renaming.png`: abrir o
-renomear da "barra" manda a "guardada" para a coluna da direita. Não
-quebra nada e nada fica cortado, mas é um salto visível. Tratar isso
-significa fixar a colocação pelas alturas fechadas e empurrar só o que
-vem abaixo do painel aberto na mesma coluna — decisão do Theo, não
-emendada aqui.
+### Crescer não remexe a colocação (0.528)
+
+O primeiro corte disto trouxe um salto que só o render mostrou: como as
+colunas são empacotadas pela altura — cada bloco vai para a coluna mais
+curta no momento —, um painel que crescia mudava qual coluna era a mais
+curta, e com isso **outro painel, que ninguém tocou, pulava de coluna**.
+
+Por isso o `packColumns` separa duas alturas. `rows` é a altura de
+**colocação**, sempre a fechada, e é só ela que decide a coluna; `grow` é
+o quanto aquele painel está maior **agora**. Como `rows` não muda quando
+o usuário abre uma linha, a coluna de cada painel fica parada, e o `grow`
+entra depois empurrando para baixo apenas o que vem **abaixo dele na
+mesma coluna**. A outra coluna não sente nada.
+
+Quem for acrescentar outro controle que abre e fecha segue o mesmo par:
+a altura fechada em `rows`, a diferença em `grow`. Somar tudo em `rows`
+volta a trazer o salto.

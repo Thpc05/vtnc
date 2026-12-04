@@ -97,8 +97,13 @@ Window {
             // esta pagina ja olha, e so a island aberta paga as 4 linhas.
             // E uma por vez, entao a pagina cresce de 4 linhas no
             // maximo, nunca de 4 por island.
+            //
+            // 0.528: as 4 linhas viajam como `grow`, e nao somadas em
+            // `rows`. A colocacao em colunas usa so `rows`, entao abrir a
+            // linha de renomear nao faz mais um painel VIZINHO pular de
+            // coluna — ele so empurra para baixo quem esta abaixo dele.
             const closedRows = 12;
-            const renamingRows = 16;
+            const renamingGrow = 4;
             // 0.521: o criador entrou acima do botao global. Com zero
             // islands ele e a unica coisa na pagina, e e exatamente por
             // isso que ele existe - antes, "islands": [] deixava aqui so
@@ -112,7 +117,8 @@ Window {
             const packed = SettingsLayout.packColumns(
                 islands.map((island) => ({
                     widget: { module: "vtnc.island-editor", islandName: island.name },
-                    rows: EditorState.isRenamingIsland(island.name) ? renamingRows : closedRows,
+                    rows: closedRows,
+                    grow: EditorState.isRenamingIsland(island.name) ? renamingGrow : 0,
                 })),
                 root.panelColumnsFor("Islands"),
                 header,

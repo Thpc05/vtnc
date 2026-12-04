@@ -33,25 +33,32 @@ line() {
 }
 
 check "fechados, os dois painéis reservam 12 linhas" \
-    "$(line fechados)" 'renaming="" rows=19 alpha=11 beta=11'
+    "$(line fechados)" 'renaming="" rows=19 alpha=11 beta=11 colunas=0/30'
 
 check "a linha de renomear abre e a página RECALCULA (a reatividade)" \
-    "$(line alpha-aberta)" 'renaming="alpha" rows=23 alpha=15 beta=11'
+    "$(line alpha-aberta)" 'renaming="alpha" rows=23 alpha=15 beta=11 colunas=0/30'
 
 check "e só a island aberta cresce — a outra fica nas 12" \
     "$(line alpha-aberta | grep -o 'beta=[0-9]*')" "beta=11"
 
 check "abrir outra fecha a primeira sozinha: uma por vez" \
-    "$(line beta-aberta)" 'renaming="beta" rows=23 alpha=11 beta=15'
+    "$(line beta-aberta)" 'renaming="beta" rows=23 alpha=11 beta=15 colunas=0/30'
 
 check "fechar uma que não está aberta não mexe na que está" \
-    "$(line alpha-fechada-sem-efeito)" 'renaming="beta" rows=23 alpha=11 beta=15'
+    "$(line alpha-fechada-sem-efeito)" 'renaming="beta" rows=23 alpha=11 beta=15 colunas=0/30'
 
 check "e tudo fechado volta ao tamanho de antes" \
-    "$(line tudo-fechado)" 'renaming="" rows=19 alpha=11 beta=11'
+    "$(line tudo-fechado)" 'renaming="" rows=19 alpha=11 beta=11 colunas=0/30'
 
 # O ganho, dito em número: era 16 para TODO painel, agora 12, e a página
 # cresce 4 uma vez só em vez de 4 por island.
+# 0.528: a coluna de cada painel é a mesma nos quatro estados acima —
+# está no próprio texto comparado, "colunas=0/30" em todos. Era isto que
+# falhava: abrir um painel mandava o outro para a coluna errada.
+check "nenhum painel troca de coluna quando outro abre" \
+    "$(for t in fechados alpha-aberta beta-aberta tudo-fechado; do line $t | grep -o 'colunas=[0-9/]*'; done | sort -u | wc -l)" \
+    "1"
+
 check "a página fechada ficou MENOR do que o pior caso que ela reservava" \
     "$([[ "$(line fechados | grep -o 'rows=[0-9]*' | cut -d= -f2)" -lt 23 ]] && echo "menor")" \
     "menor"

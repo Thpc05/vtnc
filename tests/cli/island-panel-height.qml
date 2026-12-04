@@ -18,23 +18,29 @@ ShellRoot {
 
         readonly property var islands: [{ name: "alpha" }, { name: "beta" }]
 
-        function rowsFor(name) {
-            return EditorState.isRenamingIsland(name) ? 16 : 12;
+        function growFor(name) {
+            return EditorState.isRenamingIsland(name) ? 4 : 0;
         }
 
         // A MESMA forma do settings/Settings.qml: binding -> funcao ->
-        // singleton lido dentro de outra funcao.
+        // singleton lido dentro de outra funcao. `rows` fixo e `grow`
+        // variavel desde a 0.528 — e o que mantem a coluna parada.
         readonly property var packed: SettingsLayout.packColumns(
-            probe.islands.map((island) => ({ widget: { islandName: island.name }, rows: probe.rowsFor(island.name) })),
+            probe.islands.map((island) => ({ widget: { islandName: island.name }, rows: 12, grow: probe.growFor(island.name) })),
             2, 7, 60)
 
         function report(tag) {
             const heights = {};
-            for (const w of probe.packed.widgets) heights[w.islandName] = w.cell.h;
+            const cols = {};
+            for (const w of probe.packed.widgets) {
+                heights[w.islandName] = w.cell.h;
+                cols[w.islandName] = w.cell.x;
+            }
             console.log("PROBE " + tag
                 + " renaming=" + JSON.stringify(EditorState.renamingIsland)
                 + " rows=" + probe.packed.rows
-                + " alpha=" + heights["alpha"] + " beta=" + heights["beta"]);
+                + " alpha=" + heights["alpha"] + " beta=" + heights["beta"]
+                + " colunas=" + cols["alpha"] + "/" + cols["beta"]);
         }
 
         Component.onCompleted: {
