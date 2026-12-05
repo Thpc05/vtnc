@@ -15,5 +15,10 @@
             "kind": "string",
             "doc": "O texto a desenhar dentro do quadrado; vem da propria instancia do widget."
         }
-    ]
+    ],
+    "inputs": {
+        "click": {},
+        "rightClick": {},
+        "hover": {}
+    }
 }

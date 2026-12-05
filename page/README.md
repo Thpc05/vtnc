@@ -42,3 +42,37 @@ Nenhum dos três tem verbo de CLI nem controle na Settings ainda — como
 `pages.<nome>.widgets`, são editados direto no `config.json` por enquanto
 (nenhuma página da Settings edita pages, decisão de escopo da 0.503, e isso
 não muda aqui).
+
+## A casca do widget (0.533)
+
+Até aqui um widget clicado não fazia nada. Agora cada widget é montado
+dentro de uma **casca**: um `Item` com um `MouseArea`, um `WheelHandler`
+e um `HoverHandler`, e a face num `Loader` irmão.
+
+**Quem ouve o toque é a Page, não a face.** Uma face importa só QtQuick
+(3.5b) e não alcança o `CliRunner` — e uma face de terceiro que
+alcançasse estaria rodando comando da CLI por conta própria. A face
+continua sendo só desenho.
+
+A casca fica **atrás** da face (`z: -1`), então um botão dentro dela
+continua recebendo o clique dele e a ação do widget pega o que sobrar. O
+contrário faria toda face interativa parar de funcionar no dia em que
+alguém configurasse um clique.
+
+E ela só se **liga** quando a entrada faria alguma coisa
+(`wouldAct`). Ligada à toa, engole o clique que a face poderia querer e
+o widget fica morto sem ninguém ter mexido em nada — foi o que o
+primeiro click-path deste passo pegou. A exceção é uma escolha
+**quebrada**, que mantém a casca ligada: o clique não executa, mas
+precisa chegar até o aviso, que é o único lugar onde o erro de config
+aparece.
+
+O que cada entrada faz vem de [`core/widget-inputs.mjs`](../core/widget-inputs.mjs);
+o formato está em [`modules/README-inputs.md`](../modules/README-inputs.md).
+
+### Uma coisa que o teste não consegue provar
+
+Um `QQuickMouseEvent` não se constrói em QML, então um click-path não
+emite um clique **com botão**. Por isso o mapeamento botão → entrada
+mora em `kindOfButton`, na camada pura, onde há como prová-lo; a casca
+trata um clique sem botão como esquerdo.

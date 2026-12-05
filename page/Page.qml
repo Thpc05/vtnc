@@ -3,6 +3,7 @@ import Quickshell
 import "../core"
 import "../services"
 import "../core/shell-url.mjs" as ShellUrl
+import "../core/widget-inputs.mjs" as Inputs
 
 // A page: a reusable group of widget instances with its own grid (decision
 // 1b.0 / 1b.3 / 6.1). The page owns the widget instances — swap which page
@@ -36,14 +37,80 @@ Item {
     Repeater {
         model: root.pageConfig.widgets ?? []
 
-        delegate: Loader {
-            id: widgetLoader
+        // 0.533: o widget passou a ter uma CASCA, e nao e arrumacao.
+        // A acao de clique (3b.1) tem de viver fora da face: uma face
+        // importa so QtQuick e nao alcanca o CliRunner (3.5b), e uma
+        // face de terceiro que alcancasse estaria rodando comando da CLI
+        // por conta propria. Entao quem ouve o toque e a Page, e a face
+        // continua sendo so desenho.
+        delegate: Item {
+            id: widgetSlot
             required property var modelData
 
             x: (modelData.cell?.x ?? 0) * root.cellPx
             y: (modelData.cell?.y ?? 0) * root.cellPx
             width: (modelData.cell?.w ?? 1) * root.cellPx
             height: (modelData.cell?.h ?? 1) * root.cellPx
+
+            readonly property var moduleMeta:
+                PluginRegistry.catalog ? PluginRegistry.moduleMeta(modelData.module) : null
+
+            function inputFor(kind) {
+                return Inputs.resolveInput(widgetSlot.moduleMeta, widgetSlot.modelData, kind);
+            }
+
+            function fire(kind) {
+                const input = widgetSlot.inputFor(kind);
+                if (input.problem) {
+                    // Um aviso por DISPARO, e nao por quadro: a config
+                    // esta errada e o usuario acabou de descobrir que o
+                    // clique nao faz nada — e esta e a unica linha que
+                    // vai dizer por que.
+                    console.warn("vtnc:", modelData.module, kind, "—", input.problem);
+                    return;
+                }
+                if (!input.command || input.command.length === 0) return;
+                CliRunner.run(input.command);
+            }
+
+            // ATRAS da face, de proposito. Um botao dentro da face
+            // continua recebendo o clique dele; a acao do widget pega o
+            // que sobrar. O contrario — a casca na frente — faria toda
+            // face interativa parar de funcionar no dia em que alguem
+            // configurasse um clique.
+            MouseArea {
+                anchors.fill: parent
+                z: -1
+                enabled: Inputs.wouldAct(widgetSlot.inputFor("click"))
+                         || Inputs.wouldAct(widgetSlot.inputFor("rightClick"))
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                // `mouse` pode vir nulo quando o sinal e emitido de um
+                // teste, que nao consegue construir um QQuickMouseEvent.
+                // Sem botao, e o esquerdo — e o mapeamento em si vive em
+                // kindOfButton, onde da para prova-lo.
+                onClicked: (mouse) => widgetSlot.fire(
+                    Inputs.kindOfButton(mouse ? mouse.button : Qt.LeftButton, Qt.RightButton))
+            }
+
+            // Scroll e hover vao como Handler, e nao como MouseArea: um
+            // MouseArea com hover ligado ja captura o mouse e cobriria a
+            // face inteira, que e exatamente o que a casca nao pode
+            // fazer.
+            WheelHandler {
+                enabled: Inputs.wouldAct(widgetSlot.inputFor("scroll"))
+                onWheel: widgetSlot.fire("scroll")
+            }
+
+            HoverHandler {
+                enabled: Inputs.wouldAct(widgetSlot.inputFor("hover"))
+                onHoveredChanged: if (hovered) widgetSlot.fire("hover")
+            }
+
+        Loader {
+            id: widgetLoader
+            anchors.fill: parent
+
+            readonly property var modelData: widgetSlot.modelData
 
             // The registry is rebuilt whenever a plugin folder is scanned,
             // so this is a binding on the catalog, not a one-off read: a
@@ -140,6 +207,7 @@ Item {
                 widgetLoader.setSource(
                     ShellUrl.loadableUrl(widgetLoader.moduleUrl, Quickshell.shellDir, "../"), props);
             }
+        }
         }
     }
 }

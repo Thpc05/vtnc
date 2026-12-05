@@ -17,5 +17,10 @@
             "kind": "string",
             "doc": "A hora corrente formatada pelo service clock, HH:MM:SS."
         }
-    ]
+    ],
+    "inputs": {
+        "click": {},
+        "rightClick": {},
+        "hover": {}
+    }
 }

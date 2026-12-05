@@ -2,7 +2,8 @@
 // Shared between the CLI (node) and the shell (QML import as ECMAScript
 // module) so the two never disagree about what a valid config looks like.
 
-import { optionSchemaOf, faceMeta } from "./plugin-catalog.mjs";
+import { optionSchemaOf, faceMeta, moduleMeta } from "./plugin-catalog.mjs";
+import { validateWidgetInputs } from "./widget-inputs.mjs";
 import { usableSchema, validateOptionValue } from "./face-schema.mjs";
 import { tokenMeta, specProblem } from "./tokens.mjs";
 
@@ -662,6 +663,24 @@ function optionsError(widget, catalog) {
     return null;
 }
 
+// 0.533: a acao que o usuario ligou a um clique. Recusada AQUI, na
+// escrita, e nao so na hora do clique — senao a tela de configuracao
+// teria de validar por conta propria, que e exatamente o que a 6.3
+// proibe, e o usuario so descobriria o erro clicando.
+//
+// Sem catalogo nao da para dizer se o module aceita a entrada, e um
+// `vtnc` rodando sem a shell nao pode recusar config por isso: na
+// duvida, deixa passar e a Page avisa no clique.
+function inputsError(widget, catalog) {
+    if (!isPlainObject(widget.inputs)) return null;
+    if (!catalog) return null;
+    const meta = moduleMeta(catalog, widget.module);
+    if (!meta) return null;
+    const problems = validateWidgetInputs(widget, meta);
+    if (problems.length === 0) return null;
+    return `invalid widgets: ${widget.module}: ${problems[0]}`;
+}
+
 // Devolve uma string de erro, ou null se `value` (ja passado pelo
 // parsePageSetValue) serve para `key` numa page.
 export function validatePageSet(key, value, catalog = null) {
@@ -683,6 +702,8 @@ export function validatePageSet(key, value, catalog = null) {
             }
             const optionError = optionsError(widget, catalog);
             if (optionError) return optionError;
+            const inputError = inputsError(widget, catalog);
+            if (inputError) return inputError;
         }
         return null;
     }

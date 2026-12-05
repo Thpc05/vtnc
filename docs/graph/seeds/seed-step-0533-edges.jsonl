@@ -1,0 +1,8 @@
+{"edge": "DecidesAbout", "from": "a-casca-ouve-o-toque-nao-a-face", "to": "widget", "data": {}}
+{"edge": "DecidesAbout", "from": "a-casca-ouve-o-toque-nao-a-face", "to": "page", "data": {}}
+{"edge": "DecidesAbout", "from": "acao-e-argv-da-cli-nunca-shell", "to": "widget", "data": {}}
+{"edge": "DecidesAbout", "from": "acao-e-argv-da-cli-nunca-shell", "to": "cli", "data": {}}
+{"edge": "StepImplements", "from": "0.533", "to": "a-casca-ouve-o-toque-nao-a-face", "data": {}}
+{"edge": "StepImplements", "from": "0.533", "to": "acao-e-argv-da-cli-nunca-shell", "data": {}}
+{"edge": "QuestionAbout", "from": "oq-acao-sem-contexto", "to": "widget", "data": {}}
+{"edge": "QuestionAbout", "from": "oq-acao-sem-contexto", "to": "page", "data": {}}
