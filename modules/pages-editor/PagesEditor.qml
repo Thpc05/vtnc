@@ -1,6 +1,7 @@
 import QtQuick
 import "../../core"
 import "../../core/face-schema.mjs" as FaceSchema
+import "../../core/widget-inputs.mjs" as Inputs
 
 // O module: vtnc.pages-editor. A pagina Pages da Settings (0.508).
 //
@@ -213,6 +214,74 @@ Item {
         return true;
     }
 
+    // 0.535: a acao de cada entrada do widget (3b.2).
+    //
+    // Mora AQUI, na pagina Pages, e nao numa tela propria: e o mesmo
+    // objeto que ja tem face e opcoes sendo editado, e separar faria o
+    // usuario procurar o mesmo widget em dois lugares.
+
+    // Uma linha por entrada que o module declara — inclusive as
+    // reservadas, que aparecem travadas e COM o motivo (3b.3). Esconder
+    // uma entrada reservada faria o usuario procurar para sempre por uma
+    // configuracao que nunca vai existir.
+    function inputsOf(widget) {
+        const meta = PluginRegistry.moduleMeta(widget.module);
+        if (!meta) return [];
+        return Inputs.resolveAll(meta, widget).map(function (entry) {
+            return Object.assign({}, entry, {
+                title: Inputs.inputTitle(entry.kind),
+                // O comando COMO ESCRITO, com os marcadores a vista: e a
+                // 20.16, e e por isso que a expansao so acontece no
+                // disparo.
+                commandText: Array.isArray(entry.command) ? entry.command.join(" ") : "",
+                chosen: (widget.inputs ?? {})[entry.kind] ?? null,
+            });
+        });
+    }
+
+    // As acoes que o module oferece, para o dropdown (3b.2). Vazia e um
+    // estado normal: nenhum module do vtnc declara acao hoje, porque uma
+    // acao util precisa de um alvo que so o usuario sabe.
+    function actionsOf(widget) {
+        return Inputs.moduleActions(PluginRegistry.moduleMeta(widget.module));
+    }
+
+    // Os marcadores que o campo livre aceita, para a tela poder
+    // mostra-los em vez de o usuario ter de adivinhar.
+    readonly property var placeholders: Inputs.PLACEHOLDERS
+
+    property string lastInputRefusal: ""
+
+    // `choice` e null (limpar), { action } ou { command }.
+    function setInput(index, kind, choice) {
+        const widget = root.selectedWidgets[index];
+        const meta = PluginRegistry.moduleMeta(widget.module);
+        const nextInputs = Object.assign({}, widget.inputs ?? {});
+        if (choice === null) delete nextInputs[kind];
+        else nextInputs[kind] = choice;
+
+        // Recusa ANTES de escrever, com a mesma funcao que a CLI usa na
+        // escrita: duas validacoes divergem, e divergir aqui quer dizer
+        // a tela aceitar o que a CLI vai rejeitar.
+        const problems = Inputs.validateWidgetInputs({ inputs: nextInputs }, meta);
+        if (problems.length > 0) {
+            root.lastInputRefusal = problems[0];
+            console.warn("vtnc: acao recusada —", root.lastInputRefusal);
+            return false;
+        }
+        root.lastInputRefusal = "";
+
+        const next = root.selectedWidgets.map(function (w, i) {
+            if (i !== index) return w;
+            const copy = Object.assign({}, w);
+            if (Object.keys(nextInputs).length === 0) delete copy.inputs;
+            else copy.inputs = nextInputs;
+            return copy;
+        });
+        root.writeWidgets(next);
+        return true;
+    }
+
     // A tela propria da face vestida por um widget (0.516), ou url vazia
     // quando ela nao traz nenhuma.
     function optionsScreenOf(widget) {
@@ -284,7 +353,12 @@ Item {
             setOption: Qt.binding(() => root.setOption),
             optionsScreenOf: Qt.binding(() => root.optionsScreenOf),
             lastOptionRefusal: Qt.binding(() => root.lastOptionRefusal),
-            colorRoles: Qt.binding(() => FaceSchema.COLOR_TOKENS)
+            colorRoles: Qt.binding(() => FaceSchema.COLOR_TOKENS),
+            inputsOf: Qt.binding(() => root.inputsOf),
+            actionsOf: Qt.binding(() => root.actionsOf),
+            setInput: Qt.binding(() => root.setInput),
+            placeholders: Qt.binding(() => root.placeholders),
+            lastInputRefusal: Qt.binding(() => root.lastInputRefusal)
         });
     }
 

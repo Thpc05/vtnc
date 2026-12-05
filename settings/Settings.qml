@@ -2,6 +2,7 @@ import Quickshell
 import QtQuick
 import QtQuick.Window
 import "../core"
+import "../core/widget-inputs.mjs" as Inputs
 import "../core/presets.mjs" as PresetsJs
 import "../page"
 import "../core/settings-layout.mjs" as SettingsLayout
@@ -186,7 +187,22 @@ Window {
                                            declared.length + roles * ROLE_ROWS,
                                            screen.rows);
                     }
-                    cost += 4 + options;
+                    // 0.535: a acao de cada entrada que o module
+                    // aceita custa duas linhas — a do dropdown e a do
+                    // campo livre —, mais uma para a dica dos
+                    // marcadores. Uma entrada RESERVADA custa so a
+                    // primeira, porque nao tem campo.
+                    //
+                    // Conta-se a partir do meta do module, e nao do que
+                    // o widget configurou: a linha existe pelo fato de
+                    // o module aceitar a entrada, configurada ou nao.
+                    const meta = PluginRegistry.moduleMeta(widget.module);
+                    const declared = Inputs.resolveAll(meta, widget);
+                    let inputRows = 0;
+                    for (const entry of declared) inputRows += entry.locked ? 1 : 2;
+                    if (declared.some((entry) => !entry.locked)) inputRows += 1;
+
+                    cost += 4 + options + inputRows;
                 }
                 widest = Math.max(widest, cost);
             }

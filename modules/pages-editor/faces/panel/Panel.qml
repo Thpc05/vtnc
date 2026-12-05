@@ -39,6 +39,13 @@ Rectangle {
     required property string lastOptionRefusal
     required property var colorRoles
 
+    // 0.535: a acao de cada entrada do widget (bloco 3b).
+    required property var inputsOf
+    required property var actionsOf
+    required property var setInput
+    required property var placeholders
+    required property string lastInputRefusal
+
     color: root.palette.surfaceContainer
     border.color: root.palette.surfaceContainerHighest
     border.width: 1
@@ -530,6 +537,155 @@ Rectangle {
                         color: root.palette.warning
                         font.pixelSize: 10
                     }
+                }
+
+                // --- o que este widget faz quando alguem o toca -------
+                //
+                // Bloco 3b, e esta aqui e nao numa tela propria porque e
+                // o MESMO objeto que ja tem face e opcoes: separar faria
+                // o usuario procurar o mesmo widget em dois lugares.
+                //
+                // Uma entrada so aparece se o module disse que a aceita.
+                // As reservadas aparecem TRAVADAS, com o motivo (3b.3) —
+                // esconde-las faria o usuario procurar para sempre por
+                // uma configuracao que nunca vai existir.
+                Repeater {
+                    model: root.inputsOf(widgetRow.modelData)
+
+                    delegate: Column {
+                        required property var modelData
+                        readonly property var actions: root.actionsOf(widgetRow.modelData)
+                        readonly property bool locked: modelData.locked
+
+                        leftPadding: 90
+                        spacing: 2
+
+                        Row {
+                            spacing: 6
+
+                            Text {
+                                text: modelData.title
+                                color: root.palette.overSurface
+                                font.pixelSize: 10
+                                width: 70
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+
+                            Text {
+                                visible: parent.parent.locked
+                                text: "🔒 the module keeps this one"
+                                      + (modelData.why ? " — " + modelData.why : "")
+                                color: root.palette.overSurface
+                                opacity: 0.6
+                                font.pixelSize: 10
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+
+                            // O dropdown da 3b.2, como fila de chips: as
+                            // acoes do module, mais "nothing". Vazio
+                            // quando o module nao declara acao nenhuma,
+                            // que hoje e o caso de todos os do vtnc — uma
+                            // acao util precisa de um alvo que so o
+                            // usuario sabe.
+                            Repeater {
+                                model: parent.parent.locked ? [] : parent.parent.actions
+
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    readonly property var row: widgetRow.modelData
+                                    width: chipText.implicitWidth + 12
+                                    height: 18
+                                    radius: 9
+                                    color: root.palette.surfaceContainerHighest
+                                    anchors.verticalCenter: parent.verticalCenter
+
+                                    Text {
+                                        id: chipText
+                                        anchors.centerIn: parent
+                                        text: modelData.title ?? modelData.name
+                                        color: root.palette.overSurface
+                                        font.pixelSize: 10
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        onClicked: root.setInput(widgetRow.index, 
+                                            parent.parent.parent.modelData.kind,
+                                            { action: modelData.name })
+                                    }
+                                }
+                            }
+                        }
+
+                        // O campo livre (3b.2). Uma linha de texto, e o
+                        // que se digita nela vai como argumentos para a
+                        // CLI — nunca para um shell.
+                        Row {
+                            visible: !parent.locked
+                            spacing: 6
+
+                            Rectangle {
+                                width: 260
+                                height: 20
+                                color: root.palette.surfaceContainerLowest
+                                border.color: commandField.activeFocus
+                                    ? root.palette.primary : root.palette.surfaceContainerHighest
+                                border.width: 1
+                                radius: 3
+
+                                TextInput {
+                                    id: commandField
+                                    anchors.fill: parent
+                                    anchors.margins: 4
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    color: root.palette.overSurface
+                                    font.pixelSize: 10
+                                    clip: true
+                                    text: modelData.commandText
+
+                                    // Escrever a cada tecla mandaria um
+                                    // comando pela metade para a CLI a
+                                    // cada letra. Enter confirma.
+                                    onAccepted: root.setInput(widgetRow.index, modelData.kind,
+                                        text.trim() === "" ? null : { command: text })
+                                }
+                            }
+
+                            Text {
+                                text: modelData.source === "module-default" ? "(the module's default)"
+                                      : modelData.source === "unset" ? "(nothing yet — type a command and press Enter)"
+                                      : modelData.source === "broken" ? "⚠ " + modelData.problem
+                                      : ""
+                                color: modelData.source === "broken"
+                                       ? root.palette.warning : root.palette.overSurface
+                                opacity: modelData.source === "broken" ? 1 : 0.6
+                                font.pixelSize: 10
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                        }
+                    }
+                }
+
+                // Os marcadores, mostrados uma vez por widget em vez de
+                // por entrada: o usuario nao tem como adivinhar que eles
+                // existem, e sem eles um comando teria de citar a island
+                // pelo nome — o que amarraria a page a ela (20.16).
+                Text {
+                    visible: root.inputsOf(widgetRow.modelData).some((i) => !i.locked)
+                    leftPadding: 90
+                    text: "in a command, " + root.placeholders.map((p) => "{" + p + "}").join(" and ")
+                          + " stand for where the widget is"
+                    color: root.palette.overSurface
+                    opacity: 0.5
+                    font.pixelSize: 10
+                }
+
+                Text {
+                    visible: root.lastInputRefusal !== ""
+                    leftPadding: 90
+                    text: "⚠ action refused — " + root.lastInputRefusal
+                    color: root.palette.warning
+                    font.pixelSize: 10
                 }
             }
         }

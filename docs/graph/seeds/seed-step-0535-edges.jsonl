@@ -1,0 +1,4 @@
+{"edge": "DecidesAbout", "from": "acao-se-configura-na-pagina-pages", "to": "settings", "data": {}}
+{"edge": "DecidesAbout", "from": "acao-se-configura-na-pagina-pages", "to": "widget", "data": {}}
+{"edge": "StepImplements", "from": "0.535", "to": "acao-se-configura-na-pagina-pages", "data": {}}
+{"edge": "DependsOn", "from": "acao-se-configura-na-pagina-pages", "to": "contexto-por-marcador-no-comando", "data": {}}

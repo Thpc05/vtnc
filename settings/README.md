@@ -110,3 +110,33 @@ que alguém esquece de atualizar uma delas.
 
 O `vtnc.not-built` continua existindo como último caso, e hoje nenhum
 nome chega nele.
+
+## A ação de um widget, na página Pages (0.535)
+
+A configuração do bloco 3b mora **dentro da página Pages**, na mesma
+linha onde a face e as opções de um widget já são editadas, e não numa
+tela própria: é o **mesmo objeto** sendo editado, e separá-lo faria o
+usuário procurar o mesmo widget em dois lugares.
+
+Por entrada que o module declara, duas coisas (3b.2):
+
+- os **chips das ações** que o module oferece — vazio é normal, porque
+  nenhum module do vtnc declara ação hoje: uma ação útil precisa de um
+  alvo que só o usuário sabe;
+- o **campo de comando livre**, confirmado com Enter. Escrever a cada
+  tecla mandaria um comando pela metade para a CLI a cada letra.
+
+Uma entrada **reservada** (3b.3) aparece **travada, com o motivo**.
+Escondê-la faria o usuário procurar para sempre por uma configuração que
+nunca vai existir.
+
+Os **marcadores** disponíveis são mostrados uma vez por widget: o
+usuário não tem como adivinhar que existem, e sem eles um comando teria
+de citar a island pelo nome, amarrando a page a ela (20.16).
+
+O chip grava a **ação pelo nome**, não o comando dela — se o module
+mudar o que a ação faz, o widget acompanha.
+
+A tela **recusa antes de escrever**, com a mesma função que a CLI usa na
+escrita (`validateWidgetInputs`). Duas validações divergem, e divergir
+aqui quer dizer a tela aceitar o que a CLI vai rejeitar.
