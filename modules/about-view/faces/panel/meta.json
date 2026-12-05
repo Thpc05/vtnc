@@ -1,0 +1,6 @@
+{
+    "face": "panel",
+    "module": "vtnc.about-view",
+    "title": "Panel",
+    "component": "Panel.qml"
+}

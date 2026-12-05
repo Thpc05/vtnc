@@ -1,0 +1,6 @@
+{"edge": "DecidesAbout", "from": "o-registro-guarda-quem-segura", "to": "service", "data": {}}
+{"edge": "DecidesAbout", "from": "settings-le-estado-vivo-direto", "to": "settings", "data": {}}
+{"edge": "DecidesAbout", "from": "settings-le-estado-vivo-direto", "to": "cli", "data": {}}
+{"edge": "DecidesAbout", "from": "settings-le-estado-vivo-direto", "to": "service", "data": {}}
+{"edge": "StepImplements", "from": "0.532", "to": "o-registro-guarda-quem-segura", "data": {}}
+{"edge": "StepImplements", "from": "0.532", "to": "settings-le-estado-vivo-direto", "data": {}}

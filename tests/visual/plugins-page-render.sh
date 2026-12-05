@@ -36,7 +36,12 @@ esac
 # O core entra na reescrita junto com o settings: desde a 0.527 o
 # settings-render.qml importa "../../core", que a partir da raiz do
 # repositorio aponta para FORA dele.
-sed 's#\.\./\.\./settings#./settings#; s#\.\./\.\./core#./core#' \
+# Reescreve TODO "../../x" para "./x", e nao as pastas uma a uma: o
+# harness e compartilhado por nove scripts, e um import novo nele
+# quebrava os nove de uma vez, em silencio — o import ficava fora da
+# raiz da config, o Quickshell o blackholeava, e o singleton
+# simplesmente nao existia.
+sed 's#\.\./\.\./#./#g' \
     "$here/settings-render.qml" >"$harness"
 
 mk_bank_plugin() { # $1 = id

@@ -273,6 +273,7 @@ PanelWindow {
         Behavior on opacity { NumberAnimation { duration: root.globalAutohide.fade ?? 150 } }
 
         Page {
+            pageName: root.currentPageName
             anchors.fill: parent
             visible: root.hasPage
             pageConfig: configRef.page(root.currentPageName) ?? { grid: { cols: 1, rows: 1 }, widgets: [] }

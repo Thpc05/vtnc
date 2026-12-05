@@ -77,3 +77,36 @@ Ele entra num lugar só, em `withRevert()`, e não repetido em cada ramo
 do `pageConfigFor`: o botão vai no **topo** e empurra o resto para baixo,
 porque voltar atrás é sobre a página inteira, e não sobre o controle que
 estiver mais perto dele.
+
+## Services e About (0.532)
+
+Com estas duas, as **dez páginas da 8.1 existem**.
+
+A **Services** é a única tela da Settings que **não passa pela CLI**, e
+isso é deliberado. A 6.3 manda a Settings não ter lógica própria e
+chamar a CLI, e isso vale para **escrever config**. Aqui não há config
+nenhuma: o que está ligado é estado vivo da shell, e a própria shell é a
+fonte. O `vtnc service list` existe para um **terminal** perguntar, e por
+baixo ele pergunta à shell por IPC — então esta tela, que roda dentro da
+shell, pedir à CLI seria a shell perguntando a si mesma pela rua. O
+primeiro render deste passo mostrou exatamente isso: *"Could not reach
+the service registry."*
+
+Ler direto tem um ganho que a volta não dava: a lista é um **binding**,
+então acompanha sozinha. Trocar a page de uma island desliga services, e
+a tela mostra isso acontecendo — não há botão de atualizar porque não há
+retrato.
+
+Isto só vale porque o module é do vtnc e carrega por caminho relativo.
+Um module de terceiro veria uma **cópia** do registro, com a própria
+contagem (4.14), e para ele a CLI seria mesmo o único caminho.
+
+A **About** mostra versão, nível de API de plugin e, sobretudo, **os três
+caminhos**: config, estado e plugins. A 6.5 separa o que o usuário pode
+abrir à mão do que a shell opera, e sem esta página a única forma de
+saber qual pasta é qual era ler o código. A versão vem do manifesto da
+própria shell — duas fontes para o mesmo número divergem na primeira vez
+que alguém esquece de atualizar uma delas.
+
+O `vtnc.not-built` continua existindo como último caso, e hoje nenhum
+nome chega nele.

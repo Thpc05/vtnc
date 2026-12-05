@@ -1,10 +1,11 @@
 {
     "id": "vtnc",
-    "version": "0.531.0",
+    "version": "0.532.0",
     "pluginApi": 1,
     "author": "Thpc",
     "description": "The shell's own modules, faces and services.",
     "modules": [
+        "modules/about-view",
         "modules/autohide-settings",
         "modules/clock",
         "modules/dependencies-view",
@@ -17,9 +18,11 @@
         "modules/pages-editor",
         "modules/plugins-editor",
         "modules/presets-editor",
+        "modules/services-view",
         "modules/square"
     ],
     "faces": [
+        "modules/about-view/faces/panel",
         "modules/autohide-settings/faces/panel",
         "modules/clock/faces/compact",
         "modules/clock/faces/digital",
@@ -33,6 +36,7 @@
         "modules/pages-editor/faces/panel",
         "modules/plugins-editor/faces/panel",
         "modules/presets-editor/faces/panel",
+        "modules/services-view/faces/panel",
         "modules/square/faces/default"
     ],
     "services": [

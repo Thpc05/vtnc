@@ -1,7 +1,12 @@
+// Os imports "../../x" deste arquivo sao reescritos para "./x" pelos
+// scripts que o usam, porque o harness tem de morar na raiz do
+// repositorio: fora da raiz da config o Quickshell blackholeia o import.
+// O sed e generico, entao um import novo aqui nao exige mexer neles.
 import QtQuick
 import Quickshell
 import "../../settings"
 import "../../core"
+import "../../services"
 
 // 0.503 acceptance criterion 6: render the Settings window open on the
 // Islands page, for a human to look at — not Settings.qml's default
@@ -32,6 +37,14 @@ Settings {
         // pedido fica guardado e e aplicado quando a resposta chega.
         const expand = Quickshell.env("VTNC_RENDER_EXPAND");
         if (expand) root.wantExpanded = expand;
+
+        // 0.532: encena um dono para o service, para a linha "held by"
+        // poder ser OLHADA. Encenado de proposito e dito em voz alta:
+        // aqui so a Settings e montada, entao nao ha island nem page
+        // para segurar coisa nenhuma, e um render que so mostrasse "off"
+        // deixaria a metade interessante da tela sem revisao.
+        const hold = Quickshell.env("VTNC_RENDER_HOLD");
+        if (hold) ServiceRegistry.acquire(hold, "Top bar · vtnc.clock");
     }
 
     // O fundo da JANELA, repintado dentro do contentItem.

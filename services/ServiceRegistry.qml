@@ -26,7 +26,19 @@ QtObject {
     id: root
 
     property var instances: ({}) // "plugin.service" -> service instance
-    property var refCounts: ({}) // "plugin.service" -> int
+
+    // 0.532: QUEM segura cada service, e nao so quantos.
+    //
+    // Era um contador. A pagina Services existe para depurar, e "2" nao
+    // diz nada quando o que se quer saber e qual page nao largou o
+    // service que devia ter saido de cena. Guardar a lista de quem pediu
+    // responde isso e continua dando a contagem, que e o comprimento
+    // dela — uma fonte so, que nao pode divergir de si mesma.
+    //
+    // Duplicatas sao legitimas: dois widgets do mesmo module na mesma
+    // page sao dois pedidos, e largar um nao pode desligar o service do
+    // outro.
+    property var heldBy: ({}) // "plugin.service" -> [quem pediu]
 
     // Um service pedido antes de o plugin dele aparecer na varredura: a
     // contagem fica (quem pediu continua querendo) e a instancia nasce
@@ -75,26 +87,38 @@ QtObject {
     }
 
     function _reconcile() {
-        for (const name in refCounts) {
+        for (const name in heldBy) {
             if (name in instances) continue;
             const instance = _create(name);
             if (instance) instances = Object.assign({}, instances, { [name]: instance });
         }
     }
 
-    function acquire(name) {
-        const count = (refCounts[name] ?? 0) + 1;
-        refCounts = Object.assign({}, refCounts, { [name]: count });
-        if (count === 1) _reconcile();
+    // `holder` e so uma etiqueta para a tela: quem nao disser nada vira
+    // "?" e continua funcionando igual. A contagem nunca depende de a
+    // etiqueta estar certa — depende de o par acquire/release bater, que
+    // e o que sempre a sustentou.
+    function acquire(name, holder) {
+        const list = (heldBy[name] ?? []).concat([holder ?? "?"]);
+        heldBy = Object.assign({}, heldBy, { [name]: list });
+        if (list.length === 1) _reconcile();
     }
 
-    function release(name) {
-        const count = (refCounts[name] ?? 0) - 1;
+    function release(name, holder) {
+        const list = (heldBy[name] ?? []).slice();
 
-        if (count <= 0) {
-            const nextCounts = Object.assign({}, refCounts);
-            delete nextCounts[name];
-            refCounts = nextCounts;
+        // Tira UMA ocorrencia de quem largou, e nao todas: dois widgets
+        // iguais na mesma page tem a mesma etiqueta, e largar um nao pode
+        // desligar o service do outro. Quem nao for achado tira o
+        // primeiro da fila, para um release com etiqueta errada ainda
+        // desfazer um acquire em vez de vazar o service para sempre.
+        const at = list.indexOf(holder ?? "?");
+        list.splice(at >= 0 ? at : 0, 1);
+
+        if (list.length <= 0) {
+            const nextHeld = Object.assign({}, heldBy);
+            delete nextHeld[name];
+            heldBy = nextHeld;
 
             const instance = instances[name];
             const nextInstances = Object.assign({}, instances);
@@ -102,7 +126,7 @@ QtObject {
             instances = nextInstances;
             if (instance) instance.destroy();
         } else {
-            refCounts = Object.assign({}, refCounts, { [name]: count });
+            heldBy = Object.assign({}, heldBy, { [name]: list });
         }
     }
 
@@ -122,7 +146,7 @@ QtObject {
     // temporizador de inatividade (oq-service-churn) resolve quando
     // chegar - a forma ja esta decidida, a medida e que falta.
     function runCommand(serviceName, command, verb, args) {
-        acquire(serviceName);
+        acquire(serviceName, "cli: " + command);
         try {
             const instance = instances[serviceName];
             if (!instance)
@@ -135,7 +159,7 @@ QtObject {
             // shell: vira resposta de erro, com a mensagem dele.
             return { error: "o comando " + command + " falhou: " + error };
         } finally {
-            release(serviceName);
+            release(serviceName, "cli: " + command);
         }
     }
 
@@ -144,7 +168,11 @@ QtObject {
     }
 
     function holders(name) {
-        return refCounts[name] ?? 0;
+        return (heldBy[name] ?? []).length;
+    }
+
+    function holdersOf(name) {
+        return (heldBy[name] ?? []).slice();
     }
 
     // Quais services existem vem do catalogo, nao de uma lista aqui: um
@@ -156,6 +184,7 @@ QtObject {
             title: PluginRegistry.serviceTitle(name),
             running: isRunning(name),
             holders: holders(name),
+            heldBy: holdersOf(name),
         }));
     }
 }

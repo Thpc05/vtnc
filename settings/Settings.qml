@@ -46,9 +46,15 @@ Window {
     visible: true
     color: Theme.color("background")
 
-    // The ten Settings pages (decision 8.1); Islands (0.503), Keybinds
-    // (0.507), Pages (0.508), Plugins (0.517) and Monitors (0.523) are
-    // built, the rest still say so (vtnc.not-built).
+    // As dez paginas da Settings (8.1). Desde a 0.532 as dez existem:
+    // Islands (0.503), Keybinds (0.507), Pages (0.508), Plugins (0.517),
+    // Monitors (0.523), Appearance (0.525), Presets (0.529),
+    // Dependencies (0.531), Services e About (0.532).
+    //
+    // O `vtnc.not-built` continua ali embaixo como ultimo caso, e hoje
+    // nao ha nome que chegue nele. Fica porque e a resposta para um nome
+    // de pagina que nao existe, e uma pagina em branco sem explicacao
+    // seria pior do que uma que diz o que houve.
     readonly property var pageNames: [
         "Appearance", "Islands", "Pages", "Monitors", "Keybinds",
         "Services", "Plugins", "Dependencies", "Presets", "About",
@@ -242,6 +248,29 @@ Window {
                 ],
             };
         }
+        if (name === "Services") {
+            // 7 de cabecalho (contagem, botao, a frase de que "off" e
+            // normal) e 4 por service: nome e linha de quem segura.
+            // O catalogo, e nao o que esta ligado: a altura nao pode
+            // mudar quando um service liga, ou a pagina pularia sozinha.
+            const rows = 7 + 4 * (PluginRegistry.catalog ? PluginRegistry.serviceIds().length : 0);
+            return {
+                grid: { cols: root.contentCols, rows: rows },
+                widgets: [
+                    { module: "vtnc.services-view", cell: { x: 0, y: 0, w: root.contentCols, h: rows } },
+                ],
+            };
+        }
+        if (name === "About") {
+            // Altura fixa: e a unica pagina cujo conteudo nao depende de
+            // nada que o usuario possa fazer crescer.
+            return {
+                grid: { cols: root.contentCols, rows: 26 },
+                widgets: [
+                    { module: "vtnc.about-view", cell: { x: 0, y: 0, w: root.contentCols, h: 26 } },
+                ],
+            };
+        }
         if (name === "Dependencies") {
             // 6 linhas pagam o cabecalho (resumo, botao, a frase de que
             // nada disto bloqueia) e 3 por item fechado. O aberto
@@ -344,6 +373,7 @@ Window {
         }
 
         Page {
+            pageName: root.currentPage
             width: root.width - sidebar.width
             height: root.height
             cellPx: root.cellPx

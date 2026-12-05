@@ -123,3 +123,26 @@ segurando, ele é construído para o comando e desmontado depois — o que
 significa que estado não sobrevive de uma chamada para a outra enquanto
 nenhum widget estiver na tela. É consequência direta da 5.2, e é o que o
 temporizador de inatividade (`oq-service-churn`) muda quando chegar.
+
+## Quem segura cada service (0.532)
+
+O registro guardava um contador. Agora guarda a **lista de quem pediu**,
+e a contagem é o comprimento dela — uma fonte só, que não pode divergir
+de si mesma.
+
+Era preciso porque a página Services existe para depurar, e `2` não
+ajuda ninguém a achar a page que não largou o service que devia ter
+saído de cena. A etiqueta vem da `Page`: `"<nome da page> · <module>"`,
+ou `"cli: <comando>"` quando é um comando de plugin segurando o service
+pela duração da chamada.
+
+Duas coisas que o teste fixa, porque são onde isto erraria:
+
+- **duplicatas são legítimas** — dois widgets do mesmo module na mesma
+  page têm a mesma etiqueta, e largar um não pode desligar o service do
+  outro;
+- **um `release` com etiqueta errada ainda desfaz um `acquire`**. Entre
+  perder a etiqueta e **vazar** o service para sempre, perde-se a
+  etiqueta. A contagem nunca depende de a etiqueta estar certa.
+
+`acquire(name)` sem etiqueta continua valendo, e aparece como `?`.

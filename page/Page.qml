@@ -28,6 +28,11 @@ Item {
     required property var pageConfig // { grid: {cols, rows}, widgets: [{module, face, cell:{x,y,w,h}}] }
     required property real cellPx
 
+    // 0.532: so para a pagina Services poder dizer QUEM segura cada
+    // service. Nao participa de decisao nenhuma, e por isso tem padrao:
+    // uma Page sem nome continua ligando e desligando services igual.
+    property string pageName: ""
+
     Repeater {
         model: root.pageConfig.widgets ?? []
 
@@ -91,15 +96,19 @@ Item {
             function syncServices() {
                 const wanted = widgetLoader.wantedNow();
                 const held = widgetLoader.heldServices;
+                const holder = (root.pageName === "" ? "?" : root.pageName)
+                    + " · " + modelData.module;
                 for (const name of held)
-                    if (!wanted.includes(name)) ServiceRegistry.release(name);
+                    if (!wanted.includes(name)) ServiceRegistry.release(name, holder);
                 for (const name of wanted)
-                    if (!held.includes(name)) ServiceRegistry.acquire(name);
+                    if (!held.includes(name)) ServiceRegistry.acquire(name, holder);
                 widgetLoader.heldServices = wanted.slice();
             }
 
             function dropServices() {
-                for (const name of widgetLoader.heldServices) ServiceRegistry.release(name);
+                const holder = (root.pageName === "" ? "?" : root.pageName)
+                    + " · " + modelData.module;
+                for (const name of widgetLoader.heldServices) ServiceRegistry.release(name, holder);
                 widgetLoader.heldServices = [];
             }
 

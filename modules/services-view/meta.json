@@ -1,0 +1,10 @@
+{
+    "module": "services-view",
+    "title": "Services",
+    "component": "ServicesView.qml",
+    "services": [],
+    "defaultFace": "panel",
+    "provides": [
+        { "name": "services", "kind": "var", "doc": "Cada service do catalogo, se esta ligado e quem o segura. Acompanha sozinho." }
+    ]
+}

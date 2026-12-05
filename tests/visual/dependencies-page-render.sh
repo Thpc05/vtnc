@@ -25,7 +25,12 @@ trap 'exit 130' INT TERM
 
 case "$cfg:$state:$plug" in /tmp/*:/tmp/*:/tmp/*) ;; *) echo "RECUSANDO" >&2; exit 1 ;; esac
 
-sed 's#\.\./\.\./settings#./settings#; s#\.\./\.\./core#./core#' \
+# Reescreve TODO "../../x" para "./x", e nao as pastas uma a uma: o
+# harness e compartilhado por nove scripts, e um import novo nele
+# quebrava os nove de uma vez, em silencio — o import ficava fora da
+# raiz da config, o Quickshell o blackholeava, e o singleton
+# simplesmente nao existia.
+sed 's#\.\./\.\./#./#g' \
     "$here/settings-render.qml" >"$harness"
 
 if [[ -z "${NESTED_PID:-}" ]]; then

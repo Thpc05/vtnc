@@ -1,0 +1,12 @@
+{
+    "module": "about-view",
+    "title": "About",
+    "component": "AboutView.qml",
+    "services": [],
+    "defaultFace": "panel",
+    "provides": [
+        { "name": "version", "kind": "string", "doc": "A versao desta shell, vinda do manifesto dela." },
+        { "name": "pluginApi", "kind": "int", "doc": "O nivel de API de plugin que esta shell fala." },
+        { "name": "paths", "kind": "var", "doc": "Onde ficam config, estado e plugins, para o usuario achar os arquivos." }
+    ]
+}
