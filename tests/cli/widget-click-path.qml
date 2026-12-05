@@ -22,6 +22,9 @@ Item {
         id: page
         anchors.fill: parent
         pageName: "demo"
+        // 0.534: a island em que esta page está vestida. É o que um
+        // {island} no comando vira na hora do disparo.
+        islandName: "a-island-de-teste"
         cellPx: 20
         pageConfig: ({
             grid: { cols: 40, rows: 20 },
@@ -37,6 +40,12 @@ Item {
                 // confundem.
                 { module: "vtnc.square", text: "C", cell: { x: 12, y: 0, w: 4, h: 4 },
                   inputs: { rightClick: { command: "island do-botao-direito create" } } },
+                // 0.534: o marcador tem de virar o nome da island.
+                { module: "vtnc.square", text: "D", cell: { x: 18, y: 0, w: 4, h: 4 },
+                  inputs: { click: { command: "island {island} create" } } },
+                // E um marcador que não existe não pode disparar nada.
+                { module: "vtnc.square", text: "E", cell: { x: 24, y: 0, w: 4, h: 4 },
+                  inputs: { click: { command: "island {monitor} create" } } },
             ],
         })
     }
@@ -117,6 +126,15 @@ Item {
             // E o caminho do direito, chamado pelo nome da entrada.
             c.fire("rightClick");
             harness.report("C-direito", "sim");
+
+            const d = harness.slotWithText(page, "D");
+            const e = harness.slotWithText(page, "E");
+            // O comando resolvido guarda o marcador COMO ESCRITO: e o
+            // que a Settings mostra. So o disparo expande.
+            harness.report("D-resolve", JSON.stringify(d.inputFor("click").command));
+            harness.mouseAreaIn(d).clicked(null);
+            harness.mouseAreaIn(e).clicked(null);
+            harness.report("D-e-E-clicados", "sim");
 
             // A CLI é um processo separado: sair agora mataria a
             // escrita antes de ela chegar ao disco, e o teste culparia

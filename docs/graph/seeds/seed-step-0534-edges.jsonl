@@ -1,0 +1,4 @@
+{"edge": "DecidesAbout", "from": "contexto-por-marcador-no-comando", "to": "widget", "data": {}}
+{"edge": "DecidesAbout", "from": "contexto-por-marcador-no-comando", "to": "page", "data": {}}
+{"edge": "DecidesAbout", "from": "contexto-por-marcador-no-comando", "to": "cli", "data": {}}
+{"edge": "StepImplements", "from": "0.534", "to": "contexto-por-marcador-no-comando", "data": {}}

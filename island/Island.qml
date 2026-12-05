@@ -274,6 +274,7 @@ PanelWindow {
 
         Page {
             pageName: root.currentPageName
+            islandName: root.islandName
             anchors.fill: parent
             visible: root.hasPage
             pageConfig: configRef.page(root.currentPageName) ?? { grid: { cols: 1, rows: 1 }, widgets: [] }

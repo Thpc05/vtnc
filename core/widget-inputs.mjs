@@ -192,6 +192,51 @@ export function resolveInput(meta, widget, kind) {
     return { kind: kind, available: true, locked: false, source: "unset", command: null, problem: null };
 }
 
+// Os marcadores de contexto, e por que eles existem (0.534).
+//
+// Uma acao e um comando FIXO, mas as uteis precisam saber onde estao:
+// "chame a page launcher NESTA island" nao cabe no meta.json, porque o
+// module nao sabe em que island foi posto. E escrever o nome da island
+// no comando amarraria o widget aquela island — a 1b.0 diz que uma page
+// e reutilizavel justamente por nao saber de island, e vesti-la em
+// outra quebraria o clique em silencio.
+//
+// A alternativa era a CLI ganhar um alvo implicito. Daria no mesmo com
+// mais pecas: a CLI e outro processo e nao sabe onde o widget esta,
+// entao a shell teria de injetar o contexto de qualquer forma. Com
+// marcador, o contexto fica VISIVEL no campo que o usuario edita.
+export const PLACEHOLDERS = ["island", "page"];
+
+export function placeholdersIn(args) {
+    const found = [];
+    for (const arg of args ?? []) {
+        for (const match of String(arg).matchAll(/\{([a-z]+)\}/g)) {
+            if (!found.includes(match[1])) found.push(match[1]);
+        }
+    }
+    return found;
+}
+
+// Troca os marcadores pelo contexto. Devolve tambem o que NAO deu para
+// trocar, porque disparar com um marcador por resolver mandaria a
+// string crua "{island}" para a CLI como se fosse um nome — e ela
+// recusaria com uma mensagem sobre uma island que nao existe, que e a
+// pista errada.
+export function expandCommand(args, context) {
+    const ctx = context ?? {};
+    const missing = [];
+    const out = (args ?? []).map((arg) => String(arg).replace(/\{([a-z]+)\}/g, (whole, name) => {
+        if (!PLACEHOLDERS.includes(name)) { if (!missing.includes(name)) missing.push(name); return whole; }
+        const value = ctx[name];
+        if (typeof value !== "string" || value === "") {
+            if (!missing.includes(name)) missing.push(name);
+            return whole;
+        }
+        return value;
+    }));
+    return { args: out, missing: missing };
+}
+
 // Se esta entrada FARIA alguma coisa. A casca do widget so se liga
 // quando isto e verdade — uma casca ligada a toa engole o clique que a
 // face poderia querer, e o widget fica morto sem ninguem ter mexido em
@@ -212,6 +257,23 @@ export function wouldAct(resolved) {
 // forma de provar o mapeamento sem fingir um evento.
 export function kindOfButton(button, rightButton) {
     return button === rightButton ? "rightClick" : "click";
+}
+
+// O comando pronto para rodar, ja com o contexto dentro. Separado de
+// `resolveInput` porque a Settings mostra o comando COMO ESCRITO, com os
+// marcadores a vista, e so a Page precisa da versao expandida.
+export function commandToRun(resolved, context) {
+    if (!resolved || !Array.isArray(resolved.command) || resolved.command.length === 0)
+        return { args: null, problem: null };
+    const expanded = expandCommand(resolved.command, context);
+    if (expanded.missing.length > 0) {
+        const names = expanded.missing.map((n) => "{" + n + "}").join(", ");
+        const known = PLACEHOLDERS.map((n) => "{" + n + "}").join(", ");
+        return { args: null, problem: expanded.missing.some((n) => !PLACEHOLDERS.includes(n))
+            ? `there is no such placeholder as ${names} (there is ${known})`
+            : `${names} has nothing to stand for here` };
+    }
+    return { args: expanded.args, problem: null };
 }
 
 export function resolveAll(meta, widget) {

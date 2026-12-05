@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
     INPUT_KINDS, splitCommand, moduleActions, declaredInput, configurableInputs,
     reservedInputs, validateInputChoice, validateWidgetInputs, resolveInput, resolveAll,
-    wouldAct, kindOfButton,
+    wouldAct, kindOfButton, PLACEHOLDERS, placeholdersIn, expandCommand, commandToRun,
 } from "../../core/widget-inputs.mjs";
 
 const meta = {
@@ -159,4 +159,56 @@ test("qual botão é qual entrada", () => {
     assert.equal(kindOfButton(1, 2), "click");
     // Sem botão (o caso do sinal emitido por um teste) é o esquerdo.
     assert.equal(kindOfButton(undefined, 2), "click");
+});
+
+test("os marcadores de contexto são dois, e só esses", () => {
+    assert.deepEqual(PLACEHOLDERS, ["island", "page"]);
+    assert.deepEqual(placeholdersIn(["page", "{island}", "call", "{page}"]), ["island", "page"]);
+    assert.deepEqual(placeholdersIn(["page", "launcher"]), []);
+});
+
+test("o contexto entra no comando na hora do disparo", () => {
+    // Sem isto, escrever o nome da island no comando amarraria o widget
+    // àquela island — e a 1b.0 diz que uma page é reutilizável
+    // justamente por não saber de island.
+    const got = commandToRun({ command: ["page", "launcher", "call", "{island}"] },
+                             { island: "bar", page: "top" });
+    assert.deepEqual(got.args, ["page", "launcher", "call", "bar"]);
+    assert.equal(got.problem, null);
+});
+
+test("um marcador sem o que substituir NÃO dispara", () => {
+    // Mandar a string crua "{island}" para a CLI faria ela reclamar de
+    // uma island inexistente, que é a pista errada. É o caso da
+    // Settings, onde não há island nenhuma.
+    const got = commandToRun({ command: ["page", "launcher", "call", "{island}"] }, { page: "top" });
+    assert.equal(got.args, null);
+    assert.match(got.problem, /\{island\} has nothing to stand for here/);
+});
+
+test("um marcador que não existe diz quais existem", () => {
+    const got = commandToRun({ command: ["x", "{monitor}"] }, { island: "bar", page: "top" });
+    assert.equal(got.args, null);
+    assert.match(got.problem, /no such placeholder as \{monitor\}/);
+    assert.match(got.problem, /there is \{island\}, \{page\}/);
+});
+
+test("um marcador no meio de um argumento também vale", () => {
+    assert.deepEqual(expandCommand(["island", "{island}-copia", "create"], { island: "bar" }).args,
+                     ["island", "bar-copia", "create"]);
+});
+
+test("um comando sem marcador nenhum passa intocado", () => {
+    const got = commandToRun({ command: ["island", "bar", "end"] }, {});
+    assert.deepEqual(got.args, ["island", "bar", "end"]);
+    assert.equal(got.problem, null);
+});
+
+test("resolveInput devolve o comando COMO ESCRITO, com os marcadores à vista", () => {
+    // A Settings mostra o que o usuário digitou; só a Page expande. Duas
+    // versões do mesmo comando divergiriam, e a tela mostraria uma coisa
+    // enquanto o clique faz outra.
+    const got = resolveInput({ inputs: { click: {} } },
+                             { inputs: { click: { command: "page launcher call {island}" } } }, "click");
+    assert.deepEqual(got.command, ["page", "launcher", "call", "{island}"]);
 });

@@ -51,7 +51,22 @@ check "clicar no widget sem ação não criou nada" \
     "$(islands | tr ',' '\n' | grep -c 'B\|sem-acao')" "0"
 
 check "o botão esquerdo não dispara o que está no direito" \
-    "$(islands)" "do-botao-direito,nascida-do-clique"
+    "$(islands | tr ',' '\n' | grep -c 'do-botao-direito')" "1"
+
+# 0.534: o marcador de contexto.
+check "o comando guarda o marcador como escrito, para a tela mostrá-lo" \
+    "$(log D-resolve)" '["island","{island}","create"]'
+
+check "e o disparo o troca pelo nome da island" \
+    "$(islands | tr ',' '\n' | grep -c '^a-island-de-teste$')" "1"
+
+# Mandar "{monitor}" cru para a CLI faria ela reclamar de uma island
+# inexistente, que é a pista errada.
+check "um marcador que não existe não dispara nada" \
+    "$(islands | tr ',' '\n' | grep -c '{')" "0"
+
+check "e o conjunto final é exatamente o esperado" \
+    "$(islands)" "a-island-de-teste,do-botao-direito,nascida-do-clique"
 
 [[ $fail -ne 0 ]] && { echo "--- log ---"; sed 's/\x1b\[[0-9;]*m//g' "$work/out.log" | grep -i 'widgetclick\|warn\|error' | head -20; }
 exit $fail

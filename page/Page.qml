@@ -34,6 +34,14 @@ Item {
     // uma Page sem nome continua ligando e desligando services igual.
     property string pageName: ""
 
+    // 0.534: em que island esta page esta vestida AGORA, para os
+    // marcadores de contexto de uma acao. Vazio quando nao ha island —
+    // a Settings e o caso —, e ai um comando que pede {island} se recusa
+    // a disparar, em vez de mandar "{island}" cru para a CLI.
+    property string islandName: ""
+
+    readonly property var actionContext: ({ island: root.islandName, page: root.pageName })
+
     Repeater {
         model: root.pageConfig.widgets ?? []
 
@@ -70,7 +78,12 @@ Item {
                     return;
                 }
                 if (!input.command || input.command.length === 0) return;
-                CliRunner.run(input.command);
+                const ready = Inputs.commandToRun(input, root.actionContext);
+                if (ready.problem) {
+                    console.warn("vtnc:", modelData.module, kind, "—", ready.problem);
+                    return;
+                }
+                CliRunner.run(ready.args);
             }
 
             // ATRAS da face, de proposito. Um botao dentro da face

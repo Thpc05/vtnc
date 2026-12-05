@@ -49,3 +49,32 @@ Uma ação é um comando **fixo**. As ações mais úteis precisam de
 contexto: *"chame a page launcher nesta island"* não dá para escrever no
 `meta.json`, porque o module não sabe em que island está. Hoje isso se
 resolve escrevendo o nome da island no comando do usuário.
+
+## Contexto num comando
+
+Uma ação é um comando **fixo**, mas as úteis precisam saber onde estão.
+Dois marcadores são trocados na hora do disparo:
+
+| marcador | vira |
+|---|---|
+| `{island}` | a island em que a page está vestida **agora** |
+| `{page}` | o nome da page |
+
+```json
+{ "inputs": { "click": { "command": "page launcher call {island}" } } }
+```
+
+Sem isso, escrever o nome da island no comando amarraria o widget àquela
+island — e a 1b.0 diz que uma page é reutilizável **justamente por não
+saber de island**, então vesti-la em outra quebraria o clique em
+silêncio.
+
+A outra saída seria a CLI ganhar um alvo implícito. Daria no mesmo com
+mais peças: a CLI é outro processo e não sabe onde o widget está, então
+a shell teria de injetar o contexto de qualquer forma. Com marcador, o
+contexto fica **visível** no campo que o usuário edita.
+
+Um marcador que não tem o que substituir **não dispara**. Na Settings
+não há island, então um `{island}` ali se recusa, com motivo — mandar a
+string crua `{island}` para a CLI faria ela reclamar de uma island
+inexistente, que é a pista errada.
