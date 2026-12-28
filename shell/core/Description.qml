@@ -116,6 +116,8 @@ Scope {
             }
             islands.push({ name: name, options: options });
         }
+        if (Object.prototype.hasOwnProperty.call(data.groups, "settings"))
+            warnings.push("group \"settings\": o nome é reservado para a janela de settings; os comandos não abrem este group.");
         for (const name in data.groups) {
             const onClose = data.groups[name]?.onClose;
             if (onClose !== undefined && onClose !== "default" && onClose !== "previous")

@@ -19,6 +19,9 @@ Verbos:
   close   fecha um group aberto: vtnc close <group>
   toggle  abre ou fecha um group: vtnc toggle <group>
   help    mostra esta ajuda
+
+open, close e toggle também aceitam "settings", a janela de settings:
+vtnc toggle settings
 HELP
 }
 

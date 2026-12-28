@@ -28,6 +28,10 @@ Scope {
     property var states: ({})
     property var present: ({}) // islands que estão na tela
     property int lastId: 0
+    // "settings" é reservado: abre a janela de settings, não um group. O manager
+    // não a conhece: só pede, por "isOpen", open() (devolve "ok" ou o erro) e close().
+    readonly property string settingsName: "settings"
+    required property var settings
     // Os "autoOpen" que querem aparecer, por island; o último fica por cima.
     property var wanted: ({})
 
@@ -119,6 +123,8 @@ Scope {
 
     // open, close e toggle devolvem "ok" ou a mensagem de erro.
     function open(name) {
+        if (name === settingsName)
+            return settings.open();
         const found = resolve(name);
         if (found.error)
             return found.error;
@@ -144,6 +150,12 @@ Scope {
     }
 
     function close(name) {
+        if (name === settingsName) {
+            if (!settings.isOpen)
+                return "a janela de settings não está aberta.";
+            settings.close();
+            return "ok";
+        }
         const found = resolve(name);
         if (found.error)
             return found.error;
@@ -168,6 +180,8 @@ Scope {
     }
 
     function toggle(name) {
+        if (name === settingsName)
+            return settings.isOpen ? close(name) : open(name);
         const found = resolve(name);
         if (found.error)
             return found.error;

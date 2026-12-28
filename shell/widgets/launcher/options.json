@@ -1,0 +1,5 @@
+{
+  "options": [
+    {"key": "terminal", "name": "Terminal", "help": "Roda os programas de terminal. Ex.: kitty ou [\"alacritty\",\"-e\"].", "type": "command", "default": "kitty", "section": "Aplicativos"}
+  ]
+}

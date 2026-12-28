@@ -11,6 +11,8 @@ termos técnicos em inglês.
 - `shell/shell.qml`: entrada do Quickshell.
 - `shell/core/`: regras de island, group, morph e `manager`. Não conhece widgets.
 - `shell/widgets/<nome>/`: um widget por pasta. Não controla a island.
+- `shell/settings/`: a janela de settings. Monta as opções a partir dos
+  `options.json` de `core/` e de cada widget, sem conhecer nenhum pelo nome.
 - `config/`: desenho inicial das islands.
 - `hypr/`: modelos copiados para `~/.config/hypr/vtnc/`.
 

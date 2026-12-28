@@ -1,0 +1,5 @@
+{
+  "options": [
+    {"key": "format", "name": "Formato", "help": "Ex.: HH:mm, HH:mm:ss ou dd/MM/yyyy.", "type": "text", "default": "HH:mm", "section": "Exibição"}
+  ]
+}

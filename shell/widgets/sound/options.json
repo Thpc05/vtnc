@@ -1,0 +1,6 @@
+{
+  "options": [
+    {"key": "showPercent", "name": "Porcentagem", "help": "Mostra o volume ao lado do ícone.", "type": "boolean", "default": false, "section": "Exibição"},
+    {"key": "showMic", "name": "Microfone mudo", "help": "Avisa quando o microfone está mudo.", "type": "boolean", "default": true, "section": "Exibição"}
+  ]
+}
