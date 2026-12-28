@@ -1,0 +1,24 @@
+# vtnc
+
+Shell para Hyprland feita com Quickshell. Textos em português; nomes no código e
+termos técnicos em inglês.
+
+## Prioridades, em ordem
+1. Usabilidade  2. Modularidade  3. Confiabilidade  4. Estilização
+
+## Pastas
+- `bin/vtnc`: a CLI, no formato `vtnc <verbo> <nome>`.
+- `shell/shell.qml`: entrada do Quickshell.
+- `shell/core/`: regras de island, group, morph e `manager`. Não conhece widgets.
+- `shell/widgets/<nome>/`: um widget por pasta. Não controla a island.
+- `config/`: desenho inicial das islands.
+- `hypr/`: modelos copiados para `~/.config/hypr/vtnc/`.
+
+## Regras
+- Consulte a documentação da versão instalada do Quickshell e do Hyprland. Não
+  programe de memória.
+- O repositório é público: nada de dados pessoais, caminhos de usuário ou segredos.
+- A configuração do usuário fica em `~/.config/vtnc/`, nunca aqui.
+- Nunca altere nem apague `~/.config/hypr/vtnc/custom/`.
+- Só o `manager` troca o group de uma island. O morph só anima tamanho.
+- Não instale nada nem altere o desktop em uso sem aprovação do usuário.
