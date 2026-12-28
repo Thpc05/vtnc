@@ -9,7 +9,7 @@
       "background": "#000000",
       "foreground": "#f2f2f2",
       "radius": 20,
-      "morph": { "duration": 350, "bounce": 1 },
+      "morph": { "duration": 350, "bounce": 1, "recoil": 2 },
       "defaultGroup": "clock"
     }
   },

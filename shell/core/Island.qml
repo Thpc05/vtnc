@@ -19,10 +19,10 @@ Scope {
     readonly property int duration: Math.round(setting("duration", 350, 5000))
     readonly property real bounce: setting("bounce", 1, 2)
 
-    // Quanto a pele se move junto do morph: em direção às bordas do anchor ao
-    // encolher, para longe delas ao crescer. A janela começa essa distância
-    // antes, para a pele não ser cortada.
-    readonly property int recoil: 2
+    // Quantos pixels a pele se move junto do morph (0 desliga): em direção às
+    // bordas do anchor ao encolher, para longe delas ao crescer. A janela começa
+    // essa distância antes, para a pele não ser cortada.
+    readonly property int recoil: Math.round(setting("recoil", 2, 20))
 
     // Bordas em que cada anchor encosta.
     readonly property var anchorEdges: ({
@@ -134,8 +134,8 @@ Scope {
 
             // Folga para o bounce (no máximo, cerca de 13% com bounce 2).
             function fit() {
-                const width = Math.ceil(1.15 * Math.max(morph.targetWidth, morph.width)) + root.recoil;
-                const height = Math.ceil(1.15 * Math.max(morph.targetHeight, morph.height)) + root.recoil;
+                const width = Math.ceil(1.15 * Math.max(morph.targetWidth, morph.width)) + 2 * root.recoil;
+                const height = Math.ceil(1.15 * Math.max(morph.targetHeight, morph.height)) + 2 * root.recoil;
                 canvasWidth = Math.max(canvasWidth, Math.min(width, modelData.width + 2 * root.recoil));
                 canvasHeight = Math.max(canvasHeight, Math.min(height, modelData.height + 2 * root.recoil));
             }
@@ -204,9 +204,13 @@ Scope {
 
             implicitWidth: canvasWidth
             implicitHeight: canvasHeight
-            // Só a pele recebe cliques.
+            // Só a pele recebe cliques. Sem "item": ele leria a posição no meio do
+            // recoil, e a área ficaria fora do lugar depois.
             mask: Region {
-                item: skin
+                x: skin.x
+                y: skin.y
+                width: skin.width
+                height: skin.height
                 radius: Math.floor(Math.min(skin.radius, skin.width / 2, skin.height / 2))
             }
 

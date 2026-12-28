@@ -28,7 +28,7 @@ QtObject {
     function checkRecoil() {
         const ratio = targetWidth * targetHeight / lastArea;
         lastArea = targetWidth * targetHeight;
-        if (!ready || duration === 0 || bounce === 0 || (ratio > 0.9 && ratio < 1.1))
+        if (!ready || duration === 0 || (ratio > 0.9 && ratio < 1.1))
             return;
         recoilOut.to = ratio < 1 ? 1 : -1;
         recoilAnimation.restart();
