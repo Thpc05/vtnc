@@ -28,6 +28,12 @@
       "widgets": [
         { "type": "clock", "format": "dd/MM/yyyy HH:mm" }
       ]
+    },
+    "launcher": {
+      "homeIsland": "bar",
+      "widgets": [
+        { "type": "launcher", "terminal": "kitty" }
+      ]
     }
   }
 }

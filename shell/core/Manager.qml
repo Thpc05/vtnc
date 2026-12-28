@@ -109,6 +109,14 @@ Scope {
         return "ok";
     }
 
+    // Pedido vindo do próprio group (entrada "id" da island). Só o "active"
+    // que não é o padrão pode se fechar.
+    function closeFrom(island, id) {
+        const active = stateOf(island).active;
+        if (id !== 0 && active.id === id)
+            close(active.name);
+    }
+
     function toggle(name) {
         const found = resolve(name);
         if (found.error)

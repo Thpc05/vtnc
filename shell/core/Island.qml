@@ -111,10 +111,21 @@ Scope {
             property Item activeGroup: null
             property Item defaultGroup: null
 
+            // Só o group "active" que pede o teclado o recebe, e o perde assim
+            // que deixa de ser "active".
+            readonly property bool wantsKeyboard: activeGroup !== null && activeGroup.isActive && activeGroup.wantsKeyboard
+
+            // Sem binding em "active": o próprio grab o desliga ao cair.
+            onWantsKeyboardChanged: syncGrab()
+
+            function syncGrab() {
+                grab.active = wantsKeyboard;
+            }
+
             // A janela é maior que a pele, para não ser redimensionada durante o
-            // morph. Só cresce, e só quando um alvo não couber.
-            property int canvasWidth: 600
-            property int canvasHeight: 100
+            // morph. Já começa com folga; só cresce, e só quando um alvo não couber.
+            property int canvasWidth: Math.min(600, modelData.width)
+            property int canvasHeight: Math.min(480, modelData.height)
 
             // Folga para o bounce (no máximo, cerca de 13% com bounce 2).
             function fit() {
@@ -205,9 +216,24 @@ Scope {
                 return window.padded(window.defaultGroup?.implicitWidth ?? 0, root.paddingX);
             }
 
-            focusable: false
             color: "transparent"
             WlrLayershell.namespace: "vtnc"
+            WlrLayershell.keyboardFocus: wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+
+            // Segura o teclado na island mesmo com o mouse fora dela. Um clique
+            // fora (em qualquer monitor) desfaz o grab e fecha o group.
+            HyprlandFocusGrab {
+                id: grab
+                windows: [window]
+                onCleared: {
+                    const group = window.activeGroup;
+                    group.closeRequested();
+                    // O grab só termina de cair depois deste sinal. Se outro
+                    // group voltou, refaz no próximo ciclo caso ele peça.
+                    if (window.activeGroup !== group)
+                        Qt.callLater(window.syncGrab);
+                }
+            }
 
             // Encostada nas bordas do anchor: cresce para longe delas.
             ClippingRectangle {
@@ -242,6 +268,7 @@ Scope {
                         widgets: description.widgets
                         spacing: root.number(description.spacing, 8)
                         foreground: root.options.foreground || "#f2f2f2"
+                        onCloseRequested: root.manager.closeFrom(root.island, entryId)
 
                         // O conteúdo antigo some no primeiro terço; o novo
                         // aparece no resto.

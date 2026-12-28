@@ -7,13 +7,29 @@ Row {
     required property var widgets
     required property color foreground
 
+    // Um widget pode ter "wantsKeyboard" (pede o teclado) e o sinal
+    // "closeRequested" (pede para fechar o group). O group só repassa.
+    property bool wantsKeyboard: false
+    signal closeRequested
+
+    function updateKeyboard() {
+        let wants = false;
+        for (let i = 0; i < repeater.count; i++)
+            wants = wants || repeater.itemAt(i)?.wantsKeyboard === true;
+        wantsKeyboard = wants;
+    }
+
     Repeater {
+        id: repeater
         model: root.widgets
 
         Loader {
             id: loader
 
             required property var modelData
+            readonly property bool wantsKeyboard: item?.wantsKeyboard === true
+
+            onWantsKeyboardChanged: root.updateKeyboard()
 
             anchors.verticalCenter: parent?.verticalCenter
 
@@ -34,6 +50,14 @@ Row {
             onStatusChanged: {
                 if (status === Loader.Error)
                     console.warn("vtnc: não foi possível criar o widget \"" + modelData.type + "\" (tipo inexistente ou com erro).");
+            }
+
+            Connections {
+                target: loader.item
+                ignoreUnknownSignals: true
+                function onCloseRequested() {
+                    root.closeRequested();
+                }
             }
         }
     }
