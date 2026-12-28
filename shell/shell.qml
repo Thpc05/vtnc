@@ -9,16 +9,16 @@ ShellRoot {
 
     Manager {
         id: groupManager
-        islands: description.islands
-        groups: description.groups
+        config: description.config
     }
 
     Variants {
-        model: description.islands
+        // Por nome: a island que continua na descrição não é recriada.
+        model: groupManager.islands.map(island => island.name)
 
         Island {
             required property var modelData
-            island: modelData
+            name: modelData
             manager: groupManager
         }
     }

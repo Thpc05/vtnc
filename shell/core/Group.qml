@@ -4,7 +4,6 @@ import QtQuick
 Row {
     id: root
 
-    required property var widgets
     required property color foreground
     // Se um widget que não quer aparecer deixa de ocupar lugar.
     property bool collapse: true
@@ -19,6 +18,18 @@ Row {
     property bool wantsShow: false
     signal closeRequested
 
+    // Troca a lista de widgets. Os pedidos só são somados no fim: no meio da
+    // troca, o teclado seria solto e pedido de novo.
+    property bool loading: false
+
+    function load(widgets) {
+        loading = true;
+        repeater.model = widgets;
+        loading = false;
+        updateShow();
+        updateKeyboard();
+    }
+
     // Quem passa a aparecer ou muda de lugar desliza até lá. Sem ida e volta:
     // a curva não passa do destino.
     move: Transition {
@@ -31,6 +42,8 @@ Row {
     }
 
     function updateShow() {
+        if (loading)
+            return;
         let wants = false;
         for (let i = 0; i < repeater.count; i++)
             wants = wants || repeater.itemAt(i)?.wantsShow === true;
@@ -38,6 +51,8 @@ Row {
     }
 
     function updateKeyboard() {
+        if (loading)
+            return;
         let wants = false;
         for (let i = 0; i < repeater.count; i++)
             wants = wants || repeater.itemAt(i)?.wantsKeyboard === true;
@@ -46,7 +61,6 @@ Row {
 
     Repeater {
         id: repeater
-        model: root.widgets
 
         Loader {
             id: loader
@@ -62,6 +76,8 @@ Row {
             visible: !root.collapse || item?.wantsShow !== false
 
             onLoaded: {
+                // A cor pode mudar com o widget vivo.
+                item.foreground = Qt.binding(() => root.foreground);
                 if ("slideDuration" in item)
                     item.slideDuration = Qt.binding(() => root.slideDuration);
             }

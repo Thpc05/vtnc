@@ -12,12 +12,18 @@ import Quickshell.Io
 // Um group com "autoOpen": true abre sozinho: enquanto um widget dele quer
 // aparecer, ele fica por cima do "active", que não muda. Não aceita comandos.
 // O defaultGroup (id 0) nunca morre e não entra em "hidden". Um group que
-// renasce ganha um id novo.
+// renasce ganha um id novo. Uma entrada é a mesma só com o mesmo nome e id: o
+// padrão é sempre 0 e os "autoOpen", -1.
 Scope {
     id: root
 
-    required property var islands // [{ name, options, group }]
-    required property var groups // nome -> descrição
+    required property var config // { islands, groups }, da descrição
+
+    property var islands: [] // [{ name, options, group }]
+    property var groups: ({}) // nome -> descrição
+    // nome -> island. Guarda também as removidas, que ainda leem a sua entrada
+    // enquanto são destruídas.
+    property var known: ({})
 
     property var states: ({})
     property var present: ({}) // islands que estão na tela
@@ -52,7 +58,14 @@ Scope {
             const group = groups[name];
             return group?.autoOpen === true && group.homeIsland === island.name && Array.isArray(group.widgets)
                 && name !== island.options.defaultGroup;
-        }).map((name, index) => ({ name: name, id: -1 - index }));
+        }).map(name => ({ name: name, id: -1 }));
+    }
+
+    // Uma janela nova começa sem pedidos: os widgets dela ainda não pediram.
+    function dropWanted(islandName) {
+        const next = Object.assign({}, wanted);
+        delete next[islandName];
+        wanted = next;
     }
 
     function setWanted(island, name, value) {
@@ -80,9 +93,7 @@ Scope {
         present[islandName] = value;
         if (!value) {
             setState(islandName, null);
-            const next = Object.assign({}, wanted);
-            delete next[islandName];
-            wanted = next;
+            dropWanted(islandName);
         }
     }
 
@@ -163,19 +174,48 @@ Scope {
         return stateOf(found.island).active.name === name ? close(name) : open(name);
     }
 
-    // A descrição pode chegar depois de o manager nascer.
-    onGroupsChanged: {
-        for (const name in groups) {
-            const onClose = groups[name]?.onClose;
-            if (onClose !== undefined && onClose !== "default" && onClose !== "previous")
-                console.warn("vtnc: group \"" + name + "\": \"onClose\" deve ser \"default\" ou \"previous\", usando \"default\".");
-            const autoOpen = groups[name]?.autoOpen;
-            if (autoOpen !== undefined && typeof autoOpen !== "boolean")
-                console.warn("vtnc: group \"" + name + "\": \"autoOpen\" deve ser true ou false, usando false.");
-            if (autoOpen === true && islands.some(island => island.options.defaultGroup === name))
-                console.warn("vtnc: group \"" + name + "\": o group padrão não pode ser \"autoOpen\"; ignorado.");
-        }
+    // Se um group aberto ou à espera ainda vale depois de a descrição mudar.
+    function isValid(name, island, groups) {
+        const group = has(groups, name) ? groups[name] : null;
+        return Array.isArray(group?.widgets) && group.autoOpen !== true && group.homeIsland === island.name
+            && name !== island.options.defaultGroup;
     }
+
+    // Passa a valer a descrição nova. O que foi aberto continua, se ainda vale;
+    // o que deixou de valer fecha como em "close".
+    function apply() {
+        const next = config;
+        const nextKnown = Object.assign({}, known);
+        const nextStates = {};
+        for (const island of next.islands) {
+            nextKnown[island.name] = island;
+            // Quem passou a ser o padrão já é o que a island mostra sem estado.
+            const state = has(states, island.name) ? states[island.name] : null;
+            if (state && state.active.id !== 0 && state.active.name !== island.options.defaultGroup) {
+                const hidden = state.hidden.filter(entry => isValid(entry.name, island, next.groups));
+                const active = isValid(state.active.name, island, next.groups) ? state.active : hidden.pop();
+                if (active)
+                    nextStates[island.name] = { active: active, hidden: hidden };
+            }
+        }
+
+        states = nextStates;
+        groups = next.groups;
+        known = nextKnown; // antes de "islands": a island nova lê a sua entrada
+        islands = next.islands;
+
+        // Só continua pedindo quem ainda é "autoOpen" da island. Por último: um
+        // "autoOpen" refeito já retirou o próprio pedido ao receber o group novo.
+        const nextWanted = {};
+        for (const island of islands) {
+            const autos = autoEntries(island).map(entry => entry.name);
+            nextWanted[island.name] = (wanted[island.name] ?? []).filter(name => autos.includes(name));
+        }
+        wanted = nextWanted;
+    }
+
+    onConfigChanged: apply()
+    Component.onCompleted: apply()
 
     // Recebe os comandos de bin/vtnc.
     IpcHandler {

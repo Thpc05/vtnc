@@ -9,21 +9,25 @@ import Quickshell.Widgets
 Scope {
     id: root
 
-    required property var island // { name, options, group }
+    required property string name
     required property Manager manager
+    // Em texto, para só avisar quem lê quando a island de fato mudar.
+    readonly property string islandText: JSON.stringify({ name: name, options: manager.known[name].options })
+    readonly property var island: JSON.parse(islandText) // { name, options }
     readonly property var options: island.options
     // O que o manager manda mostrar: { active, current, hidden }.
     readonly property var view: manager.viewOf(island)
 
-    // Ajustes do morph.
-    readonly property int duration: Math.round(setting("duration", 350, 5000))
-    readonly property real bounce: setting("bounce", 1, 2)
+    // Ajustes do morph: nome -> [padrão, máximo].
+    readonly property var morphRules: ({ duration: [350, 5000], bounce: [1, 2], recoil: [2, 20] })
+    readonly property int duration: Math.round(setting("duration"))
+    readonly property real bounce: setting("bounce")
 
     // Quantos pixels, no máximo, a pele se move junto do morph (0 desliga): em
     // direção às bordas do anchor ao encolher, para longe delas ao crescer. Sem
     // borda em um eixo, ela muda para os dois lados e não se move nele. A janela
     // começa essa distância antes, para a pele não ser cortada.
-    readonly property int recoil: Math.round(setting("recoil", 2, 20))
+    readonly property int recoil: Math.round(setting("recoil"))
 
     // Bordas em que cada anchor encosta.
     readonly property var anchorEdges: ({
@@ -48,28 +52,60 @@ Scope {
     // Só dá para reservar espaço junto a uma única borda (não em canto nem no centro).
     readonly property bool reserve: options.reserve === true && edges.length === 1
 
-    // Nome do monitor. Se vazio na descrição, é o que estiver em foco ao iniciar
-    // e não muda mais.
-    property string monitorName: options.monitor || ""
+    // Nome do monitor. Se vazio na descrição, é o que estiver em foco quando a
+    // island nasce (ou quando a descrição passa a ficar vazia) e não muda mais.
+    readonly property string configuredMonitor: String(options.monitor || "")
+    property string monitorName: ""
     readonly property var screens: Quickshell.screens.filter(screen => screen.name === monitorName)
 
     function number(value, fallback) {
         return Number.isFinite(value) ? Math.round(value) : fallback;
     }
 
-    // Número entre 0 e "max" em options.morph; fora disso, o padrão com aviso.
-    function setting(key, fallback, max) {
+    // O valor em options.morph: undefined se não foi dado, null se é inválido
+    // (fora de 0 ao máximo, ou "morph" não é um objeto).
+    function morphValue(key) {
         const morph = options.morph;
         const value = typeof morph === "object" && morph !== null ? morph[key] : morph;
         if (value === undefined)
-            return fallback;
-        if (value !== morph && Number.isFinite(value) && value >= 0 && value <= max)
-            return value;
-        console.warn("vtnc: island \"" + island.name + "\": \"morph." + key + "\" deve ser um número de 0 a " + max + ", usando " + fallback + ".");
-        return fallback;
+            return undefined;
+        return value !== morph && Number.isFinite(value) && value >= 0 && value <= morphRules[key][1] ? value : null;
     }
 
-    onScreensChanged: manager.setPresent(island.name, screens.length > 0)
+    function setting(key) {
+        return morphValue(key) ?? morphRules[key][0];
+    }
+
+    onScreensChanged: manager.setPresent(name, screens.length > 0)
+
+    // Em um só passo: um nome vazio no meio tiraria a island da tela.
+    onConfiguredMonitorChanged: {
+        monitorName = configuredMonitor || Hyprland.focusedMonitor?.name || "";
+    }
+
+    readonly property var problems: {
+        const list = [];
+        if (anchorName !== options.anchor)
+            list.push("anchor \"" + options.anchor + "\" desconhecido, usando \"top\".");
+        if (options.reserve === true && !reserve)
+            list.push("\"reserve\" só vale no meio de uma borda; ignorado.");
+        for (const key in morphRules) {
+            if (morphValue(key) === null)
+                list.push("\"morph." + key + "\" deve ser um número de 0 a " + morphRules[key][1] + ", usando " + morphRules[key][0] + ".");
+        }
+        return list;
+    }
+    property var warned: []
+
+    onProblemsChanged: warnProblems()
+
+    function warnProblems() {
+        for (const problem of problems) {
+            if (!warned.includes(problem))
+                console.warn("vtnc: island \"" + name + "\": " + problem);
+        }
+        warned = problems;
+    }
 
     function pickMonitor() {
         // focusedMonitor é nulo até o Hyprland responder.
@@ -78,12 +114,10 @@ Scope {
     }
 
     Component.onCompleted: {
-        if (anchorName !== options.anchor)
-            console.warn("vtnc: island \"" + island.name + "\": anchor \"" + options.anchor + "\" desconhecido, usando \"top\".");
-        if (options.reserve === true && !reserve)
-            console.warn("vtnc: island \"" + island.name + "\": \"reserve\" só vale no meio de uma borda; ignorado.");
+        warnProblems();
+        monitorName = configuredMonitor;
         pickMonitor();
-        manager.setPresent(island.name, screens.length > 0);
+        manager.setPresent(name, screens.length > 0);
     }
 
     Connections {
@@ -106,13 +140,15 @@ Scope {
     }
 
     Variants {
-        model: root.screens
+        // Trocar de monitor ou de anchor refaz a janela; o resto muda no lugar.
+        model: root.screens.map(screen => ({ screen: screen, anchor: root.anchorName }))
 
         PanelWindow {
             id: window
 
             required property var modelData
-            screen: modelData
+            readonly property var monitor: modelData.screen
+            screen: monitor
 
             property Item activeGroup: null // o que está na tela
             property Item currentGroup: null // o dos comandos; difere sob um "autoOpen"
@@ -131,15 +167,15 @@ Scope {
 
             // A janela é maior que a pele, para não ser redimensionada durante o
             // morph. Já começa com folga; só cresce, e só quando um alvo não couber.
-            property int canvasWidth: Math.min(600, modelData.width)
-            property int canvasHeight: Math.min(480, modelData.height)
+            property int canvasWidth: Math.min(600, monitor.width)
+            property int canvasHeight: Math.min(480, monitor.height)
 
             // Folga para o bounce (no máximo, cerca de 13% com bounce 2).
             function fit() {
                 const width = Math.ceil(1.15 * Math.max(morph.targetWidth, morph.width)) + 2 * root.recoil;
                 const height = Math.ceil(1.15 * Math.max(morph.targetHeight, morph.height)) + 2 * root.recoil;
-                canvasWidth = Math.max(canvasWidth, Math.min(width, modelData.width + 2 * root.recoil));
-                canvasHeight = Math.max(canvasHeight, Math.min(height, modelData.height + 2 * root.recoil));
+                canvasWidth = Math.max(canvasWidth, Math.min(width, monitor.width + 2 * root.recoil));
+                canvasHeight = Math.max(canvasHeight, Math.min(height, monitor.height + 2 * root.recoil));
             }
 
             function padded(size, padding) {
@@ -161,18 +197,24 @@ Scope {
                 for (const entry of alive) {
                     let found = false;
                     for (let i = 0; i < instances.count; i++)
-                        found = found || instances.get(i).entryId === entry.id;
+                        found = found || (instances.get(i).entryId === entry.id && instances.get(i).groupName === entry.name);
                     if (!found)
                         instances.append({ entryId: entry.id, groupName: entry.name });
                 }
             }
 
-            Component.onCompleted: sync()
+            Component.onCompleted: {
+                root.manager.dropWanted(root.name);
+                sync();
+            }
 
             Connections {
                 target: root
                 function onViewChanged() {
                     window.sync();
+                }
+                function onRecoilChanged() {
+                    window.fit();
                 }
             }
 
@@ -287,11 +329,42 @@ Scope {
 
                         required property int entryId
                         required property string groupName
-                        readonly property var description: root.manager.groups[groupName]
-                        readonly property bool isActive: root.view.active.id === entryId
-                        readonly property bool isCurrent: root.view.current.id === entryId
+                        // Um group removido guarda a última descrição enquanto some.
+                        readonly property var found: root.manager.groups[groupName]
+                        property var description: null
+                        // Em texto: os widgets só são refeitos se a lista mudar.
+                        readonly property string widgetsText: JSON.stringify(description?.widgets ?? [])
+                        property string loadedText: "[]"
+                        readonly property bool isDefault: entryId === 0 && groupName === root.island.options.defaultGroup
+                        readonly property bool isActive: matches(root.view.active)
+                        readonly property bool isCurrent: matches(root.view.current)
                         readonly property bool isAuto: entryId < 0
-                        readonly property bool isAlive: isActive || isAuto || entryId === 0 || root.view.hidden.some(entry => entry.id === entryId)
+                        readonly property bool isAlive: isActive || isDefault || root.view.hidden.some(entry => matches(entry))
+                            || (isAuto && root.manager.autoEntries(root.island).some(entry => matches(entry)))
+
+                        function matches(entry) {
+                            return entry.id === entryId && entry.name === groupName;
+                        }
+
+                        function update() {
+                            if (Array.isArray(found?.widgets))
+                                description = found;
+                        }
+
+                        function fill() {
+                            if (widgetsText === loadedText)
+                                return;
+                            loadedText = widgetsText;
+                            load(JSON.parse(widgetsText));
+                            forceLayout();
+                        }
+
+                        onFoundChanged: update()
+                        onWidgetsTextChanged: fill()
+                        onIsDefaultChanged: {
+                            if (isDefault)
+                                window.defaultGroup = group;
+                        }
 
                         // Invisible é só transparente: continua medindo e vivo.
                         opacity: 0
@@ -320,12 +393,11 @@ Scope {
                         }
                         x: reference + place - skin.x
                         y: window.rest("top", "bottom", skin.parent.height, height, root.paddingY) - skin.y
-                        widgets: description.widgets
                         onWantsShowChanged: {
                             if (isAuto)
                                 root.manager.setWanted(root.island, groupName, wantsShow);
                         }
-                        spacing: root.number(description.spacing, 8)
+                        spacing: root.number(description?.spacing, 8)
                         foreground: root.options.foreground || "#f2f2f2"
                         onCloseRequested: root.manager.closeFrom(root.island, entryId)
 
@@ -351,8 +423,10 @@ Scope {
                         }
 
                         function reap() {
+                            if (isAlive) // voltou a valer antes de ser removido
+                                return;
                             for (let i = 0; i < instances.count; i++) {
-                                if (instances.get(i).entryId === entryId) {
+                                if (instances.get(i).entryId === entryId && instances.get(i).groupName === groupName) {
                                     instances.remove(i);
                                     return;
                                 }
@@ -371,8 +445,10 @@ Scope {
                         onIsAliveChanged: refresh()
 
                         Component.onCompleted: {
+                            update();
+                            fill();
                             forceLayout();
-                            if (entryId === 0)
+                            if (isDefault)
                                 window.defaultGroup = group;
                             if (isActive)
                                 window.activeGroup = group;
