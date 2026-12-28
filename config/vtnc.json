@@ -18,6 +18,7 @@
       "homeIsland": "bar",
       "spacing": 8,
       "widgets": [
+        { "type": "workspaces" },
         { "type": "clock", "format": "HH:mm" }
       ]
     },
