@@ -19,6 +19,11 @@ Scope {
     readonly property int duration: Math.round(setting("duration", 350, 5000))
     readonly property real bounce: setting("bounce", 1, 2)
 
+    // Quanto a pele se move junto do morph: em direção às bordas do anchor ao
+    // encolher, para longe delas ao crescer. A janela começa essa distância
+    // antes, para a pele não ser cortada.
+    readonly property int recoil: 2
+
     // Bordas em que cada anchor encosta.
     readonly property var anchorEdges: ({
             "top-left": ["top", "left"],
@@ -129,10 +134,10 @@ Scope {
 
             // Folga para o bounce (no máximo, cerca de 13% com bounce 2).
             function fit() {
-                const width = Math.ceil(1.15 * Math.max(morph.targetWidth, morph.width));
-                const height = Math.ceil(1.15 * Math.max(morph.targetHeight, morph.height));
-                canvasWidth = Math.max(canvasWidth, Math.min(width, modelData.width));
-                canvasHeight = Math.max(canvasHeight, Math.min(height, modelData.height));
+                const width = Math.ceil(1.15 * Math.max(morph.targetWidth, morph.width)) + root.recoil;
+                const height = Math.ceil(1.15 * Math.max(morph.targetHeight, morph.height)) + root.recoil;
+                canvasWidth = Math.max(canvasWidth, Math.min(width, modelData.width + 2 * root.recoil));
+                canvasHeight = Math.max(canvasHeight, Math.min(height, modelData.height + 2 * root.recoil));
             }
 
             function padded(size, padding) {
@@ -142,8 +147,8 @@ Scope {
             // Onde o conteúdo fica na janela com a pele no tamanho alvo.
             function rest(start, end, space, size, padding) {
                 if (root.edges.includes(start))
-                    return padding;
-                return Math.round(root.edges.includes(end) ? space - padding - size : (space - size) / 2);
+                    return root.recoil + padding;
+                return Math.round(root.edges.includes(end) ? space - root.recoil - padding - size : (space - size) / 2);
             }
 
             // Cria os groups que o manager passou a ter vivos. Cada um se
@@ -191,10 +196,10 @@ Scope {
             }
             // O offset vale a partir das bordas em que a island encosta.
             margins {
-                top: root.offsetY
-                bottom: root.offsetY
-                left: root.offsetX
-                right: root.offsetX
+                top: root.offsetY - root.recoil
+                bottom: root.offsetY - root.recoil
+                left: root.offsetX - root.recoil
+                right: root.offsetX - root.recoil
             }
 
             implicitWidth: canvasWidth
@@ -206,14 +211,15 @@ Scope {
             }
 
             // O compositor já soma a margem à zona reservada (offset incluído).
-            // A zona é sempre a do defaultGroup, sem animação.
+            // A zona é sempre a do defaultGroup, sem animação; o recoil devolve o
+            // que foi tirado da margem.
             exclusionMode: ExclusionMode.Normal
             exclusiveZone: {
                 if (!root.reserve)
                     return 0;
                 if (root.edges[0] === "top" || root.edges[0] === "bottom")
-                    return window.padded(window.defaultGroup?.implicitHeight ?? 0, root.paddingY);
-                return window.padded(window.defaultGroup?.implicitWidth ?? 0, root.paddingX);
+                    return root.recoil + window.padded(window.defaultGroup?.implicitHeight ?? 0, root.paddingY);
+                return root.recoil + window.padded(window.defaultGroup?.implicitWidth ?? 0, root.paddingX);
             }
 
             color: "transparent"
@@ -239,12 +245,18 @@ Scope {
             ClippingRectangle {
                 id: skin
 
-                x: root.edges.includes("left") ? 0 : root.edges.includes("right") ? parent.width - width : Math.round((parent.width - width) / 2)
-                y: root.edges.includes("top") ? 0 : root.edges.includes("bottom") ? parent.height - height : Math.round((parent.height - height) / 2)
+                x: root.edges.includes("left") ? root.recoil : root.edges.includes("right") ? parent.width - root.recoil - width : Math.round((parent.width - width) / 2)
+                y: root.edges.includes("top") ? root.recoil : root.edges.includes("bottom") ? parent.height - root.recoil - height : Math.round((parent.height - height) / 2)
                 width: Math.max(1, Math.round(morph.width))
                 height: Math.max(1, Math.round(morph.height))
                 color: root.options.background || "#000000"
                 radius: root.number(root.options.radius, 20)
+
+                // Move a pele inteira, com o conteúdo junto.
+                transform: Translate {
+                    x: root.recoil * morph.recoil * (root.edges.includes("right") - root.edges.includes("left"))
+                    y: root.recoil * morph.recoil * (root.edges.includes("bottom") - root.edges.includes("top"))
+                }
 
                 Repeater {
                     model: instances
