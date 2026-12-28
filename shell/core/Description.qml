@@ -10,6 +10,8 @@ Scope {
 
     // Uma entrada por island válida: { name, options, group }.
     property var islands: []
+    // Os groups da descrição, por nome.
+    property var groups: ({})
 
     FileView {
         id: file
@@ -40,6 +42,7 @@ Scope {
             console.warn("vtnc: a descrição precisa dos objetos \"islands\" e \"groups\": " + path);
             return [];
         }
+        root.groups = data.groups;
         const result = [];
         for (const name in data.islands) {
             const options = data.islands[name];

@@ -2,13 +2,22 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
+import Quickshell.Widgets
 
-// A pele: fundo, cantos, padding, posição e monitor. O tamanho vem do group.
+// A pele: fundo, cantos, padding, posição e monitor. Mostra o group que o
+// manager mandar; o tamanho alvo é o do group mais o padding.
 Scope {
     id: root
 
     required property var island // { name, options, group }
+    required property Manager manager
     readonly property var options: island.options
+    // O que o manager manda mostrar: { active, hidden }.
+    readonly property var view: manager.stateOf(island)
+
+    // Ajustes do morph.
+    readonly property int duration: Math.round(setting("duration", 350, 5000))
+    readonly property real bounce: setting("bounce", 1, 2)
 
     // Bordas em que cada anchor encosta.
     readonly property var anchorEdges: ({
@@ -42,6 +51,20 @@ Scope {
         return Number.isFinite(value) ? Math.round(value) : fallback;
     }
 
+    // Número entre 0 e "max" em options.morph; fora disso, o padrão com aviso.
+    function setting(key, fallback, max) {
+        const morph = options.morph;
+        const value = typeof morph === "object" && morph !== null ? morph[key] : morph;
+        if (value === undefined)
+            return fallback;
+        if (value !== morph && Number.isFinite(value) && value >= 0 && value <= max)
+            return value;
+        console.warn("vtnc: island \"" + island.name + "\": \"morph." + key + "\" deve ser um número de 0 a " + max + ", usando " + fallback + ".");
+        return fallback;
+    }
+
+    onScreensChanged: manager.setPresent(island.name, screens.length > 0)
+
     function pickMonitor() {
         // focusedMonitor é nulo até o Hyprland responder.
         if (monitorName === "" && Hyprland.focusedMonitor)
@@ -54,6 +77,7 @@ Scope {
         if (options.reserve === true && !reserve)
             console.warn("vtnc: island \"" + island.name + "\": \"reserve\" só vale no meio de uma borda; ignorado.");
         pickMonitor();
+        manager.setPresent(island.name, screens.length > 0);
     }
 
     Connections {
@@ -84,6 +108,70 @@ Scope {
             required property var modelData
             screen: modelData
 
+            property Item activeGroup: null
+            property Item defaultGroup: null
+
+            // A janela é maior que a pele, para não ser redimensionada durante o
+            // morph. Só cresce, e só quando um alvo não couber.
+            property int canvasWidth: 600
+            property int canvasHeight: 100
+
+            // Folga para o bounce (no máximo, cerca de 13% com bounce 2).
+            function fit() {
+                const width = Math.ceil(1.15 * Math.max(morph.targetWidth, morph.width));
+                const height = Math.ceil(1.15 * Math.max(morph.targetHeight, morph.height));
+                canvasWidth = Math.max(canvasWidth, Math.min(width, modelData.width));
+                canvasHeight = Math.max(canvasHeight, Math.min(height, modelData.height));
+            }
+
+            function padded(size, padding) {
+                return Math.max(1, Math.ceil(size) + 2 * padding);
+            }
+
+            // Onde o conteúdo fica na janela com a pele no tamanho alvo.
+            function rest(start, end, space, size, padding) {
+                if (root.edges.includes(start))
+                    return padding;
+                return Math.round(root.edges.includes(end) ? space - padding - size : (space - size) / 2);
+            }
+
+            // Cria os groups que o manager passou a ter vivos. Cada um se
+            // remove sozinho quando morre, depois de sumir.
+            function sync() {
+                const view = root.view;
+                const alive = [root.manager.defaultEntry(root.island), view.active, ...view.hidden];
+                for (const entry of alive) {
+                    let found = false;
+                    for (let i = 0; i < instances.count; i++)
+                        found = found || instances.get(i).entryId === entry.id;
+                    if (!found)
+                        instances.append({ entryId: entry.id, groupName: entry.name });
+                }
+            }
+
+            Component.onCompleted: sync()
+
+            Connections {
+                target: root
+                function onViewChanged() {
+                    window.sync();
+                }
+            }
+
+            ListModel {
+                id: instances
+            }
+
+            Morph {
+                id: morph
+                targetWidth: window.padded(window.activeGroup?.implicitWidth ?? 0, root.paddingX)
+                targetHeight: window.padded(window.activeGroup?.implicitHeight ?? 0, root.paddingY)
+                duration: root.duration
+                bounce: root.bounce
+                onTargetWidthChanged: window.fit()
+                onTargetHeightChanged: window.fit()
+            }
+
             anchors {
                 top: root.edges.includes("top")
                 bottom: root.edges.includes("bottom")
@@ -98,33 +186,127 @@ Scope {
                 right: root.offsetX
             }
 
-            implicitWidth: skin.width
-            implicitHeight: skin.height
+            implicitWidth: canvasWidth
+            implicitHeight: canvasHeight
+            // Só a pele recebe cliques.
+            mask: Region {
+                item: skin
+                radius: Math.floor(Math.min(skin.radius, skin.width / 2, skin.height / 2))
+            }
 
             // O compositor já soma a margem à zona reservada (offset incluído).
+            // A zona é sempre a do defaultGroup, sem animação.
             exclusionMode: ExclusionMode.Normal
-            exclusiveZone: !root.reserve ? 0 : (root.edges[0] === "top" || root.edges[0] === "bottom") ? skin.height : skin.width
+            exclusiveZone: {
+                if (!root.reserve)
+                    return 0;
+                if (root.edges[0] === "top" || root.edges[0] === "bottom")
+                    return window.padded(window.defaultGroup?.implicitHeight ?? 0, root.paddingY);
+                return window.padded(window.defaultGroup?.implicitWidth ?? 0, root.paddingX);
+            }
 
             focusable: false
             color: "transparent"
             WlrLayershell.namespace: "vtnc"
 
-            Rectangle {
+            // Encostada nas bordas do anchor: cresce para longe delas.
+            ClippingRectangle {
                 id: skin
 
-                anchors.centerIn: parent
-                width: Math.max(1, Math.ceil(group.implicitWidth) + 2 * root.paddingX)
-                height: Math.max(1, Math.ceil(group.implicitHeight) + 2 * root.paddingY)
+                x: root.edges.includes("left") ? 0 : root.edges.includes("right") ? parent.width - width : Math.round((parent.width - width) / 2)
+                y: root.edges.includes("top") ? 0 : root.edges.includes("bottom") ? parent.height - height : Math.round((parent.height - height) / 2)
+                width: Math.max(1, Math.round(morph.width))
+                height: Math.max(1, Math.round(morph.height))
                 color: root.options.background || "#000000"
                 radius: root.number(root.options.radius, 20)
 
-                Group {
-                    id: group
+                Repeater {
+                    model: instances
 
-                    anchors.centerIn: parent
-                    widgets: root.island.group.widgets
-                    spacing: root.number(root.island.group.spacing, 8)
-                    foreground: root.options.foreground || "#f2f2f2"
+                    Group {
+                        id: group
+
+                        required property int entryId
+                        required property string groupName
+                        readonly property var description: root.manager.groups[groupName]
+                        readonly property bool isActive: root.view.active.id === entryId
+                        readonly property bool isAlive: isActive || entryId === 0 || root.view.hidden.some(entry => entry.id === entryId)
+
+                        // Invisible é só transparente: continua medindo e vivo.
+                        opacity: 0
+                        enabled: isActive
+                        // Fixo na janela, no lugar final: só a pele se mexe no morph.
+                        // Centralizar na pele a cada quadro faz o conteúdo tremer.
+                        x: window.rest("left", "right", skin.parent.width, width, root.paddingX) - skin.x
+                        y: window.rest("top", "bottom", skin.parent.height, height, root.paddingY) - skin.y
+                        widgets: description.widgets
+                        spacing: root.number(description.spacing, 8)
+                        foreground: root.options.foreground || "#f2f2f2"
+
+                        // O conteúdo antigo some no primeiro terço; o novo
+                        // aparece no resto.
+                        function refresh() {
+                            fade.stop();
+                            const to = isActive ? 1 : 0;
+                            if (root.duration === 0 || opacity === to) {
+                                opacity = to;
+                                finish();
+                                return;
+                            }
+                            wait.duration = isActive && opacity === 0 ? root.duration / 3 : 0;
+                            step.duration = isActive ? root.duration * 2 / 3 : root.duration / 3;
+                            step.to = to;
+                            fade.start();
+                        }
+
+                        function finish() {
+                            if (!isAlive)
+                                Qt.callLater(group.reap);
+                        }
+
+                        function reap() {
+                            for (let i = 0; i < instances.count; i++) {
+                                if (instances.get(i).entryId === entryId) {
+                                    instances.remove(i);
+                                    return;
+                                }
+                            }
+                        }
+
+                        onIsActiveChanged: {
+                            if (isActive)
+                                window.activeGroup = group;
+                            refresh();
+                        }
+                        onIsAliveChanged: refresh()
+
+                        Component.onCompleted: {
+                            forceLayout();
+                            if (entryId === 0)
+                                window.defaultGroup = group;
+                            if (isActive)
+                                window.activeGroup = group;
+                            // Ao abrir a shell, sem animação.
+                            if (morph.ready)
+                                refresh();
+                            else
+                                opacity = isActive ? 1 : 0;
+                        }
+
+                        SequentialAnimation {
+                            id: fade
+                            onFinished: group.finish()
+
+                            PauseAnimation {
+                                id: wait
+                            }
+                            NumberAnimation {
+                                id: step
+                                target: group
+                                property: "opacity"
+                            }
+                        }
+                    }
                 }
             }
         }
