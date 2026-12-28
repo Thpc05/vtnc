@@ -1,0 +1,2 @@
+-- Seu espaço: o que estiver aqui, ou em outros arquivos desta pasta chamados por
+-- este, carrega depois do vtnc. O vtnc nunca escreve nesta pasta.
