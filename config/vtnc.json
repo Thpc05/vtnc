@@ -20,6 +20,7 @@
       "widgets": [
         { "type": "workspaces" },
         { "type": "clock", "format": "HH:mm" },
+        { "type": "network" },
         { "type": "battery" }
       ]
     },
