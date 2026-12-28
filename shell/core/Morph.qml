@@ -14,24 +14,20 @@ QtObject {
     property real width: targetWidth
     property real height: targetHeight
 
-    // Impulso no sentido do morph: vai de 0 a 1 (ao encolher) ou a -1 (ao
-    // crescer) e volta. Quem desenha decide a direção e a distância.
-    property real recoil: 0
+    // Impulsos no sentido do morph, um por eixo: vão de 0 até no máximo 1 (ao
+    // encolher) ou -1 (ao crescer) e voltam. Quem desenha decide a direção e
+    // quantos pixels valem.
+    readonly property real recoilX: horizontal.value
+    readonly property real recoilY: vertical.value
 
-    onTargetWidthChanged: Qt.callLater(checkRecoil)
-    onTargetHeightChanged: Qt.callLater(checkRecoil)
-
-    // Só quando a área alvo muda de verdade: o texto do relógio varia 1 ou 2 px.
-    // Compara com o alvo anterior; o tamanho atual pode estar no meio do morph.
-    property real lastArea: 0
-
-    function checkRecoil() {
-        const ratio = targetWidth * targetHeight / lastArea;
-        lastArea = targetWidth * targetHeight;
-        if (!ready || duration === 0 || (ratio > 0.9 && ratio < 1.1))
-            return;
-        recoilOut.to = ratio < 1 ? 1 : -1;
-        recoilAnimation.restart();
+    // Parte do tamanho na tela, que pode estar no meio de outro morph.
+    onTargetWidthChanged: {
+        if (ready && duration > 0)
+            horizontal.push(width, targetWidth);
+    }
+    onTargetHeightChanged: {
+        if (ready && duration > 0)
+            vertical.push(height, targetHeight);
     }
 
     // O primeiro tamanho aparece direto, sem animação.
@@ -55,26 +51,44 @@ QtObject {
         }
     }
 
-    // O pico coincide com a chegada ao tamanho alvo, na metade do morph.
-    property SequentialAnimation recoilAnimation: SequentialAnimation {
+    property Impulse horizontal: Impulse {
+        time: root.duration
+    }
+    property Impulse vertical: Impulse {
+        time: root.duration
+    }
+
+    component Impulse: SequentialAnimation {
+        id: impulse
+
+        required property int time // ms, ida e volta
+        property real value: 0
+
+        // Distância, em px, a partir da qual o impulso é inteiro. Abaixo dela,
+        // ele é proporcional.
+        readonly property int fullDistance: 200
+
+        function push(from, to) {
+            rise.to = Math.max(-1, Math.min(1, (from - to) / fullDistance));
+            restart();
+        }
+
+        // O pico coincide com a chegada ao tamanho alvo, na metade do morph.
         NumberAnimation {
-            id: recoilOut
-            target: root
-            property: "recoil"
-            duration: root.duration / 2
+            id: rise
+            target: impulse
+            property: "value"
+            duration: impulse.time / 2
             easing.type: Easing.OutSine
         }
         NumberAnimation {
-            target: root
-            property: "recoil"
+            target: impulse
+            property: "value"
             to: 0
-            duration: root.duration / 2
+            duration: impulse.time / 2
             easing.type: Easing.InOutSine
         }
     }
 
-    Component.onCompleted: Qt.callLater(() => {
-        lastArea = targetWidth * targetHeight;
-        ready = true;
-    })
+    Component.onCompleted: Qt.callLater(() => ready = true)
 }

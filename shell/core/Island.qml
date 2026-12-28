@@ -19,9 +19,10 @@ Scope {
     readonly property int duration: Math.round(setting("duration", 350, 5000))
     readonly property real bounce: setting("bounce", 1, 2)
 
-    // Quantos pixels a pele se move junto do morph (0 desliga): em direção às
-    // bordas do anchor ao encolher, para longe delas ao crescer. A janela começa
-    // essa distância antes, para a pele não ser cortada.
+    // Quantos pixels, no máximo, a pele se move junto do morph (0 desliga): em
+    // direção às bordas do anchor ao encolher, para longe delas ao crescer. Sem
+    // borda em um eixo, ela muda para os dois lados e não se move nele. A janela
+    // começa essa distância antes, para a pele não ser cortada.
     readonly property int recoil: Math.round(setting("recoil", 2, 20))
 
     // Bordas em que cada anchor encosta.
@@ -259,8 +260,8 @@ Scope {
 
                 // Move a pele inteira, com o conteúdo junto.
                 transform: Translate {
-                    x: root.recoil * morph.recoil * (root.edges.includes("right") - root.edges.includes("left"))
-                    y: root.recoil * morph.recoil * (root.edges.includes("bottom") - root.edges.includes("top"))
+                    x: root.recoil * morph.recoilX * (root.edges.includes("right") - root.edges.includes("left"))
+                    y: root.recoil * morph.recoilY * (root.edges.includes("bottom") - root.edges.includes("top"))
                 }
 
                 // Anteparo: o mouse não alcança um group coberto, nem a parte
