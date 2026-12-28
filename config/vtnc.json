@@ -1,0 +1,23 @@
+{
+  "islands": {
+    "bar": {
+      "anchor": "top",
+      "offset": { "x": 0, "y": 8 },
+      "reserve": true,
+      "monitor": "",
+      "padding": { "x": 16, "y": 8 },
+      "background": "#000000",
+      "foreground": "#f2f2f2",
+      "radius": 20,
+      "defaultGroup": "clock"
+    }
+  },
+  "groups": {
+    "clock": {
+      "spacing": 8,
+      "widgets": [
+        { "type": "clock", "format": "HH:mm" }
+      ]
+    }
+  }
+}

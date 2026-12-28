@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# CLI do vtnc: vtnc <verbo> [nome]
+set -euo pipefail
+
+# Pasta do projeto, a partir do próprio script (resolve links simbólicos).
+root=$(dirname -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")")
+shell_dir="$root/shell"
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/vtnc"
+config_file="$config_dir/vtnc.json"
+
+usage() {
+    cat <<'HELP'
+Uso: vtnc <verbo> [nome]
+
+Verbos:
+  start   abre a shell
+  stop    fecha a shell
+  help    mostra esta ajuda
+HELP
+}
+
+need_quickshell() {
+    command -v quickshell >/dev/null 2>&1 || {
+        echo "vtnc: o Quickshell não foi encontrado." >&2
+        exit 1
+    }
+}
+
+is_running() {
+    # "list" sai com 0 mesmo sem instância; só uma instância viva tem "pid" no JSON.
+    [[ $(quickshell list -p "$shell_dir" --json 2>/dev/null) == *'"pid"'* ]]
+}
+
+# Um start ou stop por vez: dois ao mesmo tempo abririam duas shells.
+lock() {
+    exec 9>"${XDG_RUNTIME_DIR:-/tmp}/vtnc.lock"
+    flock -w 10 9 || {
+        echo "vtnc: outro comando ainda está em andamento." >&2
+        exit 1
+    }
+}
+
+start() {
+    need_quickshell
+    lock
+    if is_running; then
+        echo "O vtnc já está aberto."
+        return
+    fi
+    if [[ ! -e $config_file && ! -L $config_file ]]; then
+        mkdir -p -- "$config_dir"
+        cp -- "$root/config/vtnc.json" "$config_file"
+        echo "Descrição inicial criada em $config_file"
+    fi
+    # O Quickshell também sai com 0 quando o QML falha ao carregar: confere depois.
+    # "9>&-" impede que a shell aberta segure a trava.
+    if ! output=$(quickshell -p "$shell_dir" --no-duplicate --daemonize 2>&1 9>&-) || ! is_running; then
+        printf '%s\n' "$output" >&2
+        echo "vtnc: não foi possível abrir a shell." >&2
+        exit 1
+    fi
+    echo "vtnc aberto. Para ver o registro: quickshell log -p \"$shell_dir\""
+}
+
+stop() {
+    need_quickshell
+    lock
+    if ! is_running; then
+        echo "O vtnc não está aberto."
+        return
+    fi
+    if ! output=$(quickshell kill -p "$shell_dir" 2>&1); then
+        printf '%s\n' "$output" >&2
+        echo "vtnc: não foi possível fechar a shell." >&2
+        exit 1
+    fi
+    for _ in {1..50}; do
+        is_running || {
+            echo "vtnc fechado."
+            return
+        }
+        sleep 0.1
+    done
+    echo "vtnc: a shell não fechou." >&2
+    exit 1
+}
+
+case "${1:-}" in
+    start | stop)
+        if (($# > 1)); then
+            usage >&2
+            exit 2
+        fi
+        "$1"
+        ;;
+    help) usage ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+esac
