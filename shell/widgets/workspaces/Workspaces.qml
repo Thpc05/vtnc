@@ -10,6 +10,34 @@ Row {
     required property var options
     required property color foreground
 
+    // Vem do group: ao mudar a lista, os números deslizam (0 = sem deslize).
+    property int slideDuration: 0
+
+    move: Transition {
+        enabled: root.slideDuration > 0
+        NumberAnimation {
+            properties: "x"
+            duration: root.slideDuration
+            easing.type: Easing.OutQuart
+        }
+        // Termina o aparecer que o movimento tenha interrompido.
+        NumberAnimation {
+            property: "opacity"
+            to: 1
+            duration: root.slideDuration
+        }
+    }
+    // O número novo surge enquanto os vizinhos abrem lugar.
+    add: Transition {
+        enabled: root.slideDuration > 0
+        NumberAnimation {
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: root.slideDuration
+        }
+    }
+
     // Cor de um workspace com uma janela que pede atenção.
     readonly property color urgentColor: "#ff9e64"
 

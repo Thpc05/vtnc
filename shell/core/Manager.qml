@@ -9,6 +9,8 @@ import Quickshell.Io
 //   active  o group na tela;
 //   hidden  os invisible para os quais a island vai voltar (o último é o próximo);
 //   quem não está em nenhum dos dois está dead.
+// Um group com "autoOpen": true abre sozinho: enquanto um widget dele quer
+// aparecer, ele fica por cima do "active", que não muda. Não aceita comandos.
 // O defaultGroup (id 0) nunca morre e não entra em "hidden". Um group que
 // renasce ganha um id novo.
 Scope {
@@ -20,6 +22,8 @@ Scope {
     property var states: ({})
     property var present: ({}) // islands que estão na tela
     property int lastId: 0
+    // Os "autoOpen" que querem aparecer, por island; o último fica por cima.
+    property var wanted: ({})
 
     function has(object, key) {
         return Object.prototype.hasOwnProperty.call(object, key);
@@ -42,11 +46,44 @@ Scope {
         states = next;
     }
 
+    // Os "autoOpen" de uma island, vivos desde o início. Ids negativos.
+    function autoEntries(island) {
+        return Object.keys(groups).filter(name => {
+            const group = groups[name];
+            return group?.autoOpen === true && group.homeIsland === island.name && Array.isArray(group.widgets)
+                && name !== island.options.defaultGroup;
+        }).map((name, index) => ({ name: name, id: -1 - index }));
+    }
+
+    function setWanted(island, name, value) {
+        const names = (wanted[island.name] ?? []).filter(other => other !== name);
+        if (value)
+            names.push(name);
+        const next = Object.assign({}, wanted);
+        next[island.name] = names;
+        wanted = next;
+    }
+
+    // O que a island mostra: "active" está na tela; "current" é o que os
+    // comandos abriram (fica com o teclado mesmo coberto); "hidden" esperam.
+    function viewOf(island) {
+        const state = stateOf(island);
+        const names = wanted[island.name] ?? [];
+        const top = autoEntries(island).find(entry => entry.name === names[names.length - 1]);
+        if (!top)
+            return { active: state.active, current: state.active, hidden: state.hidden };
+        return { active: top, current: state.active, hidden: state.hidden.concat([state.active]) };
+    }
+
     // Uma island fora da tela perde o que tinha aberto.
     function setPresent(islandName, value) {
         present[islandName] = value;
-        if (!value)
+        if (!value) {
             setState(islandName, null);
+            const next = Object.assign({}, wanted);
+            delete next[islandName];
+            wanted = next;
+        }
     }
 
     // Devolve { island, group } ou { error }.
@@ -56,6 +93,8 @@ Scope {
         const group = groups[name];
         if (!group || !Array.isArray(group.widgets))
             return { error: "o group \"" + name + "\" não tem a lista \"widgets\"." };
+        if (group.autoOpen === true)
+            return { error: "o group \"" + name + "\" abre sozinho (\"autoOpen\") e não aceita comandos." };
         const home = group.homeIsland;
         if (typeof home !== "string" || home === "")
             return { error: "o group \"" + name + "\" não tem \"homeIsland\"." };
@@ -130,6 +169,11 @@ Scope {
             const onClose = groups[name]?.onClose;
             if (onClose !== undefined && onClose !== "default" && onClose !== "previous")
                 console.warn("vtnc: group \"" + name + "\": \"onClose\" deve ser \"default\" ou \"previous\", usando \"default\".");
+            const autoOpen = groups[name]?.autoOpen;
+            if (autoOpen !== undefined && typeof autoOpen !== "boolean")
+                console.warn("vtnc: group \"" + name + "\": \"autoOpen\" deve ser true ou false, usando false.");
+            if (autoOpen === true && islands.some(island => island.options.defaultGroup === name))
+                console.warn("vtnc: group \"" + name + "\": o group padrão não pode ser \"autoOpen\"; ignorado.");
         }
     }
 

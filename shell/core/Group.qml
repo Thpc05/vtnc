@@ -6,11 +6,36 @@ Row {
 
     required property var widgets
     required property color foreground
+    // Se um widget que não quer aparecer deixa de ocupar lugar.
+    property bool collapse: true
+    // Duração do deslize quando os widgets mudam de lugar (0 = sem deslize).
+    property int slideDuration: 0
 
-    // Um widget pode ter "wantsKeyboard" (pede o teclado) e o sinal
-    // "closeRequested" (pede para fechar o group). O group só repassa.
+    // Um widget pode ter "wantsKeyboard" (pede o teclado), o sinal
+    // "closeRequested" (pede para fechar o group), "wantsShow" (diz se quer
+    // aparecer) e "slideDuration" (recebe a do group, para deslizar o que tiver
+    // dentro). O group só repassa.
     property bool wantsKeyboard: false
+    property bool wantsShow: false
     signal closeRequested
+
+    // Quem passa a aparecer ou muda de lugar desliza até lá. Sem ida e volta:
+    // a curva não passa do destino.
+    move: Transition {
+        enabled: root.slideDuration > 0
+        NumberAnimation {
+            properties: "x"
+            duration: root.slideDuration
+            easing.type: Easing.OutQuart
+        }
+    }
+
+    function updateShow() {
+        let wants = false;
+        for (let i = 0; i < repeater.count; i++)
+            wants = wants || repeater.itemAt(i)?.wantsShow === true;
+        wantsShow = wants;
+    }
 
     function updateKeyboard() {
         let wants = false;
@@ -29,7 +54,17 @@ Row {
             required property var modelData
             readonly property bool wantsKeyboard: item?.wantsKeyboard === true
 
+            readonly property bool wantsShow: item?.wantsShow === true
+
             onWantsKeyboardChanged: root.updateKeyboard()
+            onWantsShowChanged: root.updateShow()
+            // Quem não tem "wantsShow" aparece sempre.
+            visible: !root.collapse || item?.wantsShow !== false
+
+            onLoaded: {
+                if ("slideDuration" in item)
+                    item.slideDuration = Qt.binding(() => root.slideDuration);
+            }
 
             anchors.verticalCenter: parent?.verticalCenter
 

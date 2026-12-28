@@ -150,6 +150,12 @@ Item {
         HoverHandler {
             id: hover
 
+            // O mouse saiu ou foi coberto: a posição guardada não vale mais.
+            onHoveredChanged: {
+                if (!hovered)
+                    root.pointer = null;
+            }
+
             onPointChanged: {
                 // "enabled": ao ser coberto, o handler ainda pode mandar um evento.
                 if (!hovered || !root.enabled)

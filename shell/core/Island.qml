@@ -12,8 +12,8 @@ Scope {
     required property var island // { name, options, group }
     required property Manager manager
     readonly property var options: island.options
-    // O que o manager manda mostrar: { active, hidden }.
-    readonly property var view: manager.stateOf(island)
+    // O que o manager manda mostrar: { active, current, hidden }.
+    readonly property var view: manager.viewOf(island)
 
     // Ajustes do morph.
     readonly property int duration: Math.round(setting("duration", 350, 5000))
@@ -113,12 +113,13 @@ Scope {
             required property var modelData
             screen: modelData
 
-            property Item activeGroup: null
+            property Item activeGroup: null // o que está na tela
+            property Item currentGroup: null // o dos comandos; difere sob um "autoOpen"
             property Item defaultGroup: null
 
-            // Só o group "active" que pede o teclado o recebe, e o perde assim
-            // que deixa de ser "active".
-            readonly property bool wantsKeyboard: activeGroup !== null && activeGroup.isActive && activeGroup.wantsKeyboard
+            // Só o group "current" que pede o teclado o recebe, e o perde assim
+            // que deixa de ser "current".
+            readonly property bool wantsKeyboard: currentGroup !== null && currentGroup.isCurrent && currentGroup.wantsKeyboard
 
             // Sem binding em "active": o próprio grab o desliga ao cair.
             onWantsKeyboardChanged: syncGrab()
@@ -155,7 +156,7 @@ Scope {
             // remove sozinho quando morre, depois de sumir.
             function sync() {
                 const view = root.view;
-                const alive = [root.manager.defaultEntry(root.island), view.active, ...view.hidden];
+                const alive = [root.manager.defaultEntry(root.island), ...root.manager.autoEntries(root.island), view.active, ...view.hidden];
                 for (const entry of alive) {
                     let found = false;
                     for (let i = 0; i < instances.count; i++)
@@ -236,11 +237,11 @@ Scope {
                 id: grab
                 windows: [window]
                 onCleared: {
-                    const group = window.activeGroup;
+                    const group = window.currentGroup;
                     group.closeRequested();
                     // O grab só termina de cair depois deste sinal. Se outro
                     // group voltou, refaz no próximo ciclo caso ele peça.
-                    if (window.activeGroup !== group)
+                    if (window.currentGroup !== group)
                         Qt.callLater(window.syncGrab);
                 }
             }
@@ -262,6 +263,21 @@ Scope {
                     y: root.recoil * morph.recoil * (root.edges.includes("bottom") - root.edges.includes("top"))
                 }
 
+                // Anteparo: o mouse não alcança um group coberto, nem a parte
+                // dele que passa da pele.
+                MouseArea {
+                    anchors.fill: parent
+                    anchors.margins: -10000
+                    z: 1
+                    visible: root.view.active.id !== root.view.current.id
+                    acceptedButtons: Qt.AllButtons
+                    onWheel: wheel => wheel.accepted = true
+
+                    HoverHandler {
+                        blocking: true
+                    }
+                }
+
                 Repeater {
                     model: instances
 
@@ -272,16 +288,42 @@ Scope {
                         required property string groupName
                         readonly property var description: root.manager.groups[groupName]
                         readonly property bool isActive: root.view.active.id === entryId
-                        readonly property bool isAlive: isActive || entryId === 0 || root.view.hidden.some(entry => entry.id === entryId)
+                        readonly property bool isCurrent: root.view.current.id === entryId
+                        readonly property bool isAuto: entryId < 0
+                        readonly property bool isAlive: isActive || isAuto || entryId === 0 || root.view.hidden.some(entry => entry.id === entryId)
 
                         // Invisible é só transparente: continua medindo e vivo.
                         opacity: 0
-                        enabled: isActive
+                        // O "current" coberto continua recebendo teclas; o mouse
+                        // fica no anteparo, entre ele e o "active".
+                        enabled: isActive || isCurrent
+                        z: isActive ? 2 : 0
+                        // Um "autoOpen" some inteiro, sem tirar widgets do lugar.
+                        collapse: !isAuto
+                        // Só desliza o que está à vista: um group que entra na
+                        // tela já nasce no lugar final.
+                        slideDuration: isActive && opacity > 0 ? root.duration : 0
                         // Fixo na janela, no lugar final: só a pele se mexe no morph.
                         // Centralizar na pele a cada quadro faz o conteúdo tremer.
-                        x: window.rest("left", "right", skin.parent.width, width, root.paddingX) - skin.x
+                        // Quando o group muda de largura, desliza até o novo lugar.
+                        // Anima a posição em relação a uma referência que não muda
+                        // se a janela crescer.
+                        readonly property real reference: root.edges.includes("left") ? 0 : root.edges.includes("right") ? skin.parent.width : skin.parent.width / 2
+                        property real place: window.rest("left", "right", skin.parent.width, width, root.paddingX) - reference
+                        Behavior on place {
+                            enabled: group.slideDuration > 0
+                            NumberAnimation {
+                                duration: group.slideDuration
+                                easing.type: Easing.OutQuart
+                            }
+                        }
+                        x: reference + place - skin.x
                         y: window.rest("top", "bottom", skin.parent.height, height, root.paddingY) - skin.y
                         widgets: description.widgets
+                        onWantsShowChanged: {
+                            if (isAuto)
+                                root.manager.setWanted(root.island, groupName, wantsShow);
+                        }
                         spacing: root.number(description.spacing, 8)
                         foreground: root.options.foreground || "#f2f2f2"
                         onCloseRequested: root.manager.closeFrom(root.island, entryId)
@@ -321,6 +363,10 @@ Scope {
                                 window.activeGroup = group;
                             refresh();
                         }
+                        onIsCurrentChanged: {
+                            if (isCurrent)
+                                window.currentGroup = group;
+                        }
                         onIsAliveChanged: refresh()
 
                         Component.onCompleted: {
@@ -329,6 +375,8 @@ Scope {
                                 window.defaultGroup = group;
                             if (isActive)
                                 window.activeGroup = group;
+                            if (isCurrent)
+                                window.currentGroup = group;
                             // Ao abrir a shell, sem animação.
                             if (morph.ready)
                                 refresh();

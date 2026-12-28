@@ -30,6 +30,13 @@
         { "type": "clock", "format": "dd/MM/yyyy HH:mm" }
       ]
     },
+    "osd": {
+      "homeIsland": "bar",
+      "autoOpen": true,
+      "widgets": [
+        { "type": "osd" }
+      ]
+    },
     "launcher": {
       "homeIsland": "bar",
       "widgets": [
