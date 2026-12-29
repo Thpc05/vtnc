@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import "Theme.js" as Theme
 
-// Botão no visual da janela.
+// Button in the window's style.
 Button {
     id: root
 

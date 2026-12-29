@@ -1,6 +1,6 @@
 .pragma library
-// As cores da janela, todas aqui. Escuras, como a island. Um .js, e não um
-// singleton: um erro aqui não impede a shell de abrir.
+// The window colors, all here. Dark, like the island. A .js, not a singleton: an
+// error here doesn't stop the shell from opening.
 
 var background = "#0e0e10";
 var panel = "#161619";

@@ -2,9 +2,9 @@ import QtQuick
 import QtQuick.Shapes
 import Quickshell.Services.Pipewire
 
-// Como o som está: volume e mudo da saída padrão e aviso de microfone mudo. Só
-// lê o PipeWire. Opções: "showPercent" (porcentagem ao lado do ícone) e
-// "showMic" (aviso de microfone mudo).
+// How the sound is: volume and mute of the default output and a muted microphone
+// warning. Only reads PipeWire. Options: "showPercent" (percentage next to the
+// icon) and "showMic" (muted microphone warning).
 Item {
     id: root
 
@@ -16,23 +16,23 @@ Item {
 
     readonly property PwNode sink: Pipewire.defaultAudioSink
     readonly property PwNode source: Pipewire.defaultAudioSource
-    // Nulos enquanto não há dispositivo ou os valores não chegaram.
-    // Sem nenhuma saída, o PipeWire cria uma falsa, "auto_null".
+    // Null while there is no device or the values haven't arrived.
+    // With no output at all, PipeWire creates a fake one, "auto_null".
     readonly property var output: sink?.name === "auto_null" ? null : reading(sink)
     readonly property var input: showMic ? reading(source) : null
     readonly property bool micMuted: input?.muted === true
 
-    // Lido pelo group que o contém.
+    // Read by the group that contains it.
     readonly property bool wantsShow: output !== null || micMuted
 
     visible: wantsShow
     implicitWidth: row.implicitWidth
-    // A altura de uma linha, igual à do relógio.
+    // The height of one line, same as the clock's.
     implicitHeight: line.implicitHeight
 
-    // "ready" não garante que o volume já chegou (nas placas ele vem do
-    // dispositivo): sem a lista de canais, seria um 0% falso. "audio.volume" já
-    // está na escala do wpctl (1 = 100%).
+    // "ready" doesn't guarantee the volume has arrived (on sound cards it comes
+    // from the device): without the channel list, it would be a false 0%.
+    // "audio.volume" is already on wpctl's scale (1 = 100%).
     function reading(node) {
         if (node === null || !node.ready || node.audio === null || node.audio.volumes.length === 0)
             return null;
@@ -45,13 +45,13 @@ Item {
             return fallback;
         if (typeof value === "boolean")
             return value;
-        console.warn("vtnc: sound: \"" + key + "\" deve ser true ou false, usando " + fallback + ".");
+        console.warn("vtnc: sound: \"" + key + "\" must be true or false, using " + fallback + ".");
         return fallback;
     }
 
-    // Acompanha todas as saídas e entradas, não só as padrão: assim, ao trocar, a
-    // nova já tem os valores e o ícone não some por um instante. Só lê as
-    // propriedades: não cria fluxo nem abre o microfone.
+    // Tracks all outputs and inputs, not just the default ones: this way, on a
+    // switch, the new one already has the values and the icon doesn't vanish for
+    // a moment. Only reads properties: creates no stream and doesn't open the mic.
     PwObjectTracker {
         objects: Pipewire.nodes.values.filter(node => !node.isStream && node.audio !== null)
     }
@@ -63,8 +63,8 @@ Item {
         font.pixelSize: 15
     }
 
-    // Risco de mudo, igual ao de "sem rede". O contorno, na cor oposta à do
-    // texto, o separa do ícone.
+    // Mute slash, same as the "no network" one. The outline, in the color opposite
+    // to the text, separates it from the icon.
     component Slash: Shape {
         id: slash
 
@@ -99,7 +99,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         spacing: 6
 
-        // Alto-falante. Largura fixa: a island não se mexe quando o estado muda.
+        // Speaker. Fixed width: the island doesn't move when the state changes.
         Item {
             id: speaker
 
@@ -112,7 +112,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             visible: root.output !== null
 
-            // Ondas pelos mesmos limites do osd: acima de 0 e a partir de 50%.
+            // Waves with the same limits as the osd: above 0 and from 50% on.
             Shape {
                 anchors.fill: parent
                 opacity: speaker.muted ? 0.4 : 1
@@ -160,13 +160,13 @@ Item {
             text: speaker.percent + "%"
             color: root.foreground
             font.pixelSize: 15
-            // Algarismos de largura igual.
+            // Digits of equal width.
             font.features: ({
                     "tnum": 1
                 })
         }
 
-        // Microfone, só quando mudo.
+        // Microphone, only when muted.
         Item {
             width: 12
             height: 14
@@ -178,7 +178,7 @@ Item {
                 opacity: 0.4
                 preferredRendererType: Shape.CurveRenderer
 
-                // Cápsula.
+                // Capsule.
                 ShapePath {
                     strokeColor: "transparent"
                     fillColor: root.foreground
@@ -187,7 +187,7 @@ Item {
                     }
                 }
 
-                // Suporte, haste e base.
+                // Holder, stem and base.
                 ShapePath {
                     strokeColor: root.foreground
                     strokeWidth: 1.6

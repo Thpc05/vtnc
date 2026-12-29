@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# CLI do vtnc: vtnc <verbo> [nome]
+# vtnc CLI: vtnc <verb> [name]
 set -euo pipefail
 
-# Pasta do projeto, a partir do próprio script (resolve links simbólicos).
+# Project folder, from the script itself (resolves symbolic links).
 root=$(dirname -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")")
 shell_dir="$root/shell"
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/vtnc"
@@ -10,38 +10,38 @@ config_file="$config_dir/vtnc.json"
 
 usage() {
     cat <<'HELP'
-Uso: vtnc <verbo> [nome]
+Usage: vtnc <verb> [name]
 
-Verbos:
-  start   abre a shell
-  stop    fecha a shell
-  open    abre um group na island dele: vtnc open <group>
-  close   fecha um group aberto: vtnc close <group>
-  toggle  abre ou fecha um group: vtnc toggle <group>
-  help    mostra esta ajuda
+Verbs:
+  start   open the shell
+  stop    close the shell
+  open    open a group on its island: vtnc open <group>
+  close   close an open group: vtnc close <group>
+  toggle  open or close a group: vtnc toggle <group>
+  help    show this help
 
-open, close e toggle também aceitam "settings", a janela de settings:
+open, close and toggle also accept "settings", the settings window:
 vtnc toggle settings
 HELP
 }
 
 need_quickshell() {
     command -v quickshell >/dev/null 2>&1 || {
-        echo "vtnc: o Quickshell não foi encontrado." >&2
+        echo "vtnc: Quickshell wasn't found." >&2
         exit 1
     }
 }
 
 is_running() {
-    # "list" sai com 0 mesmo sem instância; só uma instância viva tem "pid" no JSON.
+    # "list" exits 0 even without an instance; only a live one has "pid" in the JSON.
     [[ $(quickshell list -p "$shell_dir" --json 2>/dev/null) == *'"pid"'* ]]
 }
 
-# Um start ou stop por vez: dois ao mesmo tempo abririam duas shells.
+# One start or stop at a time: two at once would open two shells.
 lock() {
     exec 9>"${XDG_RUNTIME_DIR:-/tmp}/vtnc.lock"
     flock -w 10 9 || {
-        echo "vtnc: outro comando ainda está em andamento." >&2
+        echo "vtnc: another command is still running." >&2
         exit 1
     }
 }
@@ -50,57 +50,57 @@ start() {
     need_quickshell
     lock
     if is_running; then
-        echo "O vtnc já está aberto."
+        echo "vtnc is already running."
         return
     fi
     if [[ ! -e $config_file && ! -L $config_file ]]; then
         mkdir -p -- "$config_dir"
         cp -- "$root/config/vtnc.json" "$config_file"
-        echo "Descrição inicial criada em $config_file"
+        echo "Initial description created at $config_file"
     fi
-    # O Quickshell também sai com 0 quando o QML falha ao carregar: confere depois.
-    # "9>&-" impede que a shell aberta segure a trava.
+    # Quickshell also exits 0 when the QML fails to load: check afterwards.
+    # "9>&-" keeps the opened shell from holding the lock.
     if ! output=$(quickshell -p "$shell_dir" --no-duplicate --daemonize 2>&1 9>&-) || ! is_running; then
         printf '%s\n' "$output" >&2
-        echo "vtnc: não foi possível abrir a shell." >&2
+        echo "vtnc: couldn't open the shell." >&2
         exit 1
     fi
-    echo "vtnc aberto. Para ver o registro: quickshell log -p \"$shell_dir\""
+    echo "vtnc started. To see the log: quickshell log -p \"$shell_dir\""
 }
 
 stop() {
     need_quickshell
     lock
     if ! is_running; then
-        echo "O vtnc não está aberto."
+        echo "vtnc isn't running."
         return
     fi
     if ! output=$(quickshell kill -p "$shell_dir" 2>&1); then
         printf '%s\n' "$output" >&2
-        echo "vtnc: não foi possível fechar a shell." >&2
+        echo "vtnc: couldn't close the shell." >&2
         exit 1
     fi
     for _ in {1..50}; do
         is_running || {
-            echo "vtnc fechado."
+            echo "vtnc stopped."
             return
         }
         sleep 0.1
     done
-    echo "vtnc: a shell não fechou." >&2
+    echo "vtnc: the shell didn't close." >&2
     exit 1
 }
 
-# Manda open, close ou toggle para a shell aberta desta pasta.
+# Sends open, close or toggle to this folder's running shell.
 send() {
     need_quickshell
     if ! is_running; then
-        echo "vtnc: a shell não está aberta. Abra com: vtnc start" >&2
+        echo "vtnc: the shell isn't running. Start it with: vtnc start" >&2
         exit 1
     fi
-    # A shell responde "ok" ou a mensagem de erro.
+    # The shell answers "ok" or the error message.
     if ! output=$(quickshell ipc -p "$shell_dir" call vtnc "$1" "$2") || [[ -z $output ]]; then
-        echo "vtnc: não foi possível falar com a shell." >&2
+        echo "vtnc: couldn't talk to the shell." >&2
         exit 1
     fi
     if [[ $output != ok ]]; then
@@ -118,7 +118,7 @@ case "${1:-}" in
         "$1"
         ;;
     open | close | toggle)
-        # Um nome começado por "-" viraria opção do quickshell.
+        # A name starting with "-" would become a quickshell option.
         if (($# != 2)) || [[ -z $2 || $2 == -* ]]; then
             usage >&2
             exit 2

@@ -1,2 +1,2 @@
--- Seu espaço: o que estiver aqui, ou em outros arquivos desta pasta chamados por
--- este, carrega depois do vtnc. O vtnc nunca escreve nesta pasta.
+-- Your space: what is here, or in other files of this folder loaded by this one,
+-- loads after vtnc. vtnc never writes to this folder.

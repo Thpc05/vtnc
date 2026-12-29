@@ -19,7 +19,7 @@ ShellRoot {
     }
 
     Variants {
-        // Por nome: a island que continua na descrição não é recriada.
+        // By name: an island that stays in the description isn't recreated.
         model: groupManager.islands.map(island => island.name)
 
         Island {

@@ -3,29 +3,29 @@ import Quickshell
 import Quickshell.Io
 import "Values.js" as Values
 
-// O vtnc.json visto pela janela: lê, acompanha edições de fora e grava. Só muda
-// a chave pedida, sempre sobre o conteúdo atual do arquivo.
+// The vtnc.json as the window sees it: reads, follows outside edits and writes.
+// Only changes the requested key, always on top of the file's current content.
 Scope {
     id: root
 
     required property string path
 
-    property var data: null // a última versão boa, com o que falta gravar
-    property string error: "" // arquivo ausente ou com erro: nada é gravado
+    property var data: null // the last good version, with what is left to write
+    property string error: "" // file missing or broken: nothing is written
     property string saveError: ""
     readonly property bool canUndo: error === "" && original !== "" && (pending.length > 0 || goodText !== original)
 
-    property string original: "" // para onde o "desfazer" volta
-    property string goodText: "" // o último conteúdo bom do arquivo
-    property var fileData: null // goodText já lido
+    property string original: "" // where "undo" goes back to
+    property string goodText: "" // the last good content of the file
+    property var fileData: null // goodText already parsed
     property var pending: [] // [{ id, anchor, widgetType, key, value, fallback }]
     property bool writeFailed: false
-    // Uma edição de fora passou a valer; "data" ainda é a anterior.
+    // An outside edit took effect; "data" is still the previous one.
     signal replaced(var before, var after)
 
-    // Leituras e gravações na hora: a gravação sempre parte do que está no
-    // disco, e a última termina antes de a janela sumir. "atomicWrites" troca o
-    // arquivo de uma vez e, num link, troca o destino e mantém o link.
+    // Reads and writes right away: writing always starts from what is on disk, and
+    // the last one ends before the window goes away. "atomicWrites" swaps the file
+    // at once and, for a link, swaps the target and keeps the link.
     FileView {
         id: file
         path: root.path
@@ -38,7 +38,7 @@ Scope {
         onSaveFailed: root.writeFailed = true
     }
 
-    // A pasta cobre um link trocado ou a pasta recriada, como na Description.
+    // The folder covers a swapped link or a recreated folder, as in Description.
     FileView {
         path: root.path.substring(0, root.path.lastIndexOf("/"))
         preload: false
@@ -53,17 +53,17 @@ Scope {
         onTriggered: root.sync()
     }
 
-    // Junta as mudanças de um controle arrastado ou de uma digitação.
+    // Merges the changes of a dragged control or of typing.
     Timer {
         id: save
         onTriggered: root.flush()
     }
 
     Component.onCompleted: sync()
-    // A janela fechou antes de o tempo acabar: grava o que falta.
+    // The window closed before the time was up: writes what is left.
     Component.onDestruction: flush()
 
-    // Lê o arquivo. Um texto bom diferente do último só pode ter vindo de fora.
+    // Reads the file. A good text different from the last can only come from outside.
     function sync() {
         file.reload();
         const text = file.text();
@@ -71,14 +71,14 @@ Scope {
         try {
             parsed = JSON.parse(text);
         } catch (failure) {
-            error = text ? "JSON inválido: " + failure.message : "O arquivo está ausente ou vazio.";
+            error = text ? "Invalid JSON: " + failure.message : "The file is missing or empty.";
             return;
         }
         if (!Values.isObject(parsed) || !Values.isObject(parsed.islands) || !Values.isObject(parsed.groups)) {
-            error = "A descrição precisa dos objetos \"islands\" e \"groups\".";
+            error = "The description needs the \"islands\" and \"groups\" objects.";
             return;
         }
-        // Corrigido: o aviso da mudança perdida já não serve.
+        // Fixed: the notice about the lost change no longer applies.
         if (error !== "")
             saveError = "";
         error = "";
@@ -93,16 +93,16 @@ Scope {
             const kept = pending.filter(patch => patch.widgetType === "" || samePlace(before, parsed, patch.anchor));
             if (kept.length < pending.length) {
                 pending = kept;
-                saveError = "A mudança em andamento foi descartada: a lista de widgets do group mudou no arquivo.";
+                saveError = "The change in progress was dropped: the group's widget list changed in the file.";
             }
             replaced(before, parsed);
         }
         refresh();
     }
 
-    // Se o widget em "anchor" (["groups", nome, "widgets", posição]) com certeza
-    // ainda é o mesmo: nada mudou até ele, ou os tipos seguem nos mesmos lugares
-    // e ele está igual ou foi o único do seu tipo a mudar.
+    // Whether the widget at "anchor" (["groups", name, "widgets", position]) is
+    // surely still the same: nothing changed up to it, or the types stay in the
+    // same places and it is equal or was the only one of its type to change.
     function samePlace(before, after, anchor) {
         const position = anchor[3];
         const old = before.groups[anchor[1]]?.widgets;
@@ -116,8 +116,8 @@ Scope {
             && (same(position) || old.every((widget, i) => i === position || widget?.type !== old[position]?.type || same(i)));
     }
 
-    // O objeto em "anchor" (ex.: ["groups", "clock", "widgets", 1]), ou null. O
-    // tipo confere que o widget naquela posição ainda é o mesmo.
+    // The object at "anchor" (e.g. ["groups", "clock", "widgets", 1]), or null. The
+    // type checks that the widget at that position is still the same.
     function locate(object, anchor, widgetType) {
         for (const part of anchor) {
             if (typeof object !== "object" || object === null || !Object.prototype.hasOwnProperty.call(object, part))
@@ -129,8 +129,8 @@ Scope {
         return object;
     }
 
-    // Aplica uma mudança; devolve se algo mudou. Uma opção ausente só entra no
-    // arquivo se o valor for diferente do padrão.
+    // Applies a change; returns whether anything changed. A missing option only
+    // goes into the file if the value differs from the default.
     function apply(target, patch) {
         const object = locate(target, patch.anchor, patch.widgetType);
         if (!object)
@@ -168,8 +168,8 @@ Scope {
         return JSON.stringify([anchor, key]);
     }
 
-    // "delay": 0 grava já; senão espera. A digitação recomeça a contagem; o
-    // arraste não, para a tela acompanhar.
+    // "delay": 0 writes now; otherwise waits. Typing restarts the count; dragging
+    // doesn't, so the screen keeps up.
     function set(anchor, widgetType, key, value, fallback, delay, typing) {
         if (error !== "")
             return;
@@ -185,7 +185,7 @@ Scope {
         }
     }
 
-    // Desiste de uma mudança ainda não gravada (o texto ficou inválido).
+    // Gives up on a change not yet written (the text became invalid).
     function cancel(anchor, key) {
         const id = patchId(anchor, key);
         if (pending.some(patch => patch.id === id)) {
@@ -202,7 +202,7 @@ Scope {
         const patches = pending;
         pending = [];
         if (error !== "") {
-            saveError = "A última mudança não foi gravada.";
+            saveError = "The last change wasn't saved.";
             refresh();
             return;
         }
@@ -218,9 +218,9 @@ Scope {
 
     function write(text, parsed) {
         writeFailed = false;
-        file.setText(text); // bloqueia: a falha já é conhecida na linha seguinte
+        file.setText(text); // blocks: the failure is known by the next line
         if (writeFailed) {
-            saveError = "Não foi possível gravar o arquivo. Verifique a permissão dele e da pasta.";
+            saveError = "Couldn't write the file. Check its permissions and the folder's.";
         } else {
             saveError = "";
             goodText = text;
@@ -232,7 +232,7 @@ Scope {
     function undo() {
         save.stop();
         pending = [];
-        // Uma edição de fora ainda não vista passa a ser a referência.
+        // An outside edit not seen yet becomes the reference.
         sync();
         if (error === "" && goodText !== original)
             write(original, JSON.parse(original));

@@ -2,29 +2,29 @@ import QtQuick
 import Quickshell
 import Quickshell.Widgets
 
-// Busca e abre aplicativos. Opção: "terminal", que roda os aplicativos de
-// terminal (ex.: "kitty" ou ["alacritty", "-e"]).
+// Searches and opens apps. Option: "terminal", which runs terminal apps
+// (e.g. "kitty" or ["alacritty", "-e"]).
 Item {
     id: root
 
     required property var options
     required property color foreground
 
-    // Pedidos ao group que o contém.
+    // Requests to the group that contains it.
     readonly property bool wantsKeyboard: true
     signal closeRequested
 
     readonly property int rowHeight: 40
     readonly property int visibleRows: 6
 
-    // Os aplicativos de menu (o Quickshell já tira NoDisplay e Hidden), em
-    // ordem alfabética, com o nome pronto para comparar.
+    // The menu apps (Quickshell already drops NoDisplay and Hidden), in
+    // alphabetical order, with the name ready to compare.
     readonly property var apps: DesktopEntries.applications.values
         .filter(entry => entry.command.length > 0)
         .map(entry => ({ key: root.fold(entry.name), entry: entry }))
         .sort((a, b) => a.key.localeCompare(b.key))
 
-    // Os que começam com o texto e depois os que só o contêm.
+    // Those starting with the text, then those only containing it.
     readonly property var results: {
         const query = fold(input.text);
         const starts = apps.filter(app => app.key.startsWith(query));
@@ -33,15 +33,15 @@ Item {
     }
 
     property int selected: 0
-    // Última posição do mouse na janela; nula até o primeiro evento.
+    // Last mouse position in the window; null until the first event.
     property var pointer: null
 
-    // Tamanho fixo: não muda com o número de resultados.
+    // Fixed size: doesn't change with the number of results.
     implicitWidth: 388
     implicitHeight: field.height + 8 + visibleRows * rowHeight
 
-    // Ao deixar de ser "active", esquece o mouse: a posição guardada não vale
-    // para quando o group voltar.
+    // When it stops being "active", forgets the mouse: the stored position won't
+    // apply when the group comes back.
     onEnabledChanged: {
         if (!enabled)
             pointer = null;
@@ -52,7 +52,7 @@ Item {
         list.positionViewAtBeginning();
     }
 
-    // Minúsculas e sem acentos.
+    // Lowercase and without accents.
     function fold(text) {
         return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     }
@@ -66,14 +66,14 @@ Item {
         const terminal = options.terminal;
         if (typeof terminal === "string" && terminal !== "")
             return [terminal];
-        // Uma lista do JSON chega aqui como lista do Qt, que Array.isArray recusa.
+        // A JSON list gets here as a Qt list, which Array.isArray rejects.
         const parts = [];
         for (let i = 0; typeof terminal === "object" && i < (terminal?.length ?? 0); i++)
             parts.push(terminal[i]);
         if (parts.length > 0 && parts.every(part => typeof part === "string"))
             return parts;
         if (terminal !== undefined)
-            console.warn("vtnc: launcher: \"terminal\" deve ser um texto ou uma lista de textos, usando \"kitty\".");
+            console.warn("vtnc: launcher: \"terminal\" must be a text or a list of texts, using \"kitty\".");
         return ["kitty"];
     }
 
@@ -81,7 +81,7 @@ Item {
         const entry = results[index];
         if (!entry)
             return;
-        // execDetached: o aplicativo continua aberto quando o vtnc fecha.
+        // execDetached: the app stays open when vtnc closes.
         Quickshell.execDetached({
             command: (entry.runInTerminal ? terminalCommand() : []).concat([...entry.command]),
             workingDirectory: entry.workingDirectory || Quickshell.env("HOME")
@@ -110,7 +110,7 @@ Item {
             selectedTextColor: root.foreground
             font.pixelSize: 15
 
-            // O foco volta quando um group invisible é mostrado de novo.
+            // Focus comes back when an invisible group is shown again.
             Component.onCompleted: forceActiveFocus()
             onEnabledChanged: {
                 if (enabled)
@@ -127,7 +127,7 @@ Item {
                 anchors.fill: parent
                 verticalAlignment: Text.AlignVCenter
                 visible: input.text === "" && input.preeditText === ""
-                text: "Buscar aplicativos"
+                text: "Search apps"
                 color: Qt.alpha(root.foreground, 0.5)
                 font: input.font
             }
@@ -145,19 +145,19 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         model: root.results
 
-        // Só o movimento do mouse escolhe: uma lista que aparece ou rola
-        // debaixo de um mouse parado mantém a posição na janela.
+        // Only mouse movement selects: a list that shows up or scrolls under a
+        // still mouse keeps the position in the window.
         HoverHandler {
             id: hover
 
-            // O mouse saiu ou foi coberto: a posição guardada não vale mais.
+            // The mouse left or was covered: the stored position no longer counts.
             onHoveredChanged: {
                 if (!hovered)
                     root.pointer = null;
             }
 
             onPointChanged: {
-                // "enabled": ao ser coberto, o handler ainda pode mandar um evento.
+                // "enabled": when covered, the handler may still send an event.
                 if (!hovered || !root.enabled)
                     return;
                 const at = point.scenePosition;
@@ -165,7 +165,7 @@ Item {
                 root.pointer = Qt.point(at.x, at.y);
                 if (!last || (last.x === at.x && last.y === at.y))
                     return;
-                // Da cena para o conteúdo, onde quer que o Qt ponha o handler.
+                // From scene to content, wherever Qt puts the handler.
                 const inContent = list.contentItem.mapFromItem(null, at.x, at.y);
                 const index = list.indexAt(inContent.x, inContent.y);
                 if (index >= 0)
@@ -198,7 +198,7 @@ Item {
                 asynchronous: true
             }
 
-            // Sem ícone: um quadrado com a inicial.
+            // No icon: a square with the initial.
             Rectangle {
                 anchors.fill: image
                 visible: row.iconSource === "" || image.status === Image.Error
@@ -236,7 +236,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             y: 10
             visible: root.results.length === 0
-            text: "Nenhum aplicativo encontrado"
+            text: "No apps found"
             color: Qt.alpha(root.foreground, 0.6)
             font.pixelSize: 15
         }

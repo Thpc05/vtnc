@@ -1,11 +1,11 @@
 import QtQuick
 import QtQuick.Shapes
-// Com apelido: o singleton do módulo tem o mesmo nome deste arquivo.
+// Aliased: the module's singleton has the same name as this file.
 import Quickshell.Bluetooth as Bt
 
-// Ícone do bluetooth e bateria do aparelho conectado. Só lê o BlueZ. Opções:
-// "showIdle" (mostra também sem aparelho ou desligado), "showBattery"
-// (porcentagem do aparelho) e "lowAt" (vermelho neste nível ou abaixo, de 0 a 100).
+// Bluetooth icon and battery of the connected device. Only reads BlueZ. Options:
+// "showIdle" (also shows with no device or when off), "showBattery" (the
+// device's percentage) and "lowAt" (red at this level or below, from 0 to 100).
 Item {
     id: root
 
@@ -16,21 +16,21 @@ Item {
     readonly property bool showBattery: flag("showBattery", true)
     readonly property int lowAt: threshold("lowAt", 20)
 
-    // Sem BlueZ, ou antes de os dados chegarem, não há adaptador.
+    // Without BlueZ, or before the data arrives, there is no adapter.
     readonly property var adapters: Bt.Bluetooth.adapters.values
-    // Todos os adaptadores: o aparelho pode estar no que não é o padrão. A
-    // lista do módulo inclui os aparelhos só conhecidos ou pareados.
+    // All adapters: the device may be on one that isn't the default. The module's
+    // list includes devices only known or paired.
     readonly property var devices: Bt.Bluetooth.devices.values
     readonly property var connectedDevices: devices.filter(d => d.connected)
     readonly property bool connected: connectedDevices.length > 0
     readonly property bool connecting: !connected && devices.some(d => d.state === Bt.BluetoothDeviceState.Connecting)
-    // "enabled" é falso também com o adaptador bloqueado. O "state", que separa
-    // os dois casos, é experimental no BlueZ e não faz falta aqui.
+    // "enabled" is false also with the adapter blocked. "state", which tells the
+    // two cases apart, is experimental in BlueZ and isn't needed here.
     readonly property bool off: !connected && !connecting && !adapters.some(a => a.enabled)
 
-    // A menor entre os conectados que informam; -1 se nenhum informa. O
-    // Quickshell entrega de 0 a 1, e o inteiro da tela é o que se compara. Zero é
-    // "ainda não informou": a bateria pode surgir antes do valor dela.
+    // The lowest among the connected ones that report; -1 if none does. Quickshell
+    // gives 0 to 1, and the integer on screen is what gets compared. Zero is "not
+    // reported yet": the battery may appear before its value.
     readonly property int percent: connectedDevices.reduce((lowest, d) => {
         if (!d.batteryAvailable || d.battery <= 0)
             return lowest;
@@ -38,16 +38,16 @@ Item {
         return lowest < 0 || value < lowest ? value : lowest;
     }, -1)
 
-    // Lido pelo group que o contém.
+    // Read by the group that contains it.
     readonly property bool wantsShow: adapters.length > 0 && (connected || connecting || showIdle)
 
-    // Legível tanto em fundo preto quanto em fundo claro.
+    // Readable on both black and light backgrounds.
     readonly property color lowColor: "#e03131"
 
-    // Num group "autoOpen", que não tira widgets do lugar, só o desenho some.
+    // In an "autoOpen" group, which doesn't move widgets around, only the drawing goes away.
     visible: wantsShow
     implicitWidth: icon.width + (label.visible ? 6 + label.implicitWidth : 0)
-    // A altura de uma linha, igual à do relógio.
+    // The height of one line, same as the clock's.
     implicitHeight: label.implicitHeight
 
     function flag(key, fallback) {
@@ -56,7 +56,7 @@ Item {
             return fallback;
         if (typeof value === "boolean")
             return value;
-        console.warn("vtnc: bluetooth: \"" + key + "\" deve ser true ou false, usando " + fallback + ".");
+        console.warn("vtnc: bluetooth: \"" + key + "\" must be true or false, using " + fallback + ".");
         return fallback;
     }
 
@@ -66,11 +66,11 @@ Item {
             return fallback;
         if (Number.isFinite(value) && value >= 0 && value <= 100)
             return value;
-        console.warn("vtnc: bluetooth: \"" + key + "\" deve ser um número de 0 a 100, usando " + fallback + ".");
+        console.warn("vtnc: bluetooth: \"" + key + "\" must be a number from 0 to 100, using " + fallback + ".");
         return fallback;
     }
 
-    // Largura fixa: a island não se mexe quando o estado muda.
+    // Fixed width: the island doesn't move when the state changes.
     Item {
         id: icon
 
@@ -78,7 +78,7 @@ Item {
         height: 14
         anchors.verticalCenter: parent.verticalCenter
 
-        // A runa.
+        // The rune.
         Shape {
             anchors.fill: parent
             opacity: root.connected ? 1 : 0.4
@@ -96,8 +96,8 @@ Item {
             }
         }
 
-        // Risco de desligado, igual ao dos outros ícones. O contorno, na cor
-        // oposta à do texto, o separa da runa.
+        // "Off" slash, same as the other icons'. The outline, in the color
+        // opposite to the text, separates it from the rune.
         Shape {
             anchors.fill: parent
             visible: root.off

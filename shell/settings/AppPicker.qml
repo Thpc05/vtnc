@@ -3,11 +3,11 @@ import QtQuick.Controls.Basic
 import Quickshell
 import "Theme.js" as Theme
 
-// Busca e escolhe um dos aplicativos instalados.
+// Searches and picks one of the installed apps.
 Column {
     id: root
 
-    required property string current // o id do escolhido
+    required property string current // the chosen one's id
     signal picked(var entry)
 
     readonly property var apps: DesktopEntries.applications.values
@@ -17,7 +17,7 @@ Column {
 
     spacing: 6
 
-    // Minúsculas e sem acentos.
+    // Lowercase and without accents.
     function fold(text) {
         return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     }
@@ -29,13 +29,13 @@ Column {
         implicitHeight: 32
         activeFocusOnTab: true
         selectByMouse: true
-        placeholderText: "Buscar aplicativo"
+        placeholderText: "Search app"
         placeholderTextColor: Theme.dim
         color: Theme.text
         font.pixelSize: 14
         Keys.onDownPressed: view.forceActiveFocus()
         onAccepted: {
-            // Sem nada digitado não há o que escolher.
+            // With nothing typed there is nothing to pick.
             if (search.text.trim() !== "" && root.results.length > 0)
                 root.picked(root.results[0]);
         }
@@ -105,7 +105,7 @@ Column {
             x: 10
             y: 6
             visible: root.results.length === 0
-            text: "Nenhum aplicativo encontrado"
+            text: "No apps found"
             color: Theme.dim
             font.pixelSize: 13
         }

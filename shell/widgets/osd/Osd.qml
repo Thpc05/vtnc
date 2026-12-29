@@ -4,24 +4,24 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
 
-// Mostra o volume ou o brilho, o que mudou por último, por 1,5 s. Fora disso não
-// quer aparecer ("wantsShow"), mas continua atento. Sem opções.
+// Shows the volume or the brightness, whichever changed last, for 1.5 s. The rest
+// of the time it doesn't want to show ("wantsShow"), but keeps watching. No options.
 Item {
     id: root
 
     required property var options
     required property color foreground
 
-    // Lido pelo group que o contém. Não segue "hide.running": "restart()" o
-    // desliga e liga, e o group fecharia e reabriria a cada mudança.
+    // Read by the group that contains it. It doesn't follow "hide.running":
+    // "restart()" turns it off and on, and the group would close and reopen on each change.
     property bool wantsShow: false
 
-    property string kind: "volume" // "volume" ou "brightness"
-    property real level: 0 // 0 a 1; acima disso a barra só fica cheia
+    property string kind: "volume" // "volume" or "brightness"
+    property real level: 0 // 0 to 1; above that the bar just stays full
     property bool muted: false
 
     implicitWidth: 128
-    // A altura de uma linha, igual à do relógio.
+    // The height of one line, same as the clock's.
     implicitHeight: line.implicitHeight
 
     function show(kind, level, muted) {
@@ -38,18 +38,18 @@ Item {
         onTriggered: root.wantsShow = false
     }
 
-    // Volume da saída padrão.
+    // Volume of the default output.
 
     readonly property PwNode sink: Pipewire.defaultAudioSink
-    // Nulo enquanto os valores não valem. "audio.volume" já está na escala do
-    // wpctl (1 = 100%).
+    // Null while the values aren't valid. "audio.volume" is already on wpctl's
+    // scale (1 = 100%).
     readonly property var volume: sink !== null && sink.ready && sink.audio !== null
         ? ({ sink: sink.id, percent: Math.round(sink.audio.volume * 100), muted: sink.audio.muted })
         : null
     property var lastVolume: null
 
-    // Só avisa quando a mesma saída muda: a primeira leitura e a troca de saída
-    // apenas guardam o valor.
+    // Only shows when the same output changes: the first read and an output switch
+    // just store the value.
     onVolumeChanged: {
         const last = lastVolume;
         lastVolume = volume;
@@ -61,8 +61,8 @@ Item {
         objects: [root.sink]
     }
 
-    // Brilho: cada dispositivo de /sys/class/backlight. O kernel avisa as mudanças
-    // (de qualquer programa ou do próprio aparelho) por um evento do udev.
+    // Brightness: each device in /sys/class/backlight. The kernel reports changes
+    // (from any program or the device itself) through a udev event.
 
     readonly property string backlightPath: "/sys/class/backlight"
     property var backlights: []
@@ -112,12 +112,12 @@ Item {
         }
     }
 
-    // Sem dispositivo de brilho, nem começa.
+    // Without a brightness device, it doesn't even start.
     Process {
         running: root.backlights.length > 0
         command: ["udevadm", "monitor", "--udev", "--subsystem-match=backlight"]
         stdout: SplitParser {
-            // "UDEV  [123.456] change   /devices/.../<nome> (backlight)"
+            // "UDEV  [123.456] change   /devices/.../<name> (backlight)"
             onRead: line => {
                 const match = line.match(/\/([^\/\s]+)\s+\(backlight\)$/);
                 for (let i = 0; match && i < devices.count; i++) {
@@ -126,10 +126,10 @@ Item {
                 }
             }
         }
-        onExited: code => console.warn("vtnc: osd: o aviso de brilho parou (udevadm saiu com " + code + ").")
+        onExited: code => console.warn("vtnc: osd: brightness watching stopped (udevadm exited with " + code + ").")
     }
 
-    // Desenho.
+    // Drawing.
 
     Text {
         id: line
@@ -145,7 +145,7 @@ Item {
         height: 16
         anchors.verticalCenter: parent.verticalCenter
 
-        // Alto-falante, com uma ou duas ondas, ou um "x" quando mudo.
+        // Speaker, with one or two waves, or an "x" when muted.
         Shape {
             anchors.fill: parent
             visible: root.kind === "volume"
@@ -173,7 +173,7 @@ Item {
             }
         }
 
-        // Sol.
+        // Sun.
         Item {
             anchors.fill: parent
             visible: root.kind === "brightness"
@@ -224,7 +224,7 @@ Item {
             radius: parent.radius
             color: Qt.alpha(root.foreground, root.muted && root.kind === "volume" ? 0.35 : 1)
 
-            // Ao aparecer, a barra já nasce no valor.
+            // When it shows up, the bar is born already at the value.
             Behavior on width {
                 enabled: root.wantsShow
                 NumberAnimation {

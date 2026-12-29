@@ -1,26 +1,26 @@
 import QtQuick
 
-// Animação cega do tamanho: segue o alvo, partindo sempre do tamanho atual.
-// Não sabe o que há dentro nem por que o alvo mudou.
+// Blind size animation: follows the target, always starting from the current size.
+// Doesn't know what is inside or why the target changed.
 QtObject {
     id: root
 
     required property real targetWidth
     required property real targetHeight
-    required property int duration // ms; 0 = sem animação
-    required property real bounce // overshoot de Easing.OutBack; 0 = sem bounce
+    required property int duration // ms; 0 = no animation
+    required property real bounce // overshoot of Easing.OutBack; 0 = no bounce
 
-    // Tamanho a desenhar agora.
+    // Size to draw now.
     property real width: targetWidth
     property real height: targetHeight
 
-    // Impulsos no sentido do morph, um por eixo: vão de 0 até no máximo 1 (ao
-    // encolher) ou -1 (ao crescer) e voltam. Quem desenha decide a direção e
-    // quantos pixels valem.
+    // Impulses in the morph's direction, one per axis: they go from 0 to at most 1
+    // (when shrinking) or -1 (when growing) and come back. Whoever draws decides
+    // the direction and how many pixels they are worth.
     readonly property real recoilX: horizontal.value
     readonly property real recoilY: vertical.value
 
-    // Parte do tamanho na tela, que pode estar no meio de outro morph.
+    // Starts from the size on screen, which may be in the middle of another morph.
     onTargetWidthChanged: {
         if (ready && duration > 0)
             horizontal.push(width, targetWidth);
@@ -30,7 +30,7 @@ QtObject {
             vertical.push(height, targetHeight);
     }
 
-    // O primeiro tamanho aparece direto, sem animação.
+    // The first size shows up directly, without animation.
     property bool ready: false
 
     Behavior on width {
@@ -61,11 +61,11 @@ QtObject {
     component Impulse: SequentialAnimation {
         id: impulse
 
-        required property int time // ms, ida e volta
+        required property int time // ms, there and back
         property real value: 0
 
-        // Distância, em px, a partir da qual o impulso é inteiro. Abaixo dela,
-        // ele é proporcional.
+        // Distance, in px, from which the impulse is full. Below it, it is
+        // proportional.
         readonly property int fullDistance: 200
 
         function push(from, to) {
@@ -73,7 +73,7 @@ QtObject {
             restart();
         }
 
-        // O pico coincide com a chegada ao tamanho alvo, na metade do morph.
+        // The peak matches the arrival at the target size, halfway through the morph.
         NumberAnimation {
             id: rise
             target: impulse

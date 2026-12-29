@@ -3,31 +3,31 @@ import QtQuick.Controls.Basic
 import "Keybinds.js" as Keybinds
 import "Theme.js" as Theme
 
-// A lista de atalhos (index -1) ou um atalho. Só mostra e pede: quem grava é o
-// KeybindStore.
+// The keybind list (index -1) or one keybind. Only shows and asks: the one that
+// writes is KeybindStore.
 Flickable {
     id: root
 
-    required property var store // o KeybindStore
+    required property var store // the KeybindStore
     required property int index
-    required property var groups // nomes dos groups que os comandos abrem
-    signal picked(int index) // -1: a lista
+    required property var groups // names of the groups that commands open
+    signal picked(int index) // -1: the list
 
     readonly property int margin: width < 500 ? 14 : 24
     readonly property bool wide: width - 2 * margin >= 560
-    // Em texto: os controles só mudam se o atalho mudar.
+    // As text: controls only change if the keybind changes.
     readonly property string entryText: index >= 0 && index < store.list.length ? JSON.stringify(store.list[index]) : ""
     readonly property var entry: entryText !== "" ? JSON.parse(entryText) : null
     readonly property var action: Keybinds.isObject(entry?.action) ? entry.action : ({})
-    property var proposal: null // tecla capturada que espera confirmação
-    property var draft: null // texto digitado ainda não gravado: { index, seen, key, value }
-    // O tipo escolhido na tela; só vai para o arquivo junto com a ação.
+    property var proposal: null // captured key awaiting confirmation
+    property var draft: null // typed text not yet saved: { index, seen, key, value }
+    // The type chosen on screen; only goes into the file along with the action.
     property var chosen: null // { entry, type }
-    // Só de "entryText" e "chosen": um tipo de passagem refaria o campo em uso.
+    // Only from "entryText" and "chosen": a passing type would rebuild the field in use.
     readonly property string type: chosen && chosen.entry === entryText ? chosen.type
         : (entryText !== "" ? JSON.parse(entryText)?.action?.type : undefined) ?? "app"
 
-    // A integração pode ter sido copiada depois de a janela abrir.
+    // The integration may have been copied after the window opened.
     Component.onCompleted: store.check()
 
     contentWidth: width
@@ -50,7 +50,7 @@ Flickable {
         return Keybinds.isObject(next) ? next : ({});
     }
 
-    // Muda a ação; o que ela tiver de desconhecido fica.
+    // Changes the action; whatever unknown it has stays.
     function setAction(changes) {
         const next = copy();
         next.action = Object.assign({}, action, changes);
@@ -59,13 +59,13 @@ Flickable {
 
     function setKey(mods, key) {
         const next = copy();
-        next.mods = Keybinds.combo({ mods: mods, key: key }).mods; // em ordem
+        next.mods = Keybinds.combo({ mods: mods, key: key }).mods; // in order
         next.key = key;
         proposal = null;
         store.change(index, entryText, next);
     }
 
-    // A tecla capturada: grava, ou avisa antes se já está em uso.
+    // The captured key: saves, or warns first if it is already in use.
     function capture(mods, key) {
         const next = { mods: mods, key: key };
         const found = Keybinds.combo(next);
@@ -78,18 +78,18 @@ Flickable {
         }
         const warnings = [];
         for (const other of store.repeated(next, index))
-            warnings.push("Já é a tecla do atalho \"" + Keybinds.describe(other.action) + "\": os dois vão disparar juntos.");
+            warnings.push("Already the key of the keybind \"" + Keybinds.describe(other.action) + "\": both will fire together.");
         if (store.others(found).length > 0)
-            warnings.push("Já está em uso no Hyprland: o vtnc vai ficar no lugar. " + (store.outdated
-                ? "Se o atalho for do seu custom, os dois vão disparar, porque a integração está desatualizada."
-                : "Se o atalho for do seu custom, é ele que continua valendo."));
+            warnings.push("Already in use in Hyprland: vtnc will take its place. " + (store.outdated
+                ? "If the keybind is from your custom, both will fire, because the integration is outdated."
+                : "If the keybind is from your custom, it is the one that stays."));
         if (warnings.length > 0)
             proposal = { mods: mods, key: key, label: Keybinds.label(next), warnings: warnings };
         else
             setKey(mods, key);
     }
 
-    // Grava o que foi digitado e ainda espera Enter.
+    // Saves what was typed and still waits for Enter.
     function commit() {
         const waiting = draft;
         draft = null;
@@ -107,7 +107,7 @@ Flickable {
 
     function pickApp(app) {
         const changes = { type: "app", id: app.id, name: app.name, command: [...app.command], directory: app.workingDirectory };
-        // Um app de terminal precisa de um: o mesmo padrão do lançador.
+        // A terminal app needs one: the same default as the launcher.
         changes.terminal = app.runInTerminal ? action.terminal || "kitty" : "";
         setAction(changes);
     }
@@ -157,7 +157,7 @@ Flickable {
             text: {
                 const lines = [];
                 if (root.store.error !== "")
-                    lines.push("keybinds.json com problema, nada é gravado até ser corrigido. " + root.store.error);
+                    lines.push("keybinds.json has a problem, nothing is saved until it is fixed. " + root.store.error);
                 if (root.store.saveError !== "")
                     lines.push(root.store.saveError);
                 if (root.store.applyError !== "")
@@ -165,11 +165,11 @@ Flickable {
                 if (root.store.copyNotice !== "")
                     lines.push(root.store.copyNotice);
                 if (root.store.outdated)
-                    lines.push("A integração está desatualizada (~/.config/hypr/vtnc/hyprland.lua): o seu custom ainda não vence, e um atalho dele na mesma tecla dispara junto. Copie de novo o hypr/hyprland.lua do vtnc.");
+                    lines.push("The integration is outdated (~/.config/hypr/vtnc/hyprland.lua): your custom doesn't win yet, and a keybind of yours on the same key fires too. Copy vtnc's hypr/hyprland.lua again.");
                 if (!root.store.installed)
-                    lines.push("A integração com o Hyprland não está instalada (~/.config/hypr/vtnc/): a lista é salva, mas os atalhos não valem.");
+                    lines.push("The Hyprland integration isn't installed (~/.config/hypr/vtnc/): the list is saved, but the keybinds don't work.");
                 else if (root.store.binds === null)
-                    lines.push("Não foi possível perguntar ao Hyprland quais teclas estão em uso.");
+                    lines.push("Couldn't ask Hyprland which keys are in use.");
                 return lines.join("\n");
             }
             textFormat: Text.PlainText
@@ -185,18 +185,18 @@ Flickable {
 
             Text {
                 width: parent.width
-                text: "O Hyprland ainda não está com esta lista."
+                text: "Hyprland doesn't have this list yet."
                 wrapMode: Text.Wrap
                 color: Theme.error
                 font.pixelSize: 13
             }
             ActionButton {
-                text: "Aplicar agora"
+                text: "Apply now"
                 onClicked: root.store.applyNow()
             }
         }
 
-        // A lista.
+        // The list.
         Column {
             width: parent.width
             visible: root.index < 0
@@ -206,8 +206,8 @@ Flickable {
 
             Text {
                 width: parent.width
-                text: "Os atalhos do vtnc. Cada um toma o lugar do que já existir na mesma tecla"
-                    + (root.store.outdated ? "." : "; os do seu custom valem acima destes.")
+                text: "vtnc keybinds. Each one takes the place of what already exists on the same key"
+                    + (root.store.outdated ? "." : "; those in your custom win over these.")
                 wrapMode: Text.Wrap
                 color: Theme.dim
                 font.pixelSize: 14
@@ -274,7 +274,7 @@ Flickable {
             }
 
             ActionButton {
-                text: "Adicionar atalho"
+                text: "Add keybind"
                 onClicked: {
                     const added = root.store.add();
                     if (added >= 0)
@@ -283,7 +283,7 @@ Flickable {
             }
         }
 
-        // Um atalho.
+        // One keybind.
         Text {
             width: parent.width
             visible: text !== ""
@@ -318,13 +318,13 @@ Flickable {
                     spacing: 12
 
                     Text {
-                        text: "Tecla"
+                        text: "Key"
                         color: Theme.accent
                         font.pixelSize: 13
                         font.bold: true
                     }
 
-                    // Uma por atalho: trocar de atalho encerra a captura.
+                    // One per keybind: switching keybinds ends the capture.
                     Loader {
                         width: parent.width
                         active: root.entry !== null
@@ -347,7 +347,7 @@ Flickable {
 
                         Text {
                             width: parent.width
-                            text: root.proposal ? root.proposal.label + ", ainda não gravada.\n" + root.proposal.warnings.join("\n") : ""
+                            text: root.proposal ? root.proposal.label + ", not saved yet.\n" + root.proposal.warnings.join("\n") : ""
                             textFormat: Text.PlainText
                             wrapMode: Text.Wrap
                             color: Theme.error
@@ -358,11 +358,11 @@ Flickable {
                             spacing: 8
 
                             ActionButton {
-                                text: "Usar mesmo assim"
+                                text: "Use anyway"
                                 onClicked: root.setKey(root.proposal.mods, root.proposal.key)
                             }
                             ActionButton {
-                                text: "Manter a de antes"
+                                text: "Keep the old one"
                                 onClicked: root.proposal = null
                             }
                         }
@@ -386,7 +386,7 @@ Flickable {
                     spacing: 16
 
                     Text {
-                        text: "Ação"
+                        text: "Action"
                         color: Theme.accent
                         font.pixelSize: 13
                         font.bold: true
@@ -395,10 +395,10 @@ Flickable {
                     Option {
                         width: parent.width
                         option: ({
-                            name: "Tipo", type: "choice", default: "app", choices: [
-                                { value: "app", name: "Abrir um app" },
-                                { value: "vtnc", name: "Comando do vtnc" },
-                                { value: "command", name: "Comando livre" }
+                            name: "Type", type: "choice", default: "app", choices: [
+                                { value: "app", name: "Open an app" },
+                                { value: "vtnc", name: "vtnc command" },
+                                { value: "command", name: "Custom command" }
                             ]
                         })
                         stored: root.type
@@ -421,7 +421,7 @@ Flickable {
         ActionButton {
             visible: root.entry !== null
             enabled: root.store.error === ""
-            text: "Remover o atalho"
+            text: "Remove keybind"
             onClicked: {
                 root.draft = null;
                 if (root.store.change(root.index, root.entryText, null))
@@ -438,7 +438,7 @@ Flickable {
 
             Text {
                 width: parent.width
-                text: Keybinds.run(root.action) && root.action.type === "app" ? Keybinds.describe(root.action) : "Escolha um app."
+                text: Keybinds.run(root.action) && root.action.type === "app" ? Keybinds.describe(root.action) : "Choose an app."
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 color: Theme.text
@@ -454,7 +454,7 @@ Flickable {
             Option {
                 width: parent.width
                 visible: root.action.type === "app" && !!root.action.terminal
-                option: ({ name: "Terminal", type: "text", default: "", help: "Este app roda num terminal. Enter grava." })
+                option: ({ name: "Terminal", type: "text", default: "", help: "This app runs in a terminal. Enter saves." })
                 stored: root.action.terminal
                 onEdited: value => root.typed("terminal", value)
                 onDropped: root.draft = null
@@ -472,10 +472,10 @@ Flickable {
             Option {
                 width: parent.width
                 option: ({
-                    name: "O que fazer", type: "choice", default: "toggle", choices: [
-                        { value: "toggle", name: "Abrir ou fechar" },
-                        { value: "open", name: "Abrir" },
-                        { value: "close", name: "Fechar" }
+                    name: "What to do", type: "choice", default: "toggle", choices: [
+                        { value: "toggle", name: "Open or close" },
+                        { value: "open", name: "Open" },
+                        { value: "close", name: "Close" }
                     ]
                 })
                 stored: root.action.verb
@@ -485,8 +485,8 @@ Flickable {
             Option {
                 width: parent.width
                 option: ({
-                    name: "Qual", type: "choice", default: "",
-                    choices: [{ value: "", name: "Escolha…" }, { value: "settings", name: "Os settings" }]
+                    name: "Which one", type: "choice", default: "",
+                    choices: [{ value: "", name: "Choose…" }, { value: "settings", name: "Settings" }]
                         .concat(root.groups.map(name => ({ value: name, name: "Group " + name })))
                 })
                 stored: root.action.group
@@ -499,7 +499,7 @@ Flickable {
         id: commandAction
 
         Option {
-            option: ({ name: "Comando", type: "text", default: "", help: "Roda como no terminal. Enter grava." })
+            option: ({ name: "Command", type: "text", default: "", help: "Runs as in a terminal. Enter saves." })
             stored: root.action.type === "command" ? root.action.command : undefined
             onEdited: value => root.typed("command", value)
             onDropped: root.draft = null

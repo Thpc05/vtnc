@@ -1,7 +1,8 @@
 # vtnc
 
-Shell para Hyprland feita com Quickshell. Textos em português; nomes no código e
-termos técnicos em inglês.
+Shell para Hyprland feita com Quickshell. Tudo que o usuário vê (settings, avisos,
+CLI, README) e os comentários do código são em inglês. Este arquivo e a conversa com o
+usuário são em português.
 
 ## Prioridades, em ordem
 1. Usabilidade  2. Modularidade  3. Confiabilidade  4. Estilização

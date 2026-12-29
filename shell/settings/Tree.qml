@@ -2,13 +2,13 @@ import QtQuick
 import QtQuick.Shapes
 import "Theme.js" as Theme
 
-// Árvore com linhas curvas ligando pai e filhos. Não sabe o que os nós são:
-// cada um é { id, label, children }. Quem usa guarda o que está aberto e
-// escolhido. O teclado fica na árvore toda, então as linhas podem ser refeitas.
+// Tree with curved lines linking parent and children. It doesn't know what the
+// nodes are: each one is { id, label, children }. The user of it keeps what is
+// open and chosen. The keyboard stays on the whole tree, so rows can be rebuilt.
 Flickable {
     id: root
 
-    required property var nodes // primeiro nível
+    required property var nodes // top level
     required property var expanded // id -> true
     required property string current
     signal picked(string id)
@@ -26,7 +26,7 @@ Flickable {
     acceptedButtons: Qt.NoButton
     activeFocusOnTab: true
 
-    // "guides" diz, para cada coluna antes da do pai, se a linha continua.
+    // "guides" says, for each column before the parent's, whether the line goes on.
     function flatten(list, depth, guides, parent, out) {
         list.forEach((node, index) => {
             const last = index === list.length - 1;
@@ -119,7 +119,7 @@ Flickable {
                 id: line
 
                 required property int index
-                // Ao encolher, a linha some um instante depois da lista.
+                // When shrinking, the row disappears a moment after the list.
                 readonly property var row: root.rows[index] ?? { id: "", label: "", depth: 0, guides: [], last: true, child: null, open: false }
                 readonly property bool selected: row.id === root.current
                 readonly property real nodeX: 9 + row.depth * root.indent
@@ -152,7 +152,7 @@ Flickable {
                     }
                 }
 
-                // Ramo: círculo com + ou −. Folha: um ponto.
+                // Branch: a circle with + or −. Leaf: a dot.
                 Rectangle {
                     readonly property bool branch: line.row.child !== null
                     x: line.nodeX - width / 2
@@ -195,11 +195,11 @@ Flickable {
                         root.forceActiveFocus();
                         const row = line.row;
                         const marker = Math.abs(mouse.x - line.nodeX) <= 10;
-                        // Um clique abre o ramo; no já escolhido, fecha.
+                        // One click opens the branch; on the chosen one, closes it.
                         const open = marker ? !row.open : !(row.open && line.selected);
                         if (!marker || row.child === null)
                             root.picked(row.id);
-                        // Por último: abrir ou fechar refaz as linhas, esta também.
+                        // Last: opening or closing rebuilds the rows, this one too.
                         if (row.child !== null)
                             root.toggled(row.id, open);
                     }

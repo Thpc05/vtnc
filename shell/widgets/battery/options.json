@@ -1,6 +1,6 @@
 {
   "options": [
-    {"key": "showAt", "name": "Aparece a partir de", "help": "Aparece quando a carga está neste nível ou abaixo (%).", "type": "number", "default": 100, "section": "Exibição", "min": 0, "max": 100, "step": 1},
-    {"key": "lowAt", "name": "Vermelho a partir de", "help": "Fica vermelha neste nível ou abaixo, fora da tomada (%).", "type": "number", "default": 20, "section": "Exibição", "min": 0, "max": 100, "step": 1}
+    {"key": "showAt", "name": "Show at", "help": "Shows when the charge is at this level or below (%).", "type": "number", "default": 100, "section": "Display", "min": 0, "max": 100, "step": 1},
+    {"key": "lowAt", "name": "Red at", "help": "Turns red at this level or below, when unplugged (%).", "type": "number", "default": 20, "section": "Display", "min": 0, "max": 100, "step": 1}
   ]
 }

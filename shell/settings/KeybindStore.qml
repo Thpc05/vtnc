@@ -3,32 +3,32 @@ import Quickshell
 import Quickshell.Io
 import "Keybinds.js" as Keybinds
 
-// Os atalhos vistos pela janela: a lista do usuário (keybinds.json, ou a inicial
-// enquanto ele não existe), o keybinds.lua gerado dela e o que o Hyprland tem
-// ligado. Campos que não conhece ficam como estão.
+// The keybinds as the window sees them: the user's list (keybinds.json, or the
+// initial one while it doesn't exist), the keybinds.lua generated from it and what
+// Hyprland has bound. Fields it doesn't know stay as they are.
 Scope {
     id: root
 
-    required property string directory // a pasta do vtnc.json
+    required property string directory // the folder of vtnc.json
 
     readonly property string path: directory + "/keybinds.json"
-    // O Hyprland lê ao lado da pasta do vtnc, no mesmo XDG_CONFIG_HOME.
+    // Hyprland reads next to the vtnc folder, in the same XDG_CONFIG_HOME.
     readonly property string hyprDirectory: directory.substring(0, directory.lastIndexOf("/")) + "/hypr/vtnc"
 
-    property var list: [] // a última versão boa
-    property string error: "" // arquivo com erro: nada é gravado
+    property var list: [] // the last good version
+    property string error: "" // broken file: nothing is written
     property string saveError: ""
     property string applyError: ""
-    property bool installed: false // a integração com o Hyprland existe
-    property var binds: null // do "hyprctl binds -j"; null se não deu para ler
-    property bool applied: false // o keybinds.lua em disco é o desta lista
-    property bool outdated: false // o hyprland.lua instalado não deixa o custom vencer
-    property string copyNotice: "" // onde ficou o keybinds.lua que não era gerado
+    property bool installed: false // the Hyprland integration exists
+    property var binds: null // from "hyprctl binds -j"; null if it couldn't be read
+    property bool applied: false // the keybinds.lua on disk is this list's
+    property bool outdated: false // the installed hyprland.lua doesn't let custom win
+    property string copyNotice: "" // where the keybinds.lua that wasn't generated went
     readonly property bool canUndo: error === "" && original !== "" && goodText !== original
 
-    property string original: "" // para onde o "desfazer" volta
-    property string goodText: "" // o último conteúdo bom
-    property var fileData: null // goodText já lido
+    property string original: "" // where "undo" goes back to
+    property string goodText: "" // the last good content
+    property var fileData: null // goodText already parsed
     property bool writeFailed: false
     property int readError: -1
     property int luaError: -1
@@ -110,8 +110,8 @@ Scope {
         }
     }
 
-    // O reload roda solto, para terminar mesmo se a janela fechar; pergunta de
-    // novo um pouco depois.
+    // The reload runs detached, to finish even if the window closes; asks again a
+    // little later.
     Timer {
         id: reloaded
         interval: 700
@@ -139,12 +139,12 @@ Scope {
         try {
             parsed = JSON.parse(text);
         } catch (failure) {
-            error = text ? "JSON inválido: " + failure.message : "O arquivo está vazio ou não pôde ser lido.";
+            error = text ? "Invalid JSON: " + failure.message : "The file is empty or couldn't be read.";
             check();
             return;
         }
         if (!Keybinds.isObject(parsed) || !Array.isArray(parsed.binds)) {
-            error = "O arquivo precisa da lista \"binds\".";
+            error = "The file needs the \"binds\" list.";
             check();
             return;
         }
@@ -152,7 +152,7 @@ Scope {
             saveError = "";
         error = "";
         if (text !== goodText) {
-            // Veio de fora: passa a ser a referência do "desfazer".
+            // Came from outside: becomes the reference for "undo".
             goodText = text;
             original = text;
             fileData = parsed;
@@ -166,8 +166,8 @@ Scope {
         integration.reload();
         const entry = integration.text();
         installed = entry !== "";
-        // O nome que a parte do "custom" lê, fora de um comentário. O resto do
-        // arquivo pode ter mudado.
+        // The name the "custom" part reads, outside a comment. The rest of the
+        // file may have changed.
         outdated = installed && !/^(?:(?!--).)*\bvtnc_binds\b/m.test(entry);
         luaError = -1;
         lua.reload();
@@ -178,7 +178,7 @@ Scope {
         writeFailed = false;
         file.setText(text);
         if (writeFailed) {
-            saveError = "Não foi possível gravar o arquivo. Verifique a permissão dele e da pasta.";
+            saveError = "Couldn't write the file. Check its permissions and the folder's.";
             return false;
         }
         saveError = "";
@@ -189,7 +189,7 @@ Scope {
         return true;
     }
 
-    // Gera o keybinds.lua e manda o Hyprland ler. Sem a integração, não cria nada.
+    // Generates keybinds.lua and tells Hyprland to read it. Without the integration, creates nothing.
     function apply() {
         applyError = "";
         check();
@@ -200,7 +200,7 @@ Scope {
         writeFailed = false;
         lua.setText(Keybinds.generate(list));
         if (writeFailed) {
-            applyError = "A lista foi salva, mas não foi possível gravar o keybinds.lua do Hyprland.";
+            applyError = "The list was saved, but Hyprland's keybinds.lua couldn't be written.";
             return;
         }
         check();
@@ -208,14 +208,15 @@ Scope {
         reloaded.restart();
     }
 
-    // Antes de trocar um keybinds.lua que não foi gerado (ou que não dá para
-    // ler), guarda uma cópia ao lado. Devolve se pode gravar.
+    // Before replacing a keybinds.lua that wasn't generated (or can't be read),
+    // keeps a copy next to it. Returns whether it can write.
     function keepCopy() {
         const text = lua.text();
-        if (luaError === FileViewError.FileNotFound || text.includes("ARQUIVO GERADO"))
+        // "ARQUIVO GERADO": marker of the files generated by earlier versions.
+        if (luaError === FileViewError.FileNotFound || text.includes("GENERATED FILE") || text.includes("ARQUIVO GERADO"))
             return true;
         if (luaError !== -1) {
-            applyError = "O keybinds.lua do Hyprland não pôde ser lido, então não foi trocado.";
+            applyError = "Hyprland's keybinds.lua couldn't be read, so it wasn't replaced.";
             return false;
         }
         for (let number = 1; number < 100; number++) {
@@ -226,21 +227,21 @@ Scope {
             const there = copy.text();
             if (copyError !== FileViewError.FileNotFound) {
                 if (copyError === -1 && there === text)
-                    return true; // já guardado
-                continue; // nunca sobrescreve uma cópia
+                    return true; // already kept
+                continue; // never overwrites a copy
             }
             writeFailed = false;
             copy.setText(text);
             if (writeFailed)
                 break;
-            copyNotice = "O keybinds.lua que estava lá não tinha sido gerado por esta janela: uma cópia ficou ao lado, em " + name + ".";
+            copyNotice = "The keybinds.lua that was there hadn't been generated by this window: a copy was kept next to it, as " + name + ".";
             return true;
         }
-        applyError = "Não foi possível guardar uma cópia do keybinds.lua atual, então ele não foi trocado.";
+        applyError = "Couldn't keep a copy of the current keybinds.lua, so it wasn't replaced.";
         return false;
     }
 
-    // O botão "Aplicar agora".
+    // The "Apply now" button.
     function applyNow() {
         sync();
         apply();
@@ -250,14 +251,14 @@ Scope {
         return Keybinds.label(entry);
     }
 
-    // Troca o atalho "index" por "entry" (null remove). "seen" é o atalho que a
-    // pessoa via: se o arquivo mudou e já não é ele, nada é feito.
+    // Replaces keybind "index" with "entry" (null removes). "seen" is the keybind
+    // the person saw: if the file changed and it is no longer that one, nothing is done.
     function change(index, seen, entry) {
         sync();
         if (error !== "")
             return false;
         if (JSON.stringify(list[index]) !== seen) {
-            saveError = "A mudança foi descartada: a lista de atalhos mudou no arquivo.";
+            saveError = "The change was dropped: the keybind list changed in the file.";
             return false;
         }
         const next = JSON.parse(JSON.stringify(fileData));
@@ -268,7 +269,7 @@ Scope {
         return write(JSON.stringify(next, null, 2) + "\n", next);
     }
 
-    // Um atalho novo, ainda sem tecla. Devolve a posição, ou -1.
+    // A new keybind, still without a key. Returns the position, or -1.
     function add() {
         sync();
         if (error !== "")
@@ -284,7 +285,7 @@ Scope {
             write(original, JSON.parse(original));
     }
 
-    // Os binds de outros (não do vtnc) que disparam na mesma tecla; "bind" é
+    // Binds from others (not vtnc) that fire on the same key; "bind" is
     // { mask, key }.
     function others(bind) {
         return matching(bind).filter(found => !String(found.description).startsWith("vtnc: "));
@@ -297,7 +298,7 @@ Scope {
         }));
     }
 
-    // Os outros atalhos da lista na mesma tecla de "entry".
+    // The other keybinds in the list on the same key as "entry".
     function repeated(entry, index) {
         const mine = Keybinds.combo(entry);
         return mine ? list.filter((other, i) => {
@@ -306,24 +307,24 @@ Scope {
         }) : [];
     }
 
-    // O que há de errado com o atalho "index", em frases.
+    // What is wrong with keybind "index", in sentences.
     function problems(index) {
         const entry = list[index];
         const found = Keybinds.combo(entry);
         const out = [];
         if (!found)
-            out.push(entry?.key ? "A tecla deste atalho é inválida: escolha outra." : "Falta escolher a tecla.");
+            out.push(entry?.key ? "The key of this keybind is invalid: choose another one." : "No key chosen yet.");
         if (!Keybinds.run(entry?.action))
-            out.push("Falta completar a ação.");
+            out.push("The action is incomplete.");
         if (!found || out.length > 0)
             return out;
         for (const other of repeated(entry, index))
-            out.push("Tecla repetida: também é de \"" + Keybinds.describe(other.action) + "\".");
-        // Só depois de aplicado dá para saber o que o Hyprland fez com ele.
+            out.push("Repeated key: also used by \"" + Keybinds.describe(other.action) + "\".");
+        // Only after applying can we know what Hyprland did with it.
         if (applied && binds !== null && !reloaded.running && !query.running
                 && !matching(found).some(bind => String(bind.description).startsWith("vtnc: "))) {
-            out.push(others(found).length > 0 ? "Substituído pelo custom: um atalho seu nesta tecla vale no lugar deste."
-                : "O Hyprland não tem este atalho ligado: ele pode não aceitar a tecla ou ainda não ter relido o arquivo.");
+            out.push(others(found).length > 0 ? "Replaced by custom: a keybind of yours on this key works instead of this one."
+                : "Hyprland doesn't have this keybind bound: it may not accept the key or may not have reread the file yet.");
         }
         return out;
     }

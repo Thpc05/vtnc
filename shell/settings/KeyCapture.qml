@@ -3,19 +3,19 @@ import Quickshell
 import "Keybinds.js" as Keybinds
 import "Theme.js" as Theme
 
-// O campo da tecla: clica e aperta a combinação. Enquanto captura, os atalhos
-// do Hyprland ficam pausados; Esc, "Cancelar", perder o foco ou a demora soltam.
+// The key field: click and press the combination. While capturing, Hyprland's
+// keybinds are paused; Esc, "Cancel", losing focus or waiting too long release them.
 Item {
     id: root
 
-    required property string text // a tecla de agora
+    required property string text // the current key
     property bool capturing: false
     signal captureStarted
     signal captured(var mods, string key)
 
-    property var held: ({}) // código -> modificador apertado, ou ""
-    property var chosen: null // { mods, key }, entregue ao soltar tudo
-    property var lone: null // o último modificador apertado sem outra tecla
+    property var held: ({}) // code -> pressed modifier, or ""
+    property var chosen: null // { mods, key }, handed over when all is released
+    property var lone: null // the last modifier pressed without another key
     property string problem: ""
 
     implicitHeight: column.implicitHeight
@@ -63,7 +63,7 @@ Item {
         lone = null;
         const name = Keybinds.keyName(event.key, event.nativeScanCode, shift, (event.modifiers & Qt.KeypadModifier) !== 0);
         if (!name) {
-            problem = "Essa tecla não pode ser usada.";
+            problem = "This key can't be used.";
             return;
         }
         for (const pair of [[Qt.MetaModifier, "SUPER"], [Qt.ControlModifier, "CTRL"], [Qt.AltModifier, "ALT"], [Qt.ShiftModifier, "SHIFT"]]) {
@@ -99,7 +99,7 @@ Item {
         onTriggered: root.stop()
     }
 
-    // Só existe durante a captura, e some junto com o campo.
+    // Only exists during capture, and goes away with the field.
     Loader {
         id: inhibitor
         active: root.capturing
@@ -128,7 +128,7 @@ Item {
             width: parent.width
             spacing: 8
 
-            // Não é um ActionButton: o Enter dele passaria antes da captura.
+            // Not an ActionButton: its Enter would go through before the capture.
             Rectangle {
                 id: field
 
@@ -140,7 +140,7 @@ Item {
                 border.color: activeFocus || root.capturing ? Theme.accent : Theme.border
                 activeFocusOnTab: true
 
-                // Durante a captura toda tecla é dela, também Enter e Tab.
+                // During capture every key belongs to it, Enter and Tab too.
                 Keys.onShortcutOverride: event => event.accepted = root.capturing
                 Keys.onPressed: event => {
                     if (root.capturing)
@@ -166,7 +166,7 @@ Item {
                     anchors.rightMargin: 12
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
-                    text: root.capturing ? "Aperte a combinação…" : root.text
+                    text: root.capturing ? "Press the combination…" : root.text
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     color: Theme.text
@@ -190,7 +190,7 @@ Item {
                 id: cancel
 
                 visible: root.capturing
-                text: "Cancelar"
+                text: "Cancel"
                 focusPolicy: Qt.NoFocus
                 activeFocusOnTab: false
                 onClicked: root.stop()
@@ -200,10 +200,10 @@ Item {
         Text {
             width: parent.width
             text: root.problem !== "" ? root.problem
-                : root.capturing ? (inhibitor.item?.active ? "Os atalhos do Hyprland estão pausados."
-                        : "Os atalhos do Hyprland não estão pausados: um deles ainda pode disparar.")
-                    + " Solte as teclas para confirmar; Esc cancela."
-                : "Clique e aperte a combinação. Um modificador sozinho, como Super, vale ao tocar."
+                : root.capturing ? (inhibitor.item?.active ? "Hyprland keybinds are paused."
+                        : "Hyprland keybinds are not paused: one of them may still fire.")
+                    + " Release the keys to confirm; Esc cancels."
+                : "Click and press the combination. A lone modifier, like Super, fires on tap."
             wrapMode: Text.Wrap
             color: root.problem !== "" ? Theme.error : Theme.dim
             font.pixelSize: 12

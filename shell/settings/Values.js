@@ -1,12 +1,12 @@
 .pragma library
-// Regras dos tipos de opção: o que é um valor válido e o que o texto quer dizer.
+// Rules of the option types: what a valid value is and what the text means.
 
 function isObject(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-// O valor de "a.b" dentro de um objeto: undefined se falta, null se o caminho
-// passa por algo que não é objeto (a shell também não o lê).
+// The value of "a.b" inside an object: undefined if missing, null if the path
+// goes through something that isn't an object (the shell doesn't read it either).
 function read(object, key) {
     for (const part of key.split(".")) {
         if (object === undefined)
@@ -23,7 +23,7 @@ function isColor(text) {
         return false;
     if (text.charAt(0) === "#")
         return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8}|[0-9a-fA-F]{9}|[0-9a-fA-F]{12})$/.test(text);
-    try { // nomes como "red": o Qt recusa os que não conhece
+    try { // names like "red": Qt rejects the ones it doesn't know
         return Qt.colorEqual(text, text);
     } catch (error) {
         return false;
@@ -34,15 +34,15 @@ function inRange(value, min, max) {
     return (min === undefined || value >= min) && (max === undefined || value <= max);
 }
 
-// Se a shell aceita e usa este valor do arquivo. "min" e "max" são os limites
-// que ela mesma impõe.
+// Whether the shell accepts and uses this value from the file. "min" and "max"
+// are the limits it enforces itself.
 function valid(option, value) {
     switch (option.type) {
     case "boolean":
         return typeof value === "boolean";
     case "number":
         return typeof value === "number" && isFinite(value) && inRange(value, option.min, option.max);
-    case "color": // vazio: a shell usa o padrão
+    case "color": // empty: the shell uses the default
         return value === "" || value === null || isColor(value);
     case "text":
         return typeof value === "string" || value === null;
@@ -57,9 +57,9 @@ function valid(option, value) {
     return false;
 }
 
-// Do texto digitado para o valor; undefined se está pela metade, errado ou fora
-// do que a janela aceita ("typeMin" e "typeMax", para um erro de digitação não
-// estragar a tela).
+// From typed text to value; undefined if it is half done, wrong or outside what
+// the window accepts ("typeMin" and "typeMax", so a typo doesn't wreck the
+// screen).
 function parse(option, text) {
     let value = text;
     if (option.type === "number") {

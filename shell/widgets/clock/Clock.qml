@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 
-// Relógio. Opção: "format", no padrão de Qt.formatDateTime (ex.: "HH:mm").
+// Clock. Option: "format", in Qt.formatDateTime's pattern (e.g. "HH:mm").
 Text {
     id: root
 
@@ -13,7 +13,7 @@ Text {
     text: Qt.formatDateTime(clock.date, format)
     color: foreground
     font.pixelSize: 15
-    // Algarismos de mesma largura: a island não muda de tamanho a cada minuto.
+    // Digits of equal width: the island doesn't change size every minute.
     font.features: ({
             "tnum": 1
         })

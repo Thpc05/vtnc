@@ -2,15 +2,15 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 
-// Workspaces em uso: os que têm janelas e o atual. Os números vêm primeiro, em
-// ordem, e depois os de nome próprio. Clicar vai para o workspace. Sem opções.
+// Workspaces in use: those with windows and the current one. Numbers come first,
+// in order, then the named ones. Clicking goes to the workspace. No options.
 Row {
     id: root
 
     required property var options
     required property color foreground
 
-    // Vem do group: ao mudar a lista, os números deslizam (0 = sem deslize).
+    // Comes from the group: when the list changes, numbers slide (0 = no slide).
     property int slideDuration: 0
 
     move: Transition {
@@ -20,14 +20,14 @@ Row {
             duration: root.slideDuration
             easing.type: Easing.OutQuart
         }
-        // Termina o aparecer que o movimento tenha interrompido.
+        // Finishes the fade-in the movement may have interrupted.
         NumberAnimation {
             property: "opacity"
             to: 1
             duration: root.slideDuration
         }
     }
-    // O número novo surge enquanto os vizinhos abrem lugar.
+    // The new number fades in while the neighbors make room.
     add: Transition {
         enabled: root.slideDuration > 0
         NumberAnimation {
@@ -38,18 +38,18 @@ Row {
         }
     }
 
-    // Cor de um workspace com uma janela que pede atenção.
+    // Color of a workspace with a window that wants attention.
     readonly property color urgentColor: "#ff9e64"
 
-    // A lista deste instante, só com os nomes. O Quickshell a atualiza pelos
-    // eventos do Hyprland.
+    // The list at this instant, names only. Quickshell updates it from Hyprland's
+    // events.
     readonly property var current: Hyprland.workspaces.values
         .filter(ws => ws.name !== "special" && !ws.name.startsWith("special:") && (ws.focused || ws.toplevels.values.length > 0))
         .sort(root.compare)
         .map(ws => ws.name)
 
-    // A lista desenhada. Uma troca chega em vários eventos; a pequena espera
-    // junta todos em uma só mudança de largura.
+    // The drawn list. One change arrives in several events; the short wait joins
+    // them all into a single width change.
     property var shown: []
 
     onCurrentChanged: settle.start()
@@ -59,7 +59,7 @@ Row {
         forceLayout();
     }
 
-    // Os numéricos (id positivo) em ordem, depois os de nome próprio.
+    // Numeric ones (positive id) in order, then the named ones.
     function compare(a, b) {
         if (a.id > 0 && b.id > 0)
             return a.id - b.id;
@@ -68,14 +68,14 @@ Row {
         return a.name.localeCompare(b.name);
     }
 
-    // Só começa se não estiver contando: eventos seguidos não adiam a lista.
+    // Only starts if not already counting: events in a row don't put off the list.
     Timer {
         id: settle
         interval: 20
         onTriggered: root.shown = root.current
     }
 
-    // Dá a altura de uma linha, igual à do relógio. Invisível, o Row o ignora.
+    // Gives the height of one line, same as the clock's. Invisible, the Row ignores it.
     Text {
         id: line
         visible: false
@@ -84,7 +84,7 @@ Row {
     }
 
     Repeater {
-        // ScriptModel: quem continua na lista não é recriado.
+        // ScriptModel: whoever stays in the list isn't recreated.
         model: ScriptModel {
             values: root.shown
         }
@@ -97,7 +97,7 @@ Row {
             readonly property bool focused: workspace?.focused === true
             readonly property bool urgent: workspace?.urgent === true
 
-            // Sem espaço entre um e outro: toda a fileira é clicável.
+            // No space between them: the whole row is clickable.
             width: Math.max(height, Math.ceil(label.implicitWidth) + 10)
             height: line.implicitHeight
             radius: 6
@@ -113,7 +113,7 @@ Row {
                 id: label
 
                 anchors.centerIn: parent
-                // Vem da chave: não muda se o workspace sumir antes da lista.
+                // Comes from the key: doesn't change if the workspace goes away before the list.
                 text: cell.modelData
                 textFormat: Text.PlainText
                 color: cell.urgent ? root.urgentColor : Qt.alpha(root.foreground, cell.focused ? 1 : 0.6)
@@ -129,7 +129,7 @@ Row {
                 }
             }
 
-            // A área de clique passa um pouco acima e abaixo do destaque.
+            // The click area goes a bit above and below the highlight.
             MouseArea {
                 anchors.fill: parent
                 anchors.topMargin: -6

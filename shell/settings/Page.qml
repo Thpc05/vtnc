@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Controls.Basic
 import "Theme.js" as Theme
 
-// O lado direito: caminho, título e as opções do item, em seções lado a lado
-// quando cabem. Refeito só quando o item muda, nunca quando um valor muda.
+// The right side: path, title and the item's options, in sections side by side
+// when they fit. Rebuilt only when the item changes, never when a value changes.
 Flickable {
     id: root
 
@@ -13,14 +13,14 @@ Flickable {
 
     readonly property int margin: width < 500 ? 14 : 24
     readonly property int gap: 16
-    // Em texto: os controles só são refeitos se as opções ou o dono delas
-    // mudarem. Outra mudança no arquivo não tira o foco do campo em uso.
+    // As text: controls are only rebuilt if the options or their owner change.
+    // Another change in the file doesn't take focus from the field in use.
     readonly property string itemText: JSON.stringify([page.anchor, page.widgetType, page.options])
     readonly property var item: JSON.parse(itemText) // [anchor, widgetType, options]
     readonly property var sections: {
         const list = [];
         for (const option of item[2]) {
-            const title = option.section ?? "Opções";
+            const title = option.section ?? "Options";
             let section = list.find(entry => entry.title === title);
             if (!section)
                 list.push(section = { title: title, options: [] });
@@ -34,14 +34,14 @@ Flickable {
     contentHeight: content.implicitHeight + 2 * margin
     clip: true
     boundsBehavior: Flickable.StopAtBounds
-    // Arrastar o mouse não rola a página: não briga com as barras e os campos.
+    // Dragging the mouse doesn't scroll the page: it won't fight sliders and fields.
     acceptedButtons: Qt.NoButton
 
     ScrollBar.vertical: ScrollBar {}
 
     onItemTextChanged: contentY = 0
 
-    // Ao chegar com Tab a algo fora da vista, rola até lá.
+    // When Tab reaches something out of view, scrolls there.
     function reveal(item) {
         const top = item.mapToItem(content, 0, 0).y + margin;
         if (top - 8 < contentY)
@@ -156,7 +156,7 @@ Flickable {
                                 id: control
 
                                 required property var modelData
-                                // Guardados: ao sair da página, o item já é outro.
+                                // Kept: on leaving the page, the item is already another one.
                                 property var anchor: []
                                 property string widgetType: ""
 

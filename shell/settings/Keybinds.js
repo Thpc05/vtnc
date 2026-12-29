@@ -1,15 +1,15 @@
 .pragma library
-// Regras dos atalhos, sem tela nem arquivo: o que um atalho quer dizer, como a
-// tecla capturada se chama no Hyprland e o keybinds.lua gerado da lista.
+// Keybind rules, without screen or file: what a keybind means, what the captured
+// key is called in Hyprland and the keybinds.lua generated from the list.
 
-// Na ordem em que aparecem; "bit" é o do "modmask" do hyprctl.
+// In the order they show up; "bit" is the one in hyprctl's "modmask".
 var MODS = [
     { name: "SUPER", label: "Super", bit: 64, aliases: ["SUPER", "WIN", "LOGO", "MOD4", "META"] },
     { name: "CTRL", label: "Ctrl", bit: 4, aliases: ["CTRL", "CONTROL"] },
     { name: "ALT", label: "Alt", bit: 8, aliases: ["ALT", "MOD1"] },
     { name: "SHIFT", label: "Shift", bit: 1, aliases: ["SHIFT"] }
 ];
-// Um modificador sozinho: o bind vale ao soltar ("tocar").
+// A lone modifier: the bind fires on release ("tap").
 var LONE = /^(super|shift|control|alt)_[lr]$/i;
 
 function isObject(value) {
@@ -24,7 +24,7 @@ function modifier(name) {
     return MODS.find(mod => mod.aliases.indexOf(String(name).toUpperCase()) >= 0) ?? null;
 }
 
-// A tecla de um atalho como { mods, key, mask }, ou null se não serve.
+// The key of a keybind as { mods, key, mask }, or null if it won't do.
 function combo(entry) {
     if (!isObject(entry) || typeof entry.key !== "string" || !/^(code:[1-9]\d{0,2}|[A-Za-z0-9_]+)$/.test(entry.key))
         return null;
@@ -35,7 +35,7 @@ function combo(entry) {
     return { mods: mods.map(mod => mod.name), key: entry.key, mask: mods.reduce((sum, mod) => sum + mod.bit, 0) };
 }
 
-// O mesmo keysym com outro nome.
+// The same keysym under another name.
 var SYNONYMS = { prior: "page_up", next: "page_down" };
 
 function canonical(key) {
@@ -43,8 +43,8 @@ function canonical(key) {
     return SYNONYMS[lower] ?? lower;
 }
 
-// Se a combinação "a" ({ mask, key }) dispara junto com "b". Um modificador
-// sozinho também vale escrito sem o modificador.
+// Whether combination "a" ({ mask, key }) fires together with "b". A lone
+// modifier also counts when written without the modifier.
 function same(a, b) {
     if (canonical(a.key) !== canonical(b.key))
         return false;
@@ -54,30 +54,30 @@ function same(a, b) {
 function keyLabel(key) {
     if (LONE.test(key)) {
         const family = modifier(key.split("_")[0]).label;
-        return /r$/i.test(key) ? family + " direito" : family;
+        return /r$/i.test(key) ? "Right " + family : family;
     }
-    return key.indexOf("code:") === 0 ? "tecla " + key.substring(5) : key;
+    return key.indexOf("code:") === 0 ? "key " + key.substring(5) : key;
 }
 
 function label(entry) {
     const found = combo(entry);
     if (!found)
-        return isObject(entry) && entry.key ? "Tecla inválida" : "Sem tecla";
+        return isObject(entry) && entry.key ? "Invalid key" : "No key";
     const mods = MODS.filter(mod => found.mods.indexOf(mod.name) >= 0).map(mod => mod.label);
     if (LONE.test(found.key)) {
         const family = modifier(found.key.split("_")[0]).label;
-        return mods.filter(name => name !== family).concat([keyLabel(found.key)]).join(" + ") + " (tocar)";
+        return mods.filter(name => name !== family).concat([keyLabel(found.key)]).join(" + ") + " (tap)";
     }
     return mods.concat([keyLabel(found.key)]).join(" + ");
 }
 
-// Uma palavra para o shell, com aspas só se precisar.
+// A word for the shell, quoted only if needed.
 function quote(word) {
     return /^[A-Za-z0-9_@%+=:,.\/-]+$/.test(word) ? word : "'" + word.replace(/'/g, "'\\''") + "'";
 }
 
-// O que o atalho roda: { vtnc: argumentos } ou { command }, ou null se a ação
-// está incompleta.
+// What the keybind runs: { vtnc: arguments } or { command }, or null if the action
+// is incomplete.
 function run(action) {
     if (!isObject(action))
         return null;
@@ -101,13 +101,13 @@ function run(action) {
 
 function describe(action) {
     if (!run(action))
-        return "Sem ação";
+        return "No action";
     if (action.type === "app")
-        return "Abrir " + (isText(action.name) ? action.name : action.command[0]);
+        return "Open " + (isText(action.name) ? action.name : action.command[0]);
     if (action.type === "command")
-        return "Comando: " + action.command;
-    const verb = { open: "Abrir", close: "Fechar", toggle: "Abrir ou fechar" }[action.verb];
-    return verb + (action.group === "settings" ? " os settings" : " o group " + action.group);
+        return "Command: " + action.command;
+    const verb = { open: "Open", close: "Close", toggle: "Open or close" }[action.verb];
+    return verb + (action.group === "settings" ? " settings" : " group " + action.group);
 }
 
 function luaString(text) {
@@ -115,8 +115,8 @@ function luaString(text) {
     return "\"" + text.replace(/[\\"\x00-\x1f\x7f]/g, c => short[c] ?? "\\" + ("00" + c.charCodeAt(0)).slice(-3)) + "\"";
 }
 
-// O keybinds.lua inteiro. Só a tabela muda; o resto é fixo. Um atalho
-// incompleto ou inválido fica de fora.
+// The whole keybinds.lua. Only the table changes; the rest is fixed. An
+// incomplete or invalid keybind is left out.
 function generate(list) {
     const rows = [];
     for (const entry of list) {
@@ -134,20 +134,20 @@ function generate(list) {
     return HEAD + rows.join("") + TAIL;
 }
 
-var HEAD = `-- Atalhos do vtnc. Cada um substitui o que já existir na mesma tecla.
--- ARQUIVO GERADO pela janela de settings a partir de ~/.config/vtnc/keybinds.json:
--- não edite aqui, a próxima mudança apaga. Os seus atalhos à mão vão em "custom".
+var HEAD = `-- vtnc keybinds. Each one replaces what already exists on the same key.
+-- GENERATED FILE, written by the settings window from ~/.config/vtnc/keybinds.json:
+-- don't edit here, the next change erases it. Your handwritten keybinds go in "custom".
 
--- O Hyprland não herda necessariamente o PATH do terminal; o shell expande o HOME.
+-- Hyprland doesn't necessarily inherit the terminal's PATH; the shell expands HOME.
 local vtnc = '"$HOME/.local/bin/vtnc"'
 
--- "bare" é um modificador sozinho: vale ao soltar e também sem o modificador.
+-- "bare" is a lone modifier: fires on release and also without the modifier.
 local binds = {
 `;
 
 var TAIL = `}
 
--- Todas as ordens dos modificadores: o unbind compara o texto da combinação.
+-- All orders of the modifiers: unbind compares the combination's text.
 local function orders(list)
     if #list == 0 then
         return { {} }
@@ -170,14 +170,14 @@ local function combo(mods, key)
     return table.concat(parts, " + ")
 end
 
--- O unbind ignora maiúsculas, mas não os outros nomes de um modificador ou tecla.
+-- unbind ignores case, but not the other names of a modifier or key.
 local aliases = { SUPER = { "SUPER", "WIN", "LOGO", "MOD4", "META" }, CTRL = { "CTRL", "CONTROL" }, ALT = { "ALT", "MOD1" } }
 local synonyms = {
     page_up = { "Page_Up", "Prior" }, prior = { "Page_Up", "Prior" },
     page_down = { "Page_Down", "Next" }, next = { "Page_Down", "Next" },
 }
 
--- Cada modo de escrever os modificadores nesta ordem.
+-- Each way of writing the modifiers in this order.
 local function spellings(mods)
     local result = { {} }
     for _, mod in ipairs(mods) do
@@ -194,7 +194,7 @@ local function spellings(mods)
     return result
 end
 
--- Todos os unbind antes de todos os bind: um unbind remove todos os binds da tecla.
+-- All unbinds before all binds: an unbind removes every bind of the key.
 for _, bind in ipairs(binds) do
     for _, order in ipairs(orders(bind.mods)) do
         for _, mods in ipairs(spellings(order)) do
@@ -208,12 +208,12 @@ for _, bind in ipairs(binds) do
     end
 end
 
--- Os binds feitos, para o "custom" poder ficar com a tecla (ver hyprland.lua).
+-- The binds made, so "custom" can take the key (see hyprland.lua).
 local made = {}
 for _, bind in ipairs(binds) do
     local keys = combo(bind.mods, bind.key)
     local command = bind.vtnc and vtnc .. " " .. bind.vtnc or bind.command
-    -- A descrição é como a janela de settings reconhece os binds do vtnc.
+    -- The description is how the settings window recognizes vtnc's binds.
     local handle = hl.bind(keys, hl.dsp.exec_cmd(command), { release = bind.bare, description = "vtnc: " .. keys })
     if handle then
         table.insert(made, { handle = handle, bare = bind.bare })
@@ -223,10 +223,10 @@ end
 return { vtnc_binds = made }
 `;
 
-// O nome de uma tecla capturada, como o Hyprland a escreve: o keysym sem Shift
-// quando é certo, senão o código físico. null se não há como dizer qual é.
+// The name of a captured key, as Hyprland writes it: the keysym without Shift
+// when it is certain, otherwise the physical code. null if there is no way to tell.
 function keyName(key, scan, shift, keypad) {
-    // AltGr só muda o que as outras teclas escrevem.
+    // AltGr only changes what the other keys type.
     if (key === Qt.Key_AltGr)
         return null;
     const code = scan > 0 ? "code:" + scan : null;
@@ -250,14 +250,14 @@ function keyName(key, scan, shift, keypad) {
     ].find(pair => pair[0] === key);
     if (named)
         return named[1];
-    // A fileira de números (códigos 10 a 19): "1" a "0". Com Shift o símbolo
-    // muda com o layout (e pode ser tecla morta), então vale o lugar.
+    // The number row (codes 10 to 19): "1" to "0". With Shift the symbol changes
+    // with the layout (and may be a dead key), so the position counts.
     if (scan >= 10 && scan <= 19) {
         const digit = (scan - 9) % 10;
         if (shift || key === Qt.Key_0 + digit)
             return String(digit);
     }
-    // Com Shift, ou a "ç": [símbolo, código onde us ou br o têm, nome sem Shift].
+    // With Shift, or "ç": [symbol, code where us or br have it, name without Shift].
     const placed = [
         [Qt.Key_AsciiTilde, 49, "grave"], [Qt.Key_QuoteDbl, 49, "apostrophe"], [Qt.Key_QuoteDbl, 48, "apostrophe"],
         [Qt.Key_Underscore, 20, "minus"], [Qt.Key_Plus, 21, "equal"],
@@ -284,7 +284,7 @@ function keyName(key, scan, shift, keypad) {
     return code;
 }
 
-// Se a tecla é um modificador: { mod, key } ("key" é o nome dele sozinho).
+// Whether the key is a modifier: { mod, key } ("key" is its name on its own).
 function modifierKey(key, scan) {
     const found = [
         [[Qt.Key_Meta, Qt.Key_Super_L, Qt.Key_Super_R], "SUPER", "SUPER", [134]],

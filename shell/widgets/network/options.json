@@ -1,5 +1,5 @@
 {
   "options": [
-    {"key": "showName", "name": "Nome da rede", "help": "Mostra o nome da rede Wi-Fi ao lado do ícone.", "type": "boolean", "default": false, "section": "Exibição"}
+    {"key": "showName", "name": "Network name", "help": "Shows the Wi-Fi network name next to the icon.", "type": "boolean", "default": false, "section": "Display"}
   ]
 }

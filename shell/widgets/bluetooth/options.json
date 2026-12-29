@@ -1,7 +1,7 @@
 {
   "options": [
-    {"key": "showIdle", "name": "Sempre visível", "help": "Mostra também sem aparelho conectado ou desligado.", "type": "boolean", "default": false, "section": "Exibição"},
-    {"key": "showBattery", "name": "Bateria do aparelho", "help": "Mostra a porcentagem do aparelho conectado.", "type": "boolean", "default": true, "section": "Exibição"},
-    {"key": "lowAt", "name": "Vermelho a partir de", "help": "Bateria do aparelho neste nível ou abaixo (%).", "type": "number", "default": 20, "section": "Exibição", "min": 0, "max": 100, "step": 1}
+    {"key": "showIdle", "name": "Always visible", "help": "Also shows with no device connected or when off.", "type": "boolean", "default": false, "section": "Display"},
+    {"key": "showBattery", "name": "Device battery", "help": "Shows the connected device's percentage.", "type": "boolean", "default": true, "section": "Display"},
+    {"key": "lowAt", "name": "Red at", "help": "Device battery at this level or below (%).", "type": "number", "default": 20, "section": "Display", "min": 0, "max": 100, "step": 1}
   ]
 }

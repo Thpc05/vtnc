@@ -1,22 +1,22 @@
 # vtnc
 
-Shell de desktop para [Hyprland](https://hypr.land), feita com
+A desktop shell for [Hyprland](https://hypr.land), made with
 [Quickshell](https://quickshell.org), 100% local.
 
-A ideia é montar o próprio desktop com **islands** e **widgets**:
+The idea is to build your own desktop with **islands** and **widgets**:
 
-- **Island**: uma área da tela que muda de tamanho e de conteúdo.
-- **Group**: o conjunto de widgets que uma island mostra.
-- **Widget**: uma peça visual, como relógio, launcher ou workspaces.
+- **Island**: an area of the screen that changes size and content.
+- **Group**: the set of widgets an island shows.
+- **Widget**: a visual piece, such as a clock, launcher or workspaces.
 
-> Em desenvolvimento. Ainda não há versão para uso.
+> In development. There is no usable release yet.
 
-## Instalação no Hyprland
+## Installing on Hyprland
 
-Requer Hyprland com configuração em Lua (testado na 0.57.2) e Quickshell. Os
-comandos partem da pasta do repositório.
+Requires Hyprland with a Lua configuration (tested on 0.57.2) and Quickshell. The
+commands run from the repository folder.
 
-1. Copie os modelos. O `-n` protege o seu arquivo em `custom/`:
+1. Copy the templates. The `-n` protects your file in `custom/`:
 
    ```sh
    mkdir -p ~/.config/hypr/vtnc/custom ~/.local/bin
@@ -24,31 +24,31 @@ comandos partem da pasta do repositório.
    cp -n hypr/custom/hyprland.lua ~/.config/hypr/vtnc/custom/
    ```
 
-2. Ligue a CLI:
+2. Link the CLI:
 
    ```sh
    ln -s "$PWD/bin/vtnc" ~/.local/bin/vtnc
    ```
 
-3. No fim do `~/.config/hypr/hyprland.lua`, acrescente:
+3. At the end of `~/.config/hypr/hyprland.lua`, add:
 
    ```lua
    require("vtnc.hyprland")
    ```
 
-A partir daí, tocar em `Super` (a tecla da esquerda) abre e fecha o launcher, no
-lugar do que estava nesse atalho. A shell passa a abrir junto com o Hyprland; na
-sessão atual, abra com `vtnc start`. Se o terminal não achar o comando, inclua
-`~/.local/bin` no `PATH`.
+From then on, tapping `Super` (the left key) opens and closes the launcher, in
+place of whatever was on that keybind. The shell now starts along with Hyprland;
+in the current session, start it with `vtnc start`. If the terminal can't find the
+command, add `~/.local/bin` to your `PATH`.
 
-Os atalhos do vtnc se mudam na janela de settings (`vtnc open settings`), em
-Keybinds. Ela gera o `~/.config/hypr/vtnc/keybinds.lua`: ao copiar os modelos de
-novo, abra a página e use "Aplicar agora" para voltar aos seus. O que você escrever
-em `~/.config/hypr/vtnc/custom/` vale acima de tudo.
+vtnc keybinds are changed in the settings window (`vtnc open settings`), under
+Keybinds. It generates `~/.config/hypr/vtnc/keybinds.lua`: after copying the
+templates again, open the page and use "Apply now" to get yours back. What you
+write in `~/.config/hypr/vtnc/custom/` wins over everything.
 
-### Como desfazer
+### How to undo
 
-Tire o `require` do `hyprland.lua` e rode `hyprctl reload`: os atalhos
-anteriores voltam. Depois, se quiser, feche a shell com `vtnc stop` e apague o
-link `~/.local/bin/vtnc` e os arquivos do vtnc em `~/.config/hypr/vtnc/`,
-guardando a pasta `custom/`.
+Remove the `require` from `hyprland.lua` and run `hyprctl reload`: the previous
+keybinds come back. Then, if you like, close the shell with `vtnc stop` and delete
+the `~/.local/bin/vtnc` link and vtnc's files in `~/.config/hypr/vtnc/`, keeping
+the `custom/` folder.

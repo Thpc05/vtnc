@@ -2,22 +2,22 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Lê a descrição e a lê de novo quando o arquivo muda. Só entrega o que ficou
-// diferente; um arquivo com erro mantém a última versão boa.
+// Reads the description and reads it again when the file changes. Only hands over
+// what came out different; a broken file keeps the last good version.
 Scope {
     id: root
 
     readonly property string directory: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/vtnc"
     readonly property string path: directory + "/vtnc.json"
 
-    // islands: uma entrada por island válida, { name, options };
-    // groups: os groups da descrição, por nome.
+    // islands: one entry per valid island, { name, options };
+    // groups: the groups of the description, by name.
     property var config: ({ islands: [], groups: ({}) })
 
-    property string applied: "" // a versão boa em uso, para comparar
+    property string applied: "" // the good version in use, to compare
     property var lastText: null
-    property var warned: [] // avisos da última versão boa
-    property string failure: "" // erro da leitura anterior
+    property var warned: [] // warnings of the last good version
+    property string failure: "" // error of the previous read
 
     FileView {
         id: file
@@ -30,9 +30,9 @@ Scope {
         onLoadFailed: root.read("")
     }
 
-    // O FileView do arquivo deixa de ver um link trocado por um arquivo, ou a
-    // pasta apagada e recriada. Vigiar a pasta cobre esses casos.
-    // "preload: false": só vigia, não há o que ler.
+    // The file's FileView stops seeing a link replaced by a file, or the folder
+    // deleted and recreated. Watching the folder covers these cases.
+    // "preload: false": it only watches, there is nothing to read.
     FileView {
         path: root.directory
         preload: false
@@ -41,12 +41,12 @@ Scope {
         onFileChanged: delay.start()
     }
 
-    // Junta os avisos de uma gravação. "start", e não "restart": gravações sem
-    // parar não adiam a leitura, e a que vier depois agenda outra.
+    // Merges the notices of one save. "start", not "restart": nonstop saves don't
+    // put off the read, and one that comes later schedules another.
     Timer {
         id: delay
         interval: 100
-        onTriggered: file.reload() // também refaz a vigia do arquivo
+        onTriggered: file.reload() // also sets up the file watch again
     }
 
     Component.onCompleted: root.read(file.text())
@@ -61,8 +61,8 @@ Scope {
         lastText = text;
         const warnings = [];
         const result = parse(text, warnings);
-        // Arquivo que não serve: avisa o erro sem esquecer o que já foi avisado
-        // sobre a última versão boa, que continua valendo.
+        // A file that won't do: warns about the error without forgetting what was
+        // already warned about the last good version, which stays in effect.
         const known = result ? warned : [failure];
         for (const warning of warnings) {
             if (!known.includes(warning))
@@ -78,15 +78,15 @@ Scope {
         }
     }
 
-    // Devolve { islands, groups }, ou null se o arquivo não serve.
+    // Returns { islands, groups }, or null if the file won't do.
     function parse(text, warnings) {
         if (!text) {
-            warnings.push("descrição ausente ou vazia: " + path);
+            warnings.push("description missing or empty: " + path);
             return null;
         }
         let data;
         try {
-            // Chaves em ordem: assim a ordem no arquivo não conta como mudança.
+            // Keys in order: this way the order in the file doesn't count as a change.
             data = JSON.parse(text, (key, value) => isObject(value)
                 ? Object.keys(value).sort().reduce((sorted, name) => {
                     sorted[name] = value[name];
@@ -94,39 +94,39 @@ Scope {
                 }, {})
                 : value);
         } catch (error) {
-            warnings.push("JSON inválido em " + path + ": " + error.message);
+            warnings.push("invalid JSON in " + path + ": " + error.message);
             return null;
         }
         if (!isObject(data) || !isObject(data.islands) || !isObject(data.groups)) {
-            warnings.push("a descrição precisa dos objetos \"islands\" e \"groups\": " + path);
+            warnings.push("the description needs the \"islands\" and \"groups\" objects: " + path);
             return null;
         }
         const islands = [];
         for (const name in data.islands) {
             const options = data.islands[name];
             if (!isObject(options)) {
-                warnings.push("island \"" + name + "\" ignorada: não é um objeto.");
+                warnings.push("island \"" + name + "\" ignored: not an object.");
                 continue;
             }
             const groupName = options.defaultGroup;
             const group = Object.prototype.hasOwnProperty.call(data.groups, groupName) ? data.groups[groupName] : null;
             if (!isObject(group) || !Array.isArray(group.widgets)) {
-                warnings.push("island \"" + name + "\" ignorada: group \"" + groupName + "\" não existe ou não tem a lista \"widgets\".");
+                warnings.push("island \"" + name + "\" ignored: group \"" + groupName + "\" doesn't exist or has no \"widgets\" list.");
                 continue;
             }
             islands.push({ name: name, options: options });
         }
         if (Object.prototype.hasOwnProperty.call(data.groups, "settings"))
-            warnings.push("group \"settings\": o nome é reservado para a janela de settings; os comandos não abrem este group.");
+            warnings.push("group \"settings\": the name is reserved for the settings window; commands don't open this group.");
         for (const name in data.groups) {
             const onClose = data.groups[name]?.onClose;
             if (onClose !== undefined && onClose !== "default" && onClose !== "previous")
-                warnings.push("group \"" + name + "\": \"onClose\" deve ser \"default\" ou \"previous\", usando \"default\".");
+                warnings.push("group \"" + name + "\": \"onClose\" must be \"default\" or \"previous\", using \"default\".");
             const autoOpen = data.groups[name]?.autoOpen;
             if (autoOpen !== undefined && typeof autoOpen !== "boolean")
-                warnings.push("group \"" + name + "\": \"autoOpen\" deve ser true ou false, usando false.");
+                warnings.push("group \"" + name + "\": \"autoOpen\" must be true or false, using false.");
             if (autoOpen === true && islands.some(island => island.options.defaultGroup === name))
-                warnings.push("group \"" + name + "\": o group padrão não pode ser \"autoOpen\"; ignorado.");
+                warnings.push("group \"" + name + "\": the default group can't be \"autoOpen\"; ignored.");
         }
         return { islands: islands, groups: data.groups };
     }

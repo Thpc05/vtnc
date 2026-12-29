@@ -3,13 +3,13 @@ import Quickshell
 import "Values.js" as Values
 import "Theme.js" as Theme
 
-// A janela de settings: a árvore do que existe na descrição e as opções do item
-// escolhido. Não conhece nenhum widget: tudo vem dos options.json. Muda a tela
-// só gravando o vtnc.json.
+// The settings window: the tree of what exists in the description and the options
+// of the chosen item. It knows no widget: everything comes from the options.json
+// files. It changes the screen only by writing vtnc.json.
 FloatingWindow {
     id: window
 
-    required property string path // o vtnc.json
+    required property string path // the vtnc.json
 
     title: "vtnc — settings"
     color: Theme.background
@@ -18,19 +18,19 @@ FloatingWindow {
     minimumSize: Qt.size(420, 320)
 
     property var core: ({ island: [], group: [] })
-    property var tree: [] // nós: { id, label, children, page }
+    property var tree: [] // nodes: { id, label, children, page }
     property var index: ({}) // id -> { node, ids, labels }
     property var expanded: ({})
-    property var trail: [] // ids da raiz até o escolhido
+    property var trail: [] // ids from the root to the chosen one
     property bool started: false
-    property bool touched: false // a pessoa já escolheu algo na árvore
+    property bool touched: false // the person already chose something in the tree
 
     readonly property string current: trail.length > 0 ? trail[trail.length - 1] : ""
-    // Em texto: a página só é refeita se o item mudar, não a cada valor.
+    // As text: the page is only rebuilt if the item changes, not on every value.
     readonly property string pageText: JSON.stringify(pageOf(index, current))
 
-    // Os atalhos e a página deles são carregados à parte: um erro neles não tira
-    // as opções das islands.
+    // The keybinds and their page are loaded apart: an error in them doesn't take
+    // away the island options.
     readonly property var keys: keyStore.item
 
     function save() {
@@ -49,7 +49,7 @@ FloatingWindow {
         }
     }
 
-    // Os groups que os comandos abrem.
+    // The groups that commands open.
     function commandGroups() {
         const groups = store.data?.groups ?? {};
         return Object.keys(groups).filter(name => Array.isArray(groups[name]?.widgets) && groups[name].autoOpen !== true && name !== "settings");
@@ -59,7 +59,7 @@ FloatingWindow {
         id: store
         path: window.path
         onDataChanged: window.rebuild()
-        // Na dúvida sobre qual é o widget, a página volta ao group.
+        // When in doubt about which widget it is, the page goes back to the group.
         onReplaced: (before, after) => {
             const anchor = window.index[window.current]?.node.page.anchor;
             if (anchor?.length === 4 && !store.samePlace(before, after, anchor))
@@ -88,24 +88,24 @@ FloatingWindow {
         const children = widgets.map((widget, position) => {
             const type = typeof widget?.type === "string" ? widget.type : "";
             const options = schema.widget(type);
-            const label = type || "widget sem type";
-            // Iguais no mesmo group ganham um número.
+            const label = type || "widget without type";
+            // Equal ones in the same group get a number.
             seen[label] = (seen[label] ?? 0) + 1;
             return node(["group", name, position], seen[label] > 1 ? label + " " + seen[label] : label, [], {
                 anchor: ["groups", name, "widgets", position], widgetType: type, options: options,
-                note: options.length > 0 ? "" : "Este widget não tem opções."
+                note: options.length > 0 ? "" : "This widget has no options."
             });
         });
         const object = Values.isObject(group);
         return node(["group", name], name, children, {
             anchor: ["groups", name], widgetType: "", options: object ? core.group : [],
-            note: object ? "" : "Este group não é um objeto no arquivo."
+            note: object ? "" : "This group isn't an object in the file."
         });
     }
 
     function rebuild() {
         const data = store.data;
-        // Com o vtnc.json quebrado desde o início, só os atalhos aparecem.
+        // With vtnc.json broken from the start, only the keybinds show.
         const roots = data ? islandRoots(data) : [];
         if (keys)
             roots.push(node(["keybinds"], "Keybinds", keys.list.map((entry, i) => node(["keybinds", i], keys.label(entry), [], {
@@ -136,16 +136,16 @@ FloatingWindow {
         }
         index = map;
         tree = roots;
-        // O escolhido pode ter sumido (vai ao pai mais próximo) ou mudado de ramo.
+        // The chosen one may be gone (go to the nearest parent) or changed branch.
         const alive = trail.filter(id => map[id]);
         select(map[alive.length > 0 ? alive[alive.length - 1] : roots[0].id].ids);
     }
 
-    // Os ramos que vêm do vtnc.json.
+    // The branches that come from vtnc.json.
     function islandRoots(data) {
         const names = Object.keys(data.islands).filter(name => Values.isObject(data.islands[name]));
         const placed = {};
-        // Sob a "homeIsland"; sem ela, sob a island que o tem como padrão.
+        // Under the "homeIsland"; without one, under the island that has it as default.
         const owner = name => {
             const home = data.groups[name]?.homeIsland;
             if (names.includes(home))
@@ -160,14 +160,14 @@ FloatingWindow {
         }));
         const orphans = groups.filter(group => owner(group) === null).map(group => groupNode(data, group));
 
-        // Outro ramo de primeiro nível entra nesta lista.
-        const roots = [node(["islands"], "Islands", islands, { options: [], note: islands.length > 0 ? "" : "Não há islands na descrição." })];
+        // Another top-level branch goes into this list.
+        const roots = [node(["islands"], "Islands", islands, { options: [], note: islands.length > 0 ? "" : "There are no islands in the description." })];
         if (orphans.length > 0)
-            roots.push(node(["orphans"], "Sem island", orphans, { options: [], note: "Groups que não apontam para uma island que existe." }));
+            roots.push(node(["orphans"], "No island", orphans, { options: [], note: "Groups that don't point to an existing island." }));
         return roots;
     }
 
-    // Escolhe o último de "ids" e abre quem está acima dele.
+    // Chooses the last of "ids" and opens those above it.
     function select(ids) {
         if (ids.slice(0, -1).some(id => expanded[id] !== true)) {
             const next = Object.assign({}, expanded);
@@ -192,7 +192,7 @@ FloatingWindow {
             options: page.options,
             links: entry.node.children.map(child => ({ id: child.id, label: child.label })),
             note: page.note,
-            bind: page.bind ?? null // um número: a página é a dos atalhos
+            bind: page.bind ?? null // a number: the page is the keybinds one
         };
     }
 
@@ -200,14 +200,14 @@ FloatingWindow {
         const next = Object.assign({}, expanded);
         next[id] = open;
         expanded = next;
-        // Fechar um ramo com o escolhido dentro escolhe o próprio ramo.
+        // Closing a branch with the chosen one inside chooses the branch itself.
         if (!open && trail.includes(id))
             trail = index[id].ids;
     }
 
     function pick(id) {
         touched = true;
-        window.save(); // antes: pode trazer uma edição de fora e refazer o índice
+        window.save(); // first: it may bring an outside edit and rebuild the index
         if (index[id])
             select(index[id].ids);
     }
@@ -248,7 +248,7 @@ FloatingWindow {
                 x: 14
                 y: 8
                 width: parent.width - 28
-                text: (store.error !== "" ? "Arquivo com problema, nada é gravado até ser corrigido. " + store.error : "")
+                text: (store.error !== "" ? "The file has a problem, nothing is saved until it is fixed. " + store.error : "")
                     + (store.error !== "" && store.saveError !== "" ? "\n" : "") + store.saveError
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
@@ -319,7 +319,7 @@ FloatingWindow {
                 x: 14
                 width: undo.x - 24
                 anchors.verticalCenter: parent.verticalCenter
-                text: "As mudanças são gravadas na hora."
+                text: "Changes are saved right away."
                 elide: Text.ElideRight
                 color: Theme.dim
                 font.pixelSize: 12
@@ -330,7 +330,7 @@ FloatingWindow {
                 anchors.right: parent.right
                 anchors.rightMargin: 10
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Desfazer tudo"
+                text: "Undo all"
                 enabled: store.canUndo || window.keys?.canUndo === true
                 onClicked: {
                     if (store.canUndo)

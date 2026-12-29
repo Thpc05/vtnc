@@ -1,25 +1,25 @@
 import QtQuick
 
-// Widgets lado a lado. O tamanho implícito é a medida do conjunto.
+// Widgets side by side. The implicit size is the size of the whole set.
 Row {
     id: root
 
     required property color foreground
-    // Se um widget que não quer aparecer deixa de ocupar lugar.
+    // Whether a widget that doesn't want to show stops taking up space.
     property bool collapse: true
-    // Duração do deslize quando os widgets mudam de lugar (0 = sem deslize).
+    // Slide duration when widgets change place (0 = no slide).
     property int slideDuration: 0
 
-    // Um widget pode ter "wantsKeyboard" (pede o teclado), o sinal
-    // "closeRequested" (pede para fechar o group), "wantsShow" (diz se quer
-    // aparecer) e "slideDuration" (recebe a do group, para deslizar o que tiver
-    // dentro). O group só repassa.
+    // A widget may have "wantsKeyboard" (asks for the keyboard), the signal
+    // "closeRequested" (asks to close the group), "wantsShow" (says whether it
+    // wants to show up) and "slideDuration" (gets the group's, to slide what it
+    // has inside). The group only passes them on.
     property bool wantsKeyboard: false
     property bool wantsShow: false
     signal closeRequested
 
-    // Troca a lista de widgets. Os pedidos só são somados no fim: no meio da
-    // troca, o teclado seria solto e pedido de novo.
+    // Swaps the widget list. Requests are only added up at the end: in the middle
+    // of the swap, the keyboard would be released and asked for again.
     property bool loading: false
 
     function load(widgets) {
@@ -30,8 +30,8 @@ Row {
         updateKeyboard();
     }
 
-    // Quem passa a aparecer ou muda de lugar desliza até lá. Sem ida e volta:
-    // a curva não passa do destino.
+    // Whoever shows up or changes place slides there. No back and forth: the
+    // curve doesn't overshoot.
     move: Transition {
         enabled: root.slideDuration > 0
         NumberAnimation {
@@ -72,11 +72,11 @@ Row {
 
             onWantsKeyboardChanged: root.updateKeyboard()
             onWantsShowChanged: root.updateShow()
-            // Quem não tem "wantsShow" aparece sempre.
+            // Those without "wantsShow" always show.
             visible: !root.collapse || item?.wantsShow !== false
 
             onLoaded: {
-                // A cor pode mudar com o widget vivo.
+                // The color may change while the widget is alive.
                 item.foreground = Qt.binding(() => root.foreground);
                 if ("slideDuration" in item)
                     item.slideDuration = Qt.binding(() => root.slideDuration);
@@ -84,11 +84,11 @@ Row {
 
             anchors.verticalCenter: parent?.verticalCenter
 
-            // O tipo "clock" é o arquivo widgets/clock/Clock.qml.
+            // The "clock" type is the file widgets/clock/Clock.qml.
             Component.onCompleted: {
                 const type = modelData?.type;
                 if (typeof type !== "string" || !/^[a-z][a-z0-9]*$/.test(type)) {
-                    console.warn("vtnc: widget sem \"type\" válido: " + JSON.stringify(modelData));
+                    console.warn("vtnc: widget without a valid \"type\": " + JSON.stringify(modelData));
                     return;
                 }
                 const file = type.charAt(0).toUpperCase() + type.slice(1) + ".qml";
@@ -100,7 +100,7 @@ Row {
 
             onStatusChanged: {
                 if (status === Loader.Error)
-                    console.warn("vtnc: não foi possível criar o widget \"" + modelData.type + "\" (tipo inexistente ou com erro).");
+                    console.warn("vtnc: couldn't create widget \"" + modelData.type + "\" (type doesn't exist or has an error).");
             }
 
             Connections {

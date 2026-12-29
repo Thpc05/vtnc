@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Shapes
 import Quickshell.Services.UPower
 
-// Ícone de bateria e porcentagem. Opções: "showAt" (aparece neste nível ou
-// abaixo) e "lowAt" (vermelho neste nível ou abaixo, fora da tomada), de 0 a 100.
+// Battery icon and percentage. Options: "showAt" (shows at this level or below)
+// and "lowAt" (red at this level or below, when unplugged), from 0 to 100.
 Item {
     id: root
 
@@ -13,29 +13,29 @@ Item {
     readonly property int showAt: threshold("showAt", 100)
     readonly property int lowAt: threshold("lowAt", 20)
 
-    // O resumo que o UPower faz das baterias que alimentam o computador: junta
-    // duas baterias em uma e não conta as de mouse ou teclado.
+    // UPower's summary of the batteries that power the computer: joins two
+    // batteries into one and doesn't count mouse or keyboard ones.
     readonly property UPowerDevice battery: UPower.displayDevice
-    // Antes de "ready" os valores são zeros. "isPresent" é falso sem bateria.
+    // Before "ready" the values are zeros. "isPresent" is false with no battery.
     readonly property bool present: battery.ready && battery.isPresent
-    // O Quickshell entrega de 0 a 1. O inteiro da tela é o que se compara.
+    // Quickshell gives 0 to 1. The integer on screen is what gets compared.
     readonly property int percent: Math.min(100, Math.round(battery.percentage * 100))
     readonly property bool charging: battery.state === UPowerDeviceState.Charging
-    // "onBattery" é falso na tomada, mesmo cheia ou sem carregar. Ele chega à
-    // parte do estado, então "charging" evita um raio vermelho ao ligar o cabo.
+    // "onBattery" is false when plugged in, even if full or not charging. It
+    // arrives apart from the state, so "charging" avoids a red bolt when plugging in.
     readonly property bool low: UPower.onBattery && !charging && percent <= lowAt
 
-    // Lido pelo group que o contém.
+    // Read by the group that contains it.
     readonly property bool wantsShow: present && percent <= showAt
 
-    // Legível tanto em fundo preto quanto em fundo claro.
+    // Readable on both black and light backgrounds.
     readonly property color lowColor: "#e03131"
     readonly property color color: low ? lowColor : foreground
 
-    // Num group "autoOpen", que não tira widgets do lugar, só o desenho some.
+    // In an "autoOpen" group, which doesn't move widgets around, only the drawing goes away.
     visible: wantsShow
     implicitWidth: icon.width + 6 + label.implicitWidth
-    // A altura de uma linha, igual à do relógio.
+    // The height of one line, same as the clock's.
     implicitHeight: label.implicitHeight
 
     function threshold(key, fallback) {
@@ -44,7 +44,7 @@ Item {
             return fallback;
         if (Number.isFinite(value) && value >= 0 && value <= 100)
             return value;
-        console.warn("vtnc: battery: \"" + key + "\" deve ser um número de 0 a 100, usando " + fallback + ".");
+        console.warn("vtnc: battery: \"" + key + "\" must be a number from 0 to 100, using " + fallback + ".");
         return fallback;
     }
 
@@ -55,7 +55,7 @@ Item {
         height: 14
         anchors.verticalCenter: parent.verticalCenter
 
-        // Corpo.
+        // Body.
         Rectangle {
             y: 1
             width: 21
@@ -65,7 +65,7 @@ Item {
             border.width: 1
             border.color: root.color
 
-            // Carga.
+            // Charge.
             Rectangle {
                 x: 2
                 y: 2
@@ -77,7 +77,7 @@ Item {
             }
         }
 
-        // Polo.
+        // Terminal nub.
         Rectangle {
             x: 22
             y: 4.5
@@ -87,8 +87,8 @@ Item {
             color: root.color
         }
 
-        // Raio. O contorno, na cor oposta à do texto, o separa da carga em
-        // qualquer nível.
+        // Bolt. The outline, in the color opposite to the text, separates it from
+        // the charge at any level.
         Shape {
             anchors.fill: parent
             visible: root.charging

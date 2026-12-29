@@ -4,33 +4,33 @@ import Quickshell
 import "Values.js" as Values
 import "Theme.js" as Theme
 
-// Uma opção: nome, controle conforme o tipo e explicação. Não sabe de quem é.
+// One option: name, control by type and explanation. It doesn't know whose it is.
 FocusScope {
     id: root
 
-    required property var option // entrada do options.json
-    required property var stored // o do arquivo; undefined se ausente
-    // "typing" adia a gravação enquanto se digita.
+    required property var option // options.json entry
+    required property var stored // the file's; undefined if missing
+    // "typing" delays saving while you type.
     signal edited(var value, int delay, bool typing)
     signal dropped
     signal committed
 
     readonly property var shown: stored === undefined ? option.default : stored
-    // O arquivo tem algo que a shell não usa.
+    // The file has something the shell doesn't use.
     readonly property bool broken: !Values.valid(option, shown)
     readonly property bool ranged: option.min !== undefined && option.max !== undefined
     readonly property real stepSize: option.step ?? 1
 
     implicitHeight: column.implicitHeight
 
-    // Sem os restos de conta com vírgula (0.30000000000000004).
+    // Without floating-point leftovers (0.30000000000000004).
     function rounded(value) {
         return Number((Math.round(value / stepSize) * stepSize).toFixed(4));
     }
 
     function nudge(direction) {
         const base = typeof shown === "number" ? shown : option.default;
-        // Um valor do arquivo já fora dos limites não é puxado no sentido contrário.
+        // A file value already out of limits isn't pulled the opposite way.
         const low = Math.min(option.typeMin ?? option.min ?? -Infinity, base);
         const high = Math.max(option.typeMax ?? option.max ?? Infinity, base);
         const next = Math.max(low, Math.min(high, Number((base + direction * stepSize).toFixed(4))));
@@ -64,8 +64,8 @@ FocusScope {
         Text {
             width: parent.width
             visible: root.option.type === "number" && loader.item?.refused === true
-            text: "Aceita de " + (root.option.typeMin ?? root.option.min) + " a " + (root.option.typeMax ?? root.option.max)
-                + (root.option.integer ? ", sem casas decimais." : ".")
+            text: "Accepts " + (root.option.typeMin ?? root.option.min) + " to " + (root.option.typeMax ?? root.option.max)
+                + (root.option.integer ? ", no decimals." : ".")
             wrapMode: Text.Wrap
             color: Theme.error
             font.pixelSize: 12
@@ -74,7 +74,7 @@ FocusScope {
         Text {
             width: parent.width
             visible: root.broken
-            text: "O valor no arquivo é inválido."
+            text: "The value in the file is invalid."
             wrapMode: Text.Wrap
             color: Theme.error
             font.pixelSize: 12
@@ -108,7 +108,7 @@ FocusScope {
                 Keys.onEnterPressed: click()
                 onToggled: root.edited(checked, 150, false)
 
-                // Um Binding: o clique não desfaz a ligação com o arquivo.
+                // A Binding: clicking doesn't break the link with the file.
                 Binding {
                     target: control
                     property: "checked"
@@ -136,7 +136,7 @@ FocusScope {
                 contentItem: Text {
                     leftPadding: 56
                     verticalAlignment: Text.AlignVCenter
-                    text: control.checked ? "Sim" : "Não"
+                    text: control.checked ? "Yes" : "No"
                     color: Theme.dim
                     font.pixelSize: 13
                 }
@@ -144,7 +144,7 @@ FocusScope {
         }
     }
 
-    // Número, cor, texto e comando: um campo, com o que o tipo pede em volta.
+    // Number, color, text and command: one field, with what the type needs around it.
     Component {
         id: field
 
@@ -191,7 +191,7 @@ FocusScope {
                 x: input.width + 9
                 width: parent.width - x
                 height: parent.height
-                // Barra quando a shell impõe os dois limites; senão, botões de passo.
+                // Slider when the shell enforces both limits; otherwise, step buttons.
                 sourceComponent: root.ranged ? bar : steps
             }
 
@@ -291,18 +291,18 @@ FocusScope {
 
             readonly property var entries: root.option.type === "monitor" ? monitors() : listed(root.option.choices)
 
-            // Um valor de fora da lista aparece como está, para não parecer outro.
+            // A value from outside the list shows as it is, so it doesn't look like another.
             function listed(list) {
                 return list.some(entry => entry.value === root.shown) ? list
-                    : list.concat([{ value: root.shown, name: Values.format(root.shown) + " (desconhecido)" }]);
+                    : list.concat([{ value: root.shown, name: Values.format(root.shown) + " (unknown)" }]);
             }
 
             function monitors() {
-                const list = [{ value: "", name: "A que estiver em foco" }].concat(Quickshell.screens
+                const list = [{ value: "", name: "The focused one" }].concat(Quickshell.screens
                     .filter(screen => screen.name).map(screen => ({ value: screen.name, name: screen.name })));
                 if (list.some(entry => entry.value === root.shown))
                     return list;
-                return list.concat([{ value: root.shown, name: Values.format(root.shown) + " (desligado)" }]);
+                return list.concat([{ value: root.shown, name: Values.format(root.shown) + " (off)" }]);
             }
 
             function sync() {
@@ -372,7 +372,7 @@ FocusScope {
                 y: box.height + 2
                 width: box.width
                 padding: 1
-                // Fica dentro da janela, mesmo baixa; o que não couber rola.
+                // Stays inside the window, even a short one; what doesn't fit scrolls.
                 margins: 8
                 height: Math.min(contentItem.implicitHeight + 2, 280)
                 contentItem: ListView {

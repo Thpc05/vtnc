@@ -3,12 +3,12 @@ import Quickshell
 import Quickshell.Io
 import "Values.js" as Values
 
-// Lê os options.json: o que cada island, group e widget deixa configurar. Um
-// arquivo ausente ou errado só deixa o item sem opções.
+// Reads the options.json files: what each island, group and widget lets you
+// configure. A missing or wrong file only leaves the item without options.
 Scope {
     id: root
 
-    property var widgets: ({}) // tipo -> opções, já lidas
+    property var widgets: ({}) // type -> options, already read
 
     FileView {
         id: file
@@ -24,7 +24,7 @@ Scope {
         try {
             return JSON.parse(text);
         } catch (error) {
-            console.warn("vtnc: " + relative + " inválido: " + error.message);
+            console.warn("vtnc: invalid " + relative + ": " + error.message);
             return null;
         }
     }
@@ -33,7 +33,7 @@ Scope {
         return Values.isObject(option) && typeof option.name === "string"
             && typeof option.key === "string" && /^[A-Za-z0-9]+(\.[A-Za-z0-9]+)*$/.test(option.key) && option.key !== "type"
             && (option.type !== "choice" || (Array.isArray(option.choices) && option.choices.every(c => Values.isObject(c) && typeof c.name === "string")))
-            && Values.valid(option, option.default); // recusa também um tipo desconhecido
+            && Values.valid(option, option.default); // also rejects an unknown type
     }
 
     function clean(list) {
@@ -50,7 +50,7 @@ Scope {
     }
 
     function widget(type) {
-        // A mesma regra de nome do Group: o tipo vira o nome de uma pasta.
+        // Same name rule as Group: the type becomes a folder name.
         if (typeof type !== "string" || !/^[a-z][a-z0-9]*$/.test(type))
             return [];
         if (!Object.prototype.hasOwnProperty.call(widgets, type))

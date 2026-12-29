@@ -2,34 +2,34 @@
   "island": [
     {
       "id": "appearance",
-      "name": "Aparência",
+      "name": "Appearance",
       "options": [
-        {"key": "background", "name": "Fundo", "help": "Cor da island. Ex.: #000000.", "type": "color", "default": "#000000", "section": "Cores"},
-        {"key": "foreground", "name": "Texto", "help": "Cor de textos e ícones.", "type": "color", "default": "#f2f2f2", "section": "Cores"},
-        {"key": "radius", "name": "Cantos", "help": "Raio dos cantos, em pixels.", "type": "number", "default": 20, "section": "Forma", "integer": true, "typeMin": 0, "typeMax": 200},
-        {"key": "padding.x", "name": "Padding X", "help": "Espaço interno à esquerda e à direita.", "type": "number", "default": 16, "section": "Forma", "integer": true, "typeMin": 0, "typeMax": 200},
-        {"key": "padding.y", "name": "Padding Y", "help": "Espaço interno em cima e embaixo.", "type": "number", "default": 8, "section": "Forma", "integer": true, "typeMin": 0, "typeMax": 200},
-        {"key": "morph.duration", "name": "Duração", "help": "Tempo da mudança de tamanho, em ms. 0 desliga.", "type": "number", "default": 350, "section": "Morph", "min": 0, "max": 5000, "step": 10, "integer": true},
-        {"key": "morph.bounce", "name": "Bounce", "help": "Quanto passa do tamanho final. 0 desliga.", "type": "number", "default": 1, "section": "Morph", "min": 0, "max": 2, "step": 0.1},
-        {"key": "morph.recoil", "name": "Recoil", "help": "Quantos pixels a island se move junto. 0 desliga.", "type": "number", "default": 2, "section": "Morph", "min": 0, "max": 20, "step": 1, "integer": true}
+        {"key": "background", "name": "Background", "help": "Island color. E.g. #000000.", "type": "color", "default": "#000000", "section": "Colors"},
+        {"key": "foreground", "name": "Text", "help": "Color of text and icons.", "type": "color", "default": "#f2f2f2", "section": "Colors"},
+        {"key": "radius", "name": "Corners", "help": "Corner radius, in pixels.", "type": "number", "default": 20, "section": "Shape", "integer": true, "typeMin": 0, "typeMax": 200},
+        {"key": "padding.x", "name": "Padding X", "help": "Inner space on the left and right.", "type": "number", "default": 16, "section": "Shape", "integer": true, "typeMin": 0, "typeMax": 200},
+        {"key": "padding.y", "name": "Padding Y", "help": "Inner space at the top and bottom.", "type": "number", "default": 8, "section": "Shape", "integer": true, "typeMin": 0, "typeMax": 200},
+        {"key": "morph.duration", "name": "Duration", "help": "Time of the size change, in ms. 0 turns it off.", "type": "number", "default": 350, "section": "Morph", "min": 0, "max": 5000, "step": 10, "integer": true},
+        {"key": "morph.bounce", "name": "Bounce", "help": "How far it goes past the final size. 0 turns it off.", "type": "number", "default": 1, "section": "Morph", "min": 0, "max": 2, "step": 0.1},
+        {"key": "morph.recoil", "name": "Recoil", "help": "How many pixels the island moves along. 0 turns it off.", "type": "number", "default": 2, "section": "Morph", "min": 0, "max": 20, "step": 1, "integer": true}
       ]
     },
     {
       "id": "position",
-      "name": "Posição",
+      "name": "Position",
       "options": [
-        {"key": "anchor", "name": "Anchor", "help": "Onde a island fica na tela.", "type": "choice", "default": "top", "section": "Lugar", "choices": [{"value": "top-left", "name": "Em cima, à esquerda"}, {"value": "top", "name": "Em cima"}, {"value": "top-right", "name": "Em cima, à direita"}, {"value": "left", "name": "Esquerda"}, {"value": "center", "name": "Centro"}, {"value": "right", "name": "Direita"}, {"value": "bottom-left", "name": "Embaixo, à esquerda"}, {"value": "bottom", "name": "Embaixo"}, {"value": "bottom-right", "name": "Embaixo, à direita"}]},
-        {"key": "offset.x", "name": "Offset X", "help": "A partir da borda encostada. Pode ser negativa.", "type": "number", "default": 0, "section": "Lugar", "integer": true, "typeMin": -2000, "typeMax": 2000},
-        {"key": "offset.y", "name": "Offset Y", "help": "A partir da borda encostada. Pode ser negativa.", "type": "number", "default": 0, "section": "Lugar", "integer": true, "typeMin": -2000, "typeMax": 2000},
-        {"key": "reserve", "name": "Reservar espaço", "help": "As janelas não ficam por baixo. Só no meio de uma borda.", "type": "boolean", "default": false, "section": "Tela"},
-        {"key": "monitor", "name": "Monitor", "help": "Em qual tela a island aparece.", "type": "monitor", "default": "", "section": "Tela"}
+        {"key": "anchor", "name": "Anchor", "help": "Where the island sits on the screen.", "type": "choice", "default": "top", "section": "Place", "choices": [{"value": "top-left", "name": "Top left"}, {"value": "top", "name": "Top"}, {"value": "top-right", "name": "Top right"}, {"value": "left", "name": "Left"}, {"value": "center", "name": "Center"}, {"value": "right", "name": "Right"}, {"value": "bottom-left", "name": "Bottom left"}, {"value": "bottom", "name": "Bottom"}, {"value": "bottom-right", "name": "Bottom right"}]},
+        {"key": "offset.x", "name": "Offset X", "help": "From the edge it touches. Can be negative.", "type": "number", "default": 0, "section": "Place", "integer": true, "typeMin": -2000, "typeMax": 2000},
+        {"key": "offset.y", "name": "Offset Y", "help": "From the edge it touches. Can be negative.", "type": "number", "default": 0, "section": "Place", "integer": true, "typeMin": -2000, "typeMax": 2000},
+        {"key": "reserve", "name": "Reserve space", "help": "Windows don't go under it. Only in the middle of an edge.", "type": "boolean", "default": false, "section": "Screen"},
+        {"key": "monitor", "name": "Monitor", "help": "Which screen the island shows on.", "type": "monitor", "default": "", "section": "Screen"}
       ]
     }
   ],
   "group": {
     "options": [
-      {"key": "spacing", "name": "Spacing", "help": "Espaço entre os widgets, em pixels.", "type": "number", "default": 8, "section": "Widgets", "integer": true, "typeMin": 0, "typeMax": 200},
-      {"key": "onClose", "name": "Ao fechar este group", "help": "Para onde a island volta. Vale para groups abertos por comando.", "type": "choice", "default": "default", "section": "Comportamento", "choices": [{"value": "default", "name": "Voltar ao padrão"}, {"value": "previous", "name": "Voltar ao anterior"}]}
+      {"key": "spacing", "name": "Spacing", "help": "Space between widgets, in pixels.", "type": "number", "default": 8, "section": "Widgets", "integer": true, "typeMin": 0, "typeMax": 200},
+      {"key": "onClose", "name": "When this group closes", "help": "Where the island goes back to. For groups opened by command.", "type": "choice", "default": "default", "section": "Behavior", "choices": [{"value": "default", "name": "Back to default"}, {"value": "previous", "name": "Back to previous"}]}
     ]
   }
 }

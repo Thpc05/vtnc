@@ -1,16 +1,16 @@
--- Atalhos do vtnc. Cada um substitui o que já existir na mesma tecla.
--- ARQUIVO GERADO pela janela de settings a partir de ~/.config/vtnc/keybinds.json:
--- não edite aqui, a próxima mudança apaga. Os seus atalhos à mão vão em "custom".
+-- vtnc keybinds. Each one replaces what already exists on the same key.
+-- GENERATED FILE, written by the settings window from ~/.config/vtnc/keybinds.json:
+-- don't edit here, the next change erases it. Your handwritten keybinds go in "custom".
 
--- O Hyprland não herda necessariamente o PATH do terminal; o shell expande o HOME.
+-- Hyprland doesn't necessarily inherit the terminal's PATH; the shell expands HOME.
 local vtnc = '"$HOME/.local/bin/vtnc"'
 
--- "bare" é um modificador sozinho: vale ao soltar e também sem o modificador.
+-- "bare" is a lone modifier: fires on release and also without the modifier.
 local binds = {
     { mods = { "SUPER" }, key = "SUPER_L", bare = true, vtnc = "toggle launcher" },
 }
 
--- Todas as ordens dos modificadores: o unbind compara o texto da combinação.
+-- All orders of the modifiers: unbind compares the combination's text.
 local function orders(list)
     if #list == 0 then
         return { {} }
@@ -33,14 +33,14 @@ local function combo(mods, key)
     return table.concat(parts, " + ")
 end
 
--- O unbind ignora maiúsculas, mas não os outros nomes de um modificador ou tecla.
+-- unbind ignores case, but not the other names of a modifier or key.
 local aliases = { SUPER = { "SUPER", "WIN", "LOGO", "MOD4", "META" }, CTRL = { "CTRL", "CONTROL" }, ALT = { "ALT", "MOD1" } }
 local synonyms = {
     page_up = { "Page_Up", "Prior" }, prior = { "Page_Up", "Prior" },
     page_down = { "Page_Down", "Next" }, next = { "Page_Down", "Next" },
 }
 
--- Cada modo de escrever os modificadores nesta ordem.
+-- Each way of writing the modifiers in this order.
 local function spellings(mods)
     local result = { {} }
     for _, mod in ipairs(mods) do
@@ -57,7 +57,7 @@ local function spellings(mods)
     return result
 end
 
--- Todos os unbind antes de todos os bind: um unbind remove todos os binds da tecla.
+-- All unbinds before all binds: an unbind removes every bind of the key.
 for _, bind in ipairs(binds) do
     for _, order in ipairs(orders(bind.mods)) do
         for _, mods in ipairs(spellings(order)) do
@@ -71,12 +71,12 @@ for _, bind in ipairs(binds) do
     end
 end
 
--- Os binds feitos, para o "custom" poder ficar com a tecla (ver hyprland.lua).
+-- The binds made, so "custom" can take the key (see hyprland.lua).
 local made = {}
 for _, bind in ipairs(binds) do
     local keys = combo(bind.mods, bind.key)
     local command = bind.vtnc and vtnc .. " " .. bind.vtnc or bind.command
-    -- A descrição é como a janela de settings reconhece os binds do vtnc.
+    -- The description is how the settings window recognizes vtnc's binds.
     local handle = hl.bind(keys, hl.dsp.exec_cmd(command), { release = bind.bare, description = "vtnc: " .. keys })
     if handle then
         table.insert(made, { handle = handle, bare = bind.bare })

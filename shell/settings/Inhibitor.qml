@@ -1,7 +1,7 @@
 import Quickshell.Wayland
 
-// Pausa os atalhos do Hyprland enquanto existe. Em arquivo próprio: se este
-// módulo faltar, só a pausa deixa de funcionar.
+// Pauses Hyprland's keybinds while it exists. In its own file: if this module is
+// missing, only the pause stops working.
 ShortcutInhibitor {
     enabled: true
 }
