@@ -8,6 +8,7 @@ local vtnc = '"$HOME/.local/bin/vtnc"'
 -- "bare" is a lone modifier: fires on release and also without the modifier.
 local binds = {
     { mods = { "SUPER" }, key = "SUPER_L", bare = true, vtnc = "toggle launcher" },
+    { mods = { "SUPER" }, key = "comma", vtnc = "toggle settings" },
 }
 
 -- All orders of the modifiers: unbind compares the combination's text.
@@ -77,7 +78,12 @@ for _, bind in ipairs(binds) do
     local keys = combo(bind.mods, bind.key)
     local command = bind.vtnc and vtnc .. " " .. bind.vtnc or bind.command
     -- The description is how the settings window recognizes vtnc's binds.
-    local handle = hl.bind(keys, hl.dsp.exec_cmd(command), { release = bind.bare, description = "vtnc: " .. keys })
+    local handle = hl.bind(keys, hl.dsp.exec_cmd(command), {
+        release = bind.bare,
+        repeating = bind.repeating,
+        locked = bind.locked,
+        description = "vtnc: " .. keys,
+    })
     if handle then
         table.insert(made, { handle = handle, bare = bind.bare })
     end

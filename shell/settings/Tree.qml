@@ -192,16 +192,19 @@ Flickable {
                 MouseArea {
                     anchors.fill: parent
                     onClicked: mouse => {
-                        root.forceActiveFocus();
+                        // All read before taking the focus: the field that loses it
+                        // saves, and that may rebuild the rows, this one too.
+                        const tree = root;
                         const row = line.row;
                         const marker = Math.abs(mouse.x - line.nodeX) <= 10;
                         // One click opens the branch; on the chosen one, closes it.
                         const open = marker ? !row.open : !(row.open && line.selected);
+                        tree.forceActiveFocus();
                         if (!marker || row.child === null)
-                            root.picked(row.id);
-                        // Last: opening or closing rebuilds the rows, this one too.
+                            tree.picked(row.id);
+                        // Last: opening or closing rebuilds the rows too.
                         if (row.child !== null)
-                            root.toggled(row.id, open);
+                            tree.toggled(row.id, open);
                     }
                 }
             }

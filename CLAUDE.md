@@ -14,7 +14,7 @@ usuário são em português.
 - `shell/widgets/<nome>/`: um widget por pasta. Não controla a island.
 - `shell/settings/`: a janela de settings. Monta as opções a partir dos
   `options.json` de `core/` e de cada widget, sem conhecer nenhum pelo nome.
-- `config/`: desenho inicial das islands e lista inicial de keybinds.
+- `config/`: desenho inicial das islands e os keybinds do próprio vtnc, com o nível de cada um.
 - `hypr/`: modelos copiados para `~/.config/hypr/vtnc/`. O `keybinds.lua` é a saída do
   gerador de `shell/settings/Keybinds.js` para `config/keybinds.json`: mude os dois juntos.
 

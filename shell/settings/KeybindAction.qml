@@ -1,0 +1,122 @@
+import QtQuick
+import "Keybinds.js" as Keybinds
+import "Theme.js" as Theme
+
+// The action editor of a "free" keybind: its type and what the type needs.
+Column {
+    id: root
+
+    required property string type // "app", "vtnc" or "command"
+    required property var action
+    required property var openable // names of the groups that commands open
+    signal typeChosen(string type)
+    signal changed(var changes) // to save now; may be a function of the current action
+    signal typed(string key, var value) // to save on Enter or on leaving
+    signal dropped
+    signal committed
+
+    spacing: 16
+
+    function pickApp(app) {
+        const chosen = { type: "app", id: app.id, name: app.name, command: [...app.command], directory: app.workingDirectory };
+        // A terminal app needs one: the same default as the launcher. A function:
+        // a terminal still being typed is saved before this.
+        changed(current => Object.assign(chosen, { terminal: app.runInTerminal ? current.terminal || "kitty" : "" }));
+    }
+
+    Option {
+        width: parent.width
+        option: ({
+            name: "Type", type: "choice", default: "app", choices: [
+                { value: "app", name: "Open an app" },
+                { value: "vtnc", name: "vtnc command" },
+                { value: "command", name: "Custom command" }
+            ]
+        })
+        stored: root.type
+        onEdited: value => root.typeChosen(value)
+    }
+
+    Loader {
+        width: parent.width
+        sourceComponent: root.type === "app" ? appAction : root.type === "vtnc" ? vtncAction
+            : root.type === "command" ? commandAction : null
+    }
+
+    Component {
+        id: appAction
+
+        Column {
+            spacing: 10
+
+            Text {
+                width: parent.width
+                text: Keybinds.run(root.action) && root.action.type === "app" ? Keybinds.describe(root.action) : "Choose an app."
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                color: Theme.text
+                font.pixelSize: 14
+            }
+
+            AppPicker {
+                width: parent.width
+                current: root.action.type === "app" ? root.action.id ?? "" : ""
+                onPicked: entry => root.pickApp(entry)
+            }
+
+            Option {
+                width: parent.width
+                visible: root.action.type === "app" && !!root.action.terminal
+                option: ({ name: "Terminal", type: "text", default: "", help: "This app runs in a terminal. Enter saves." })
+                stored: root.action.terminal
+                onEdited: value => root.typed("terminal", value)
+                onDropped: root.dropped()
+                onCommitted: root.committed()
+            }
+        }
+    }
+
+    Component {
+        id: vtncAction
+
+        Column {
+            spacing: 16
+
+            Option {
+                width: parent.width
+                option: ({
+                    name: "What to do", type: "choice", default: "toggle", choices: [
+                        { value: "toggle", name: "Open or close" },
+                        { value: "open", name: "Open" },
+                        { value: "close", name: "Close" }
+                    ]
+                })
+                stored: root.action.verb
+                onEdited: value => root.changed({ type: "vtnc", verb: value })
+            }
+
+            Option {
+                width: parent.width
+                option: ({
+                    name: "Which one", type: "choice", default: "",
+                    choices: [{ value: "", name: "Choose…" }, { value: "settings", name: "Settings" }]
+                        .concat(root.openable.map(name => ({ value: name, name: "Group " + name })))
+                })
+                stored: root.action.group
+                onEdited: value => root.changed({ type: "vtnc", verb: root.action.verb ?? "toggle", group: value })
+            }
+        }
+    }
+
+    Component {
+        id: commandAction
+
+        Option {
+            option: ({ name: "Command", type: "text", default: "", help: "Runs as in a terminal. Enter saves." })
+            stored: root.action.type === "command" ? root.action.command : undefined
+            onEdited: value => root.typed("command", value)
+            onDropped: root.dropped()
+            onCommitted: root.committed()
+        }
+    }
+}

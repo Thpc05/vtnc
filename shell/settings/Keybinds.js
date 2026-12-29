@@ -1,6 +1,7 @@
 .pragma library
-// Keybind rules, without screen or file: what a keybind means, what the captured
-// key is called in Hyprland and the keybinds.lua generated from the list.
+// Keybind rules, without screen or file: what a keybind means, its group and level,
+// what the captured key is called in Hyprland and the keybinds.lua generated from
+// the list.
 
 // In the order they show up; "bit" is the one in hyprctl's "modmask".
 var MODS = [
@@ -11,6 +12,13 @@ var MODS = [
 ];
 // A lone modifier: the bind fires on release ("tap").
 var LONE = /^(super|shift|control|alt)_[lr]$/i;
+// In the order they show up. "add": the action type of a keybind added there.
+var GROUPS = [
+    { id: "hyprland", name: "Hyprland" },
+    { id: "vtnc", name: "vtnc", add: "vtnc" },
+    { id: "apps", name: "Apps", add: "app" },
+    { id: "others", name: "Others", add: "command" }
+];
 
 function isObject(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -59,16 +67,20 @@ function keyLabel(key) {
     return key.indexOf("code:") === 0 ? "key " + key.substring(5) : key;
 }
 
+// "mods" are labels. A lone modifier is a tap, and doesn't repeat its own name.
+function join(mods, key, tap) {
+    const family = LONE.test(key) ? modifier(key.split("_")[0]).label : "";
+    return mods.filter(name => name !== family).concat([keyLabel(key)]).join(" + ") + (tap ? " (tap)" : "");
+}
+
 function label(entry) {
+    // From the Hyprland config: any key and modifiers hyprctl reports.
+    if (entry?.level === "config")
+        return join(MODS.filter(mod => entry.modmask & mod.bit).map(mod => mod.label), entry.key, entry.tap);
     const found = combo(entry);
     if (!found)
         return isObject(entry) && entry.key ? "Invalid key" : "No key";
-    const mods = MODS.filter(mod => found.mods.indexOf(mod.name) >= 0).map(mod => mod.label);
-    if (LONE.test(found.key)) {
-        const family = modifier(found.key.split("_")[0]).label;
-        return mods.filter(name => name !== family).concat([keyLabel(found.key)]).join(" + ") + " (tap)";
-    }
-    return mods.concat([keyLabel(found.key)]).join(" + ");
+    return join(MODS.filter(mod => found.mods.indexOf(mod.name) >= 0).map(mod => mod.label), found.key, LONE.test(found.key));
 }
 
 // A word for the shell, quoted only if needed.
@@ -99,6 +111,10 @@ function run(action) {
     return null;
 }
 
+function title(entry) {
+    return entry.level === "config" ? entry.what : describe(entry.action);
+}
+
 function describe(action) {
     if (!run(action))
         return "No action";
@@ -110,25 +126,186 @@ function describe(action) {
     return verb + (action.group === "settings" ? " settings" : " group " + action.group);
 }
 
+function group(entry) {
+    if (entry.level === "config")
+        return entry.group;
+    const type = entry.action?.type;
+    return type === "vtnc" ? "vtnc" : type === "app" ? "apps" : "others";
+}
+
+// The "needed" keybind that owns the key "found", other than "id". Or null.
+function owner(list, found, id) {
+    return list.find(entry => {
+        const theirs = entry.level === "needed" && entry.id !== id ? combo(entry) : null;
+        return theirs !== null && same(theirs, found);
+    }) ?? null;
+}
+
+// vtnc's keybinds ("project", from config/keybinds.json) with the user's keys, then
+// the user's own ("free"). "data" is the user's file. vtnc's are always there.
+function merge(project, data) {
+    const keys = isObject(data.keys) ? data.keys : {};
+    const own = project.map(entry => Object.assign({}, entry));
+    for (const entry of own) {
+        const mine = keys[entry.id];
+        if (entry.level !== "recommended" || !isObject(mine) || mine.key === undefined)
+            continue;
+        const found = combo(mine);
+        if (!found)
+            entry.ignored = "invalid";
+        else if (owner(own, found, entry.id))
+            entry.ignored = "reserved";
+        else
+            Object.assign(entry, { mods: found.mods, key: found.key, changed: true });
+    }
+    return own.concat(data.binds.map((raw, i) => Object.assign({}, isObject(raw) ? raw : {}, { id: "free:" + i, level: "free" })));
+}
+
+function noted(note, modmask, key) {
+    return isObject(note) && note.modmask === modmask && canonical(String(note.key)) === canonical(key);
+}
+
+// The keybinds of the Hyprland config, from "hyprctl binds -j": the ones that
+// aren't vtnc's and aren't in a submap. Hyprland only tells the kind of action.
+function external(binds, notes) {
+    const count = {};
+    return (binds ?? []).filter(bind => isObject(bind) && !bind.submap && !String(bind.description).startsWith("vtnc: ")).map(bind => {
+        const key = bind.keycode > 0 ? "code:" + bind.keycode : bind.catch_all ? "catchall" : String(bind.key);
+        const spot = bind.modmask + " " + canonical(key);
+        count[spot] = (count[spot] ?? 0) + 1;
+        const lua = /^HL\.Dispatcher\((\w+)\)$/.exec(bind.dispatcher)?.[1];
+        const command = /^exec/.test(lua ?? bind.dispatcher);
+        const name = command ? "Command" : lua ? lua.charAt(0).toUpperCase() + lua.slice(1).replace(/_/g, " ") : "Unknown action";
+        const note = notes.find(found => noted(found, bind.modmask, key));
+        return {
+            id: "config:" + spot + " " + count[spot], level: "config", group: command || !lua ? "others" : "hyprland",
+            modmask: bind.modmask, key: key, tap: bind.release === true && LONE.test(key), what: name,
+            description: typeof note?.description === "string" ? note.description : String(bind.description ?? "")
+        };
+    });
+}
+
+// The first format listed every keybind in "binds". One that does what a vtnc
+// keybind does becomes it: its key is kept and unknown fields go along.
+function upgrade(data, project) {
+    if (data.version >= 2)
+        return data;
+    const binds = data.binds.slice();
+    const keys = Object.assign({}, data.keys);
+    for (const own of project) {
+        const does = raw => combo(raw) !== null && JSON.stringify(run(raw.action)) === JSON.stringify(run(own.action));
+        const onDefault = raw => does(raw) && same(combo(raw), combo(own));
+        let at = binds.findIndex(onDefault);
+        // In another key: a "recommended" takes it; next to a "needed" it stays free.
+        if (at < 0 && own.level === "recommended")
+            at = binds.findIndex(does);
+        if (at < 0)
+            continue;
+        const rest = Object.assign({}, binds[at]);
+        // Of the action too, only what vtnc doesn't know.
+        const unknown = Object.assign({}, rest.action);
+        for (const field in own.action)
+            delete unknown[field];
+        delete rest.action;
+        if (Object.keys(unknown).length > 0)
+            rest.action = unknown;
+        if (onDefault(binds[at])) {
+            delete rest.mods;
+            delete rest.key;
+        }
+        if (Object.keys(rest).length > 0)
+            keys[own.id] = rest;
+        binds.splice(at, 1);
+    }
+    const next = Object.assign({ version: 2 }, data, { version: 2, binds: binds });
+    if (Object.keys(keys).length > 0)
+        next.keys = keys;
+    return next;
+}
+
+// The user's file after changing "entry" (one of merge() or external()): "changes"
+// are the new fields, null removes. null if its level doesn't allow it.
+function edit(data, project, entry, changes) {
+    const fields = changes === null ? [] : Object.keys(changes);
+    const only = allowed => changes !== null && fields.every(field => allowed.indexOf(field) >= 0);
+    const found = changes?.key !== undefined ? combo(changes) : null;
+    if (found && owner(merge(project, data), found, entry.id))
+        return null;
+    const next = JSON.parse(JSON.stringify(data));
+    if (entry.level === "free") {
+        const at = Number(entry.id.substring(5));
+        if (changes === null) {
+            next.binds.splice(at, 1);
+            return next;
+        }
+        const raw = Object.assign({}, isObject(next.binds[at]) ? next.binds[at] : {}, changes);
+        for (const field of fields) {
+            if (changes[field] === false || changes[field] === "" || changes[field] === undefined)
+                delete raw[field];
+        }
+        next.binds[at] = raw;
+    } else if (entry.level === "recommended" && only(["mods", "key"]) && found) {
+        const keys = Object.assign({}, next.keys);
+        const mine = Object.assign({}, keys[entry.id], changes);
+        const standard = combo(project.find(own => own.id === entry.id));
+        if (found.mask === standard.mask && found.key.toLowerCase() === standard.key.toLowerCase()) {
+            delete mine.mods;
+            delete mine.key;
+        }
+        if (Object.keys(mine).length > 0)
+            keys[entry.id] = mine;
+        else
+            delete keys[entry.id];
+        if (Object.keys(keys).length > 0)
+            next.keys = keys;
+        else
+            delete next.keys;
+    } else if (entry.level === "config" && only(["description"])) {
+        const notes = (next.notes ?? []).slice();
+        const at = notes.findIndex(note => noted(note, entry.modmask, entry.key));
+        const note = Object.assign({ modmask: entry.modmask, key: entry.key }, notes[at], changes);
+        if (!note.description)
+            delete note.description;
+        const empty = Object.keys(note).every(field => field === "modmask" || field === "key");
+        if (at >= 0)
+            notes.splice(at, 1, ...(empty ? [] : [note]));
+        else if (!empty)
+            notes.push(note);
+        if (notes.length > 0)
+            next.notes = notes;
+        else
+            delete next.notes;
+    } else {
+        return null;
+    }
+    return next;
+}
+
 function luaString(text) {
     const short = { "\\": "\\\\", "\"": "\\\"", "\n": "\\n", "\r": "\\r", "\t": "\\t" };
     return "\"" + text.replace(/[\\"\x00-\x1f\x7f]/g, c => short[c] ?? "\\" + ("00" + c.charCodeAt(0)).slice(-3)) + "\"";
 }
 
 // The whole keybinds.lua. Only the table changes; the rest is fixed. An
-// incomplete or invalid keybind is left out.
+// incomplete or invalid keybind is left out, and so is a "free" one on the key of
+// a "needed" one.
 function generate(list) {
     const rows = [];
     for (const entry of list) {
         const found = combo(entry);
         const what = found ? run(entry.action) : null;
-        if (!what)
+        if (!what || (entry.level === "free" && owner(list, found, entry.id)))
             continue;
         const fields = ["mods = " + (found.mods.length > 0 ? "{ " + found.mods.map(luaString).join(", ") + " }" : "{}"),
             "key = " + luaString(found.key)];
         if (LONE.test(found.key))
             fields.push("bare = true");
         fields.push(what.vtnc !== undefined ? "vtnc = " + luaString(what.vtnc) : "command = " + luaString(what.command));
+        // A tap fires on release: there is nothing to hold.
+        if (entry.repeating === true && !LONE.test(found.key))
+            fields.push("repeating = true");
+        if (entry.locked === true)
+            fields.push("locked = true");
         rows.push("    { " + fields.join(", ") + " },\n");
     }
     return HEAD + rows.join("") + TAIL;
@@ -214,7 +391,12 @@ for _, bind in ipairs(binds) do
     local keys = combo(bind.mods, bind.key)
     local command = bind.vtnc and vtnc .. " " .. bind.vtnc or bind.command
     -- The description is how the settings window recognizes vtnc's binds.
-    local handle = hl.bind(keys, hl.dsp.exec_cmd(command), { release = bind.bare, description = "vtnc: " .. keys })
+    local handle = hl.bind(keys, hl.dsp.exec_cmd(command), {
+        release = bind.bare,
+        repeating = bind.repeating,
+        locked = bind.locked,
+        description = "vtnc: " .. keys,
+    })
     if handle then
         table.insert(made, { handle = handle, bare = bind.bare })
     end

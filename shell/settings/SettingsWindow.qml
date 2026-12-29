@@ -18,14 +18,17 @@ FloatingWindow {
     minimumSize: Qt.size(420, 320)
 
     property var core: ({ island: [], group: [] })
-    property var tree: [] // nodes: { id, label, children, page }
-    property var index: ({}) // id -> { node, ids, labels }
+    // Nodes: { id, label, children, page, inside? }. "inside" are items with a page of
+    // their own that the tree doesn't show; their parent stays marked instead.
+    property var tree: []
+    property var index: ({}) // id -> { node, ids, labels, hidden }
     property var expanded: ({})
     property var trail: [] // ids from the root to the chosen one
     property bool started: false
     property bool touched: false // the person already chose something in the tree
 
     readonly property string current: trail.length > 0 ? trail[trail.length - 1] : ""
+    readonly property string marked: trail.filter(id => !index[id]?.hidden).pop() ?? ""
     // As text: the page is only rebuilt if the item changes, not on every value.
     readonly property string pageText: JSON.stringify(pageOf(index, current))
 
@@ -44,7 +47,7 @@ FloatingWindow {
 
     Connections {
         target: window.keys
-        function onListChanged() {
+        function onGroupsChanged() {
             window.rebuild();
         }
     }
@@ -108,20 +111,19 @@ FloatingWindow {
         // With vtnc.json broken from the start, only the keybinds show.
         const roots = data ? islandRoots(data) : [];
         if (keys)
-            roots.push(node(["keybinds"], "Keybinds", keys.list.map((entry, i) => node(["keybinds", i], keys.label(entry), [], {
-                options: [], note: "", bind: i
-            })), { options: [], note: "", bind: -1 }));
+            roots.push(keybindsRoot());
         if (roots.length === 0)
             return;
 
         const map = {};
-        const walk = (list, ids, labels) => {
+        const walk = (list, ids, labels, hidden) => {
             for (const item of list) {
-                map[item.id] = { node: item, ids: ids.concat([item.id]), labels: labels.concat([item.label]) };
-                walk(item.children, map[item.id].ids, map[item.id].labels);
+                map[item.id] = { node: item, ids: ids.concat([item.id]), labels: labels.concat([item.label]), hidden: hidden };
+                walk(item.children, map[item.id].ids, map[item.id].labels, false);
+                walk(item.inside ?? [], map[item.id].ids, map[item.id].labels, true);
             }
         };
-        walk(roots, [], []);
+        walk(roots, [], [], false);
 
         if (data && !started) {
             started = true;
@@ -139,6 +141,16 @@ FloatingWindow {
         // The chosen one may be gone (go to the nearest parent) or changed branch.
         const alive = trail.filter(id => map[id]);
         select(map[alive.length > 0 ? alive[alive.length - 1] : roots[0].id].ids);
+    }
+
+    // Keybinds and its groups. The keybinds are too many for the tree: they show in
+    // the group's page. Their id doesn't say the group, so the choice follows one that
+    // changes group.
+    function keybindsRoot() {
+        const page = (group, entry) => ({ options: [], note: "", bind: { group: group, entry: entry } });
+        return node(["keybinds"], "Keybinds", (keys.groups ?? []).map(group => Object.assign(node(["keybinds", group.id], group.name, [], page(group.id, "")), {
+            inside: group.entries.map(entry => node(["bind", entry.id], keys.label(entry), [], page(group.id, entry.id)))
+        })), page("", ""));
     }
 
     // The branches that come from vtnc.json.
@@ -192,7 +204,7 @@ FloatingWindow {
             options: page.options,
             links: entry.node.children.map(child => ({ id: child.id, label: child.label })),
             note: page.note,
-            bind: page.bind ?? null // a number: the page is the keybinds one
+            bind: page.bind ?? null // { group, entry }: the page is the keybinds one
         };
     }
 
@@ -227,7 +239,7 @@ FloatingWindow {
                 anchors.fill: parent
                 nodes: window.tree
                 expanded: window.expanded
-                current: window.current
+                current: window.marked
                 focus: true
                 onPicked: id => window.pick(id)
                 onToggled: (id, open) => window.setExpanded(id, open)
@@ -284,8 +296,9 @@ FloatingWindow {
                 if (active)
                     setSource("KeybindPage.qml", {
                         store: window.keys,
-                        index: Qt.binding(() => keyPage.bind ?? -1),
-                        groups: Qt.binding(() => window.commandGroups())
+                        group: Qt.binding(() => keyPage.bind?.group ?? ""),
+                        entryId: Qt.binding(() => keyPage.bind?.entry ?? ""),
+                        openable: Qt.binding(() => window.commandGroups())
                     });
                 else
                     source = "";
@@ -294,8 +307,8 @@ FloatingWindow {
             Connections {
                 target: keyPage.item
                 ignoreUnknownSignals: true
-                function onPicked(index) {
-                    window.pick(JSON.stringify(index < 0 ? ["keybinds"] : ["keybinds", index]));
+                function onPicked(path) {
+                    window.pick(JSON.stringify(path));
                     treeView.forceActiveFocus();
                 }
             }

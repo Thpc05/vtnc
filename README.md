@@ -36,15 +36,18 @@ commands run from the repository folder.
    require("vtnc.hyprland")
    ```
 
-From then on, tapping `Super` (the left key) opens and closes the launcher, in
-place of whatever was on that keybind. The shell now starts along with Hyprland;
-in the current session, start it with `vtnc start`. If the terminal can't find the
-command, add `~/.local/bin` to your `PATH`.
+From then on, tapping `Super` (the left key) opens and closes the launcher, and
+`Super + comma` the settings window, in place of whatever was on those keybinds.
+The shell now starts along with Hyprland; in the current session, start it with
+`vtnc start`. If the terminal can't find the command, add `~/.local/bin` to your
+`PATH`.
 
-vtnc keybinds are changed in the settings window (`vtnc open settings`), under
-Keybinds. It generates `~/.config/hypr/vtnc/keybinds.lua`: after copying the
-templates again, open the page and use "Apply now" to get yours back. What you
-write in `~/.config/hypr/vtnc/custom/` wins over everything.
+Keybinds are in the settings window (`vtnc open settings`), under Keybinds. The
+ones you add can be changed freely; of the launcher one only the key; the
+settings one is fixed. Those of your Hyprland config show there too, where you
+can describe them. The window generates `~/.config/hypr/vtnc/keybinds.lua`: after
+copying the templates again, open the page and use "Apply now" to get yours back.
+What you write in `~/.config/hypr/vtnc/custom/` wins over everything.
 
 ### How to undo
 

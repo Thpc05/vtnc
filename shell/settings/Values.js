@@ -69,7 +69,7 @@ function parse(option, text) {
         value = Number(text.trim().replace(",", "."));
         if (!inRange(value, option.typeMin, option.typeMax))
             return undefined;
-    } else if (text === "") {
+    } else if (text === "" && !option.optional) { // "optional": can be cleared
         return undefined;
     } else if (option.type === "command" && text.charAt(0) === "[") {
         try {

@@ -1,5 +1,6 @@
 {
   "binds": [
-    { "mods": ["SUPER"], "key": "SUPER_L", "action": { "type": "vtnc", "verb": "toggle", "group": "launcher" } }
+    { "id": "launcher", "level": "recommended", "description": "Shows the app launcher.", "mods": ["SUPER"], "key": "SUPER_L", "action": { "type": "vtnc", "verb": "toggle", "group": "launcher" } },
+    { "id": "settings", "level": "needed", "description": "Shows the vtnc settings window.", "mods": ["SUPER"], "key": "comma", "action": { "type": "vtnc", "verb": "toggle", "group": "settings" } }
   ]
 }

@@ -1,0 +1,400 @@
+import QtQuick
+import "Keybinds.js" as Keybinds
+import "Theme.js" as Theme
+
+// One keybind. What can be changed depends on its level: "free", everything;
+// "recommended", the key; "needed", nothing; from the Hyprland config, the
+// description.
+Column {
+    id: root
+
+    required property var page // the KeybindPage
+    readonly property var store: page.store
+    readonly property string entryId: page.entryId
+    // As text: controls only change if the keybind changes.
+    readonly property string entryText: page.entry ? JSON.stringify(page.entry) : ""
+    readonly property var entry: entryText !== "" ? JSON.parse(entryText) : null
+    readonly property string level: entry?.level ?? ""
+    readonly property var action: Keybinds.isObject(entry?.action) ? entry.action : ({})
+    readonly property bool wide: width >= 560
+    readonly property bool tap: Keybinds.LONE.test(String(entry?.key ?? ""))
+    property var proposal: null // captured key awaiting confirmation
+    property string refused: "" // why the captured key can't be used
+    // Typed text not yet saved: { id, seen, changes }. "seen" is from when the typing started.
+    property var draft: null
+    // The type chosen on screen; only goes into the file along with the action.
+    property string chosen: ""
+    // Only from "entryText" and "chosen": a passing type would rebuild the field in use.
+    readonly property string type: chosen !== "" ? chosen
+        : (entryText !== "" ? JSON.parse(entryText)?.action?.type : undefined) ?? "app"
+    property var before: null // { text, busy }: from before an outside edit
+
+    spacing: 12
+
+    onEntryIdChanged: {
+        chosen = "";
+        refused = "";
+    }
+    onEntryTextChanged: proposal = null
+    // Gone along with its keybind, removed outside.
+    Component.onDestruction: {
+        if (draft !== null || keyField.item?.capturing)
+            store.drop();
+    }
+
+    Connections {
+        target: root.store
+        function onReplacing() {
+            root.before = {
+                text: root.entryText,
+                busy: root.draft !== null || root.proposal !== null || keyField.item?.capturing === true
+                    || root.Window.activeFocusItem?.dirty === true
+            };
+        }
+        // Another keybind, or a changed one, is under this id now: nothing in progress goes to it.
+        function onReplaced() {
+            if (root.entryText === root.before.text)
+                return;
+            root.draft = null;
+            if (root.before.busy)
+                root.store.drop();
+            Qt.callLater(root.page.reload);
+        }
+    }
+
+    // The only way to change the keybind: what was typed is saved first, so the
+    // other change doesn't leave it behind. "changes" may be a function, to read
+    // the keybind with the text already in it.
+    function change(changes) {
+        if (commit())
+            store.change(entryId, entryText, typeof changes === "function" ? changes() : changes);
+    }
+
+    // Changes the action; whatever unknown it has stays.
+    function setAction(changes) {
+        change(() => ({ action: Object.assign({}, action, typeof changes === "function" ? changes(action) : changes) }));
+    }
+
+    function setKey(mods, key) {
+        proposal = null;
+        change({ mods: Keybinds.combo({ mods: mods, key: key }).mods, key: key }); // in order
+    }
+
+    // The captured key: saves, or warns first if it is already in use. The key of a
+    // "needed" keybind is refused.
+    function capture(mods, key) {
+        const next = { mods: mods, key: key };
+        const found = Keybinds.combo(next);
+        proposal = null;
+        refused = "";
+        if (!found)
+            return;
+        const needed = store.reserved(next, entryId);
+        if (needed) {
+            refused = Keybinds.label(next) + " is reserved for \"" + Keybinds.describe(needed.action)
+                + "\", which can't be changed. Choose another key.";
+            return;
+        }
+        const now = Keybinds.combo(entry);
+        if (now && now.mask === found.mask && now.key.toLowerCase() === found.key.toLowerCase())
+            return;
+        const warnings = [];
+        for (const other of store.repeated(next, entryId))
+            warnings.push("Already the key of the keybind \"" + Keybinds.describe(other.action) + "\": both will fire together.");
+        if (store.others(found).length > 0)
+            warnings.push("Already in use in Hyprland: vtnc will take its place. " + (store.outdated
+                ? "If the keybind is from your custom, both will fire, because the integration is outdated."
+                : "If the keybind is from your custom, it is the one that stays."));
+        if (warnings.length > 0)
+            proposal = { mods: mods, key: key, label: Keybinds.label(next), warnings: warnings };
+        else
+            setKey(mods, key);
+    }
+
+    function useDefault() {
+        const own = store.project.find(found => found.id === entryId);
+        // With a wrong key in the file the default is in use already: only clears it.
+        if (entry.ignored)
+            setKey(own.mods, own.key);
+        else
+            capture(own.mods, own.key);
+    }
+
+    // Saves what was typed and still waits for Enter. false if it was refused.
+    function commit() {
+        const waiting = draft;
+        draft = null;
+        return !waiting || store.change(waiting.id, waiting.seen, waiting.changes);
+    }
+
+    function typed(changes) {
+        draft = { id: entryId, seen: draft ? draft.seen : entryText, changes: changes };
+    }
+
+    Row {
+        width: parent.width
+        spacing: 8
+        visible: root.entry !== null
+
+        LevelTag {
+            id: tag
+            level: root.level || "free"
+        }
+        Text {
+            width: parent.width - tag.width - 8
+            text: root.level === "recommended" ? "Part of vtnc: only the key can be changed."
+                : root.level === "needed" ? "Part of vtnc: it can't be changed or removed."
+                : root.level === "config" ? "From your Hyprland config: only the description can be changed here."
+                : ""
+            wrapMode: Text.Wrap
+            color: Theme.dim
+            font.pixelSize: 13
+        }
+    }
+
+    Text {
+        width: parent.width
+        visible: text !== ""
+        text: root.store.problems(root.entry).join("\n")
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: Theme.error
+        font.pixelSize: 13
+    }
+
+    Option {
+        width: parent.width
+        visible: root.level === "free" || root.level === "config"
+        enabled: root.store.error === ""
+        option: ({ name: "Description", type: "text", default: "", optional: true, help: "Optional. Enter saves." })
+        stored: root.entry?.description
+        onEdited: value => root.typed({ description: value })
+        onDropped: root.draft = null
+        onCommitted: root.commit()
+    }
+
+    Text {
+        width: parent.width
+        visible: (root.level === "recommended" || root.level === "needed") && text !== ""
+        text: String(root.entry?.description ?? "")
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: Theme.text
+        font.pixelSize: 14
+    }
+
+    Grid {
+        width: parent.width
+        visible: root.entry !== null
+        enabled: root.store.error === ""
+        opacity: enabled ? 1 : 0.5
+        columns: root.wide ? 2 : 1
+        spacing: 16
+
+        Rectangle {
+            width: root.wide ? (root.width - 16) / 2 : root.width
+            height: keyColumn.implicitHeight + 28
+            radius: 12
+            color: Theme.panel
+            border.color: Theme.border
+
+            Column {
+                id: keyColumn
+
+                x: 14
+                y: 14
+                width: parent.width - 28
+                spacing: 12
+
+                Text {
+                    text: "Key"
+                    color: Theme.accent
+                    font.pixelSize: 13
+                    font.bold: true
+                }
+
+                Text {
+                    width: parent.width
+                    visible: root.level === "needed" || root.level === "config"
+                    text: root.entry ? Keybinds.label(root.entry) : ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: Theme.text
+                    font.pixelSize: 14
+                }
+
+                // One per keybind: switching keybinds ends the capture.
+                Loader {
+                    id: keyField
+
+                    width: parent.width
+                    visible: active
+                    active: root.level === "free" || root.level === "recommended"
+                    sourceComponent: KeyCapture {
+                        readonly property string owner: root.entryId
+                        onOwnerChanged: stop()
+                        text: Keybinds.label(root.entry)
+                        onCaptureStarted: {
+                            root.proposal = null;
+                            root.refused = "";
+                            root.store.refreshBinds();
+                        }
+                        onCaptured: (mods, key) => root.capture(mods, key)
+                    }
+                }
+
+                Text {
+                    width: parent.width
+                    visible: text !== ""
+                    text: root.refused
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: Theme.error
+                    font.pixelSize: 13
+                }
+
+                Column {
+                    width: parent.width
+                    visible: root.proposal !== null
+                    spacing: 8
+
+                    Text {
+                        width: parent.width
+                        text: root.proposal ? root.proposal.label + ", not saved yet.\n" + root.proposal.warnings.join("\n") : ""
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: Theme.error
+                        font.pixelSize: 13
+                    }
+                    Flow {
+                        width: parent.width
+                        spacing: 8
+
+                        ActionButton {
+                            text: "Use anyway"
+                            onClicked: root.setKey(root.proposal.mods, root.proposal.key)
+                        }
+                        ActionButton {
+                            text: "Keep the old one"
+                            onClicked: root.proposal = null
+                        }
+                    }
+                }
+
+                ActionButton {
+                    visible: root.level === "recommended" && (root.entry?.changed === true || root.entry?.ignored !== undefined)
+                    text: "Use default key"
+                    onClicked: root.useDefault()
+                }
+
+                // Each apply rereads the whole Hyprland config, without the old bind.
+                Text {
+                    width: parent.width
+                    visible: root.level === "recommended" && root.store.applied
+                    text: "A key vtnc stops using goes back to what your Hyprland config has on it."
+                    wrapMode: Text.Wrap
+                    color: Theme.dim
+                    font.pixelSize: 12
+                }
+
+                Option {
+                    width: parent.width
+                    visible: root.level === "free" && !root.tap
+                    option: ({ name: "Repeat while held", type: "boolean", default: false })
+                    stored: root.entry?.repeating
+                    onEdited: value => root.change({ repeating: value })
+                }
+
+                Text {
+                    width: parent.width
+                    visible: root.level === "free" && root.tap
+                    text: "Repeating doesn't apply to a tap."
+                    wrapMode: Text.Wrap
+                    color: Theme.dim
+                    font.pixelSize: 12
+                }
+
+                Option {
+                    width: parent.width
+                    visible: root.level === "free"
+                    option: ({ name: "Works when locked", type: "boolean", default: false })
+                    stored: root.entry?.locked
+                    onEdited: value => root.change({ locked: value })
+                }
+            }
+        }
+
+        Rectangle {
+            width: root.wide ? (root.width - 16) / 2 : root.width
+            height: actionColumn.implicitHeight + 28
+            radius: 12
+            color: Theme.panel
+            border.color: Theme.border
+
+            Column {
+                id: actionColumn
+
+                x: 14
+                y: 14
+                width: parent.width - 28
+                spacing: 16
+
+                Text {
+                    text: "Action"
+                    color: Theme.accent
+                    font.pixelSize: 13
+                    font.bold: true
+                }
+
+                Text {
+                    width: parent.width
+                    visible: root.level !== "free" && root.entry !== null
+                    text: visible ? Keybinds.title(root.entry) : ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: Theme.text
+                    font.pixelSize: 14
+                }
+
+                Text {
+                    width: parent.width
+                    visible: root.level === "config"
+                    text: "Hyprland only tells which kind of action this is, not its details."
+                    wrapMode: Text.Wrap
+                    color: Theme.dim
+                    font.pixelSize: 12
+                }
+
+                Loader {
+                    width: parent.width
+                    visible: active
+                    active: root.level === "free"
+                    sourceComponent: KeybindAction {
+                        type: root.type
+                        action: root.action
+                        openable: root.page.openable
+                        onTypeChosen: value => {
+                            root.draft = null;
+                            root.chosen = value;
+                        }
+                        onChanged: changes => root.setAction(changes)
+                        // With the type on screen, which may not be in the file yet.
+                        onTyped: (key, value) => root.typed({ action: Object.assign({}, root.action, { type: root.type, [key]: value }) })
+                        onDropped: root.draft = null
+                        onCommitted: root.commit()
+                    }
+                }
+            }
+        }
+    }
+
+    ActionButton {
+        visible: root.level === "free"
+        enabled: root.store.error === ""
+        text: "Remove keybind"
+        onClicked: {
+            root.draft = null;
+            root.page.remove(root.entryId, root.entryText);
+        }
+    }
+}
