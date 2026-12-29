@@ -41,7 +41,10 @@ lugar do que estava nesse atalho. A shell passa a abrir junto com o Hyprland; na
 sessão atual, abra com `vtnc start`. Se o terminal não achar o comando, inclua
 `~/.local/bin` no `PATH`.
 
-Seus ajustes ficam em `~/.config/hypr/vtnc/custom/`.
+Os atalhos do vtnc se mudam na janela de settings (`vtnc open settings`), em
+Keybinds. Ela gera o `~/.config/hypr/vtnc/keybinds.lua`: ao copiar os modelos de
+novo, abra a página e use "Aplicar agora" para voltar aos seus. O que você escrever
+em `~/.config/hypr/vtnc/custom/` vale acima de tudo.
 
 ### Como desfazer
 

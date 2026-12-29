@@ -1,0 +1,5 @@
+{
+  "binds": [
+    { "mods": ["SUPER"], "key": "SUPER_L", "action": { "type": "vtnc", "verb": "toggle", "group": "launcher" } }
+  ]
+}

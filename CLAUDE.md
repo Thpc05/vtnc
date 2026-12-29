@@ -13,8 +13,9 @@ termos técnicos em inglês.
 - `shell/widgets/<nome>/`: um widget por pasta. Não controla a island.
 - `shell/settings/`: a janela de settings. Monta as opções a partir dos
   `options.json` de `core/` e de cada widget, sem conhecer nenhum pelo nome.
-- `config/`: desenho inicial das islands.
-- `hypr/`: modelos copiados para `~/.config/hypr/vtnc/`.
+- `config/`: desenho inicial das islands e lista inicial de keybinds.
+- `hypr/`: modelos copiados para `~/.config/hypr/vtnc/`. O `keybinds.lua` é a saída do
+  gerador de `shell/settings/Keybinds.js` para `config/keybinds.json`: mude os dois juntos.
 
 ## Regras
 - Consulte a documentação da versão instalada do Quickshell e do Hyprland. Não

@@ -23,13 +23,36 @@ FloatingWindow {
     property var expanded: ({})
     property var trail: [] // ids da raiz até o escolhido
     property bool started: false
+    property bool touched: false // a pessoa já escolheu algo na árvore
 
     readonly property string current: trail.length > 0 ? trail[trail.length - 1] : ""
     // Em texto: a página só é refeita se o item mudar, não a cada valor.
     readonly property string pageText: JSON.stringify(pageOf(index, current))
 
+    // Os atalhos e a página deles são carregados à parte: um erro neles não tira
+    // as opções das islands.
+    readonly property var keys: keyStore.item
+
     function save() {
+        keyPage.item?.commit();
         store.flush();
+    }
+
+    Loader {
+        id: keyStore
+    }
+
+    Connections {
+        target: window.keys
+        function onListChanged() {
+            window.rebuild();
+        }
+    }
+
+    // Os groups que os comandos abrem.
+    function commandGroups() {
+        const groups = store.data?.groups ?? {};
+        return Object.keys(groups).filter(name => Array.isArray(groups[name]?.widgets) && groups[name].autoOpen !== true && name !== "settings");
     }
 
     Store {
@@ -50,6 +73,7 @@ FloatingWindow {
 
     Component.onCompleted: {
         core = schema.core();
+        keyStore.setSource("KeybindStore.qml", { directory: path.substring(0, path.lastIndexOf("/")) });
         rebuild();
     }
 
@@ -81,8 +105,44 @@ FloatingWindow {
 
     function rebuild() {
         const data = store.data;
-        if (!data)
+        // Com o vtnc.json quebrado desde o início, só os atalhos aparecem.
+        const roots = data ? islandRoots(data) : [];
+        if (keys)
+            roots.push(node(["keybinds"], "Keybinds", keys.list.map((entry, i) => node(["keybinds", i], keys.label(entry), [], {
+                options: [], note: "", bind: i
+            })), { options: [], note: "", bind: -1 }));
+        if (roots.length === 0)
             return;
+
+        const map = {};
+        const walk = (list, ids, labels) => {
+            for (const item of list) {
+                map[item.id] = { node: item, ids: ids.concat([item.id]), labels: labels.concat([item.label]) };
+                walk(item.children, map[item.id].ids, map[item.id].labels);
+            }
+        };
+        walk(roots, [], []);
+
+        if (data && !started) {
+            started = true;
+            const open = Object.assign({}, expanded);
+            open[roots[0].id] = true;
+            const first = roots[0].children[0];
+            if (first)
+                open[first.id] = true;
+            expanded = open;
+            if (!touched)
+                trail = map[first ? first.id : roots[0].id].ids;
+        }
+        index = map;
+        tree = roots;
+        // O escolhido pode ter sumido (vai ao pai mais próximo) ou mudado de ramo.
+        const alive = trail.filter(id => map[id]);
+        select(map[alive.length > 0 ? alive[alive.length - 1] : roots[0].id].ids);
+    }
+
+    // Os ramos que vêm do vtnc.json.
+    function islandRoots(data) {
         const names = Object.keys(data.islands).filter(name => Values.isObject(data.islands[name]));
         const placed = {};
         // Sob a "homeIsland"; sem ela, sob a island que o tem como padrão.
@@ -104,30 +164,7 @@ FloatingWindow {
         const roots = [node(["islands"], "Islands", islands, { options: [], note: islands.length > 0 ? "" : "Não há islands na descrição." })];
         if (orphans.length > 0)
             roots.push(node(["orphans"], "Sem island", orphans, { options: [], note: "Groups que não apontam para uma island que existe." }));
-
-        const map = {};
-        const walk = (list, ids, labels) => {
-            for (const item of list) {
-                map[item.id] = { node: item, ids: ids.concat([item.id]), labels: labels.concat([item.label]) };
-                walk(item.children, map[item.id].ids, map[item.id].labels);
-            }
-        };
-        walk(roots, [], []);
-
-        if (!started) {
-            started = true;
-            const open = {};
-            open[roots[0].id] = true;
-            if (islands.length > 0)
-                open[islands[0].id] = true;
-            expanded = open;
-            trail = map[islands.length > 0 ? islands[0].id : roots[0].id].ids;
-        }
-        index = map;
-        tree = roots;
-        // O escolhido pode ter sumido (vai ao pai mais próximo) ou mudado de ramo.
-        const alive = trail.filter(id => map[id]);
-        select(map[alive.length > 0 ? alive[alive.length - 1] : roots[0].id].ids);
+        return roots;
     }
 
     // Escolhe o último de "ids" e abre quem está acima dele.
@@ -145,7 +182,7 @@ FloatingWindow {
     function pageOf(index, id) {
         const entry = index[id];
         if (!entry)
-            return { trail: "", title: "settings", anchor: [], widgetType: "", options: [], links: [], note: "" };
+            return { trail: "", title: "settings", anchor: [], widgetType: "", options: [], links: [], note: "", bind: null };
         const page = entry.node.page;
         return {
             trail: entry.labels.join(" / "),
@@ -154,7 +191,8 @@ FloatingWindow {
             widgetType: page.widgetType ?? "",
             options: page.options,
             links: entry.node.children.map(child => ({ id: child.id, label: child.label })),
-            note: page.note
+            note: page.note,
+            bind: page.bind ?? null // um número: a página é a dos atalhos
         };
     }
 
@@ -168,7 +206,8 @@ FloatingWindow {
     }
 
     function pick(id) {
-        store.flush(); // antes: pode trazer uma edição de fora e refazer o índice
+        touched = true;
+        window.save(); // antes: pode trazer uma edição de fora e refazer o índice
         if (index[id])
             select(index[id].ids);
     }
@@ -219,6 +258,9 @@ FloatingWindow {
         }
 
         Page {
+            id: optionsPage
+
+            visible: !keyPage.active
             anchors.left: side.right
             anchors.right: parent.right
             anchors.top: banner.bottom
@@ -228,6 +270,34 @@ FloatingWindow {
             onPicked: id => {
                 window.pick(id);
                 treeView.forceActiveFocus();
+            }
+        }
+
+        Loader {
+            id: keyPage
+
+            readonly property var bind: JSON.parse(window.pageText).bind
+
+            anchors.fill: optionsPage
+            active: bind !== null && window.keys !== null
+            onActiveChanged: {
+                if (active)
+                    setSource("KeybindPage.qml", {
+                        store: window.keys,
+                        index: Qt.binding(() => keyPage.bind ?? -1),
+                        groups: Qt.binding(() => window.commandGroups())
+                    });
+                else
+                    source = "";
+            }
+
+            Connections {
+                target: keyPage.item
+                ignoreUnknownSignals: true
+                function onPicked(index) {
+                    window.pick(JSON.stringify(index < 0 ? ["keybinds"] : ["keybinds", index]));
+                    treeView.forceActiveFocus();
+                }
             }
         }
 
@@ -261,8 +331,13 @@ FloatingWindow {
                 anchors.rightMargin: 10
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Desfazer tudo"
-                enabled: store.canUndo
-                onClicked: store.undo()
+                enabled: store.canUndo || window.keys?.canUndo === true
+                onClicked: {
+                    if (store.canUndo)
+                        store.undo();
+                    if (window.keys?.canUndo)
+                        window.keys.undo();
+                }
             }
         }
     }
