@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 import "Keybinds.js" as Keybinds
-import "Theme.js" as Theme
+import "../Theme.js" as Theme
 
 // The key field: click and press the combination. While capturing, Hyprland's
 // keybinds are paused; Esc, "Cancel", losing focus or waiting too long release them.
@@ -126,15 +126,15 @@ Item {
 
         Row {
             width: parent.width
-            spacing: 8
+            spacing: Theme.smallSpacing
 
             // Not an ActionButton: its Enter would go through before the capture.
             Rectangle {
                 id: field
 
                 width: parent.width - (cancel.visible ? cancel.width + parent.spacing : 0)
-                height: 32
-                radius: 8
+                height: Theme.controlHeight
+                radius: Theme.controlRadius
                 color: root.capturing ? Theme.selected : hover.hovered ? Theme.border : Theme.field
                 border.width: activeFocus || root.capturing ? 2 : 1
                 border.color: activeFocus || root.capturing ? Theme.accent : Theme.border
@@ -170,7 +170,7 @@ Item {
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     color: Theme.text
-                    font.pixelSize: 14
+                    font.pixelSize: Theme.textSize
                 }
 
                 HoverHandler {
@@ -206,7 +206,7 @@ Item {
                 : "Click and press the combination. A lone modifier, like Super, fires on tap."
             wrapMode: Text.Wrap
             color: root.problem !== "" ? Theme.error : Theme.dim
-            font.pixelSize: 12
+            font.pixelSize: Theme.captionSize
         }
     }
 }

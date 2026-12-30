@@ -9,6 +9,7 @@ Row {
 
     required property var options
     required property color foreground
+    required property var theme
 
     // Comes from the group: when the list changes, numbers slide (0 = no slide).
     property int slideDuration: 0
@@ -39,7 +40,7 @@ Row {
     }
 
     // Color of a workspace with a window that wants attention.
-    readonly property color urgentColor: "#ff9e64"
+    readonly property color urgentColor: theme.urgentColor
 
     // The list at this instant, names only. Quickshell updates it from Hyprland's
     // events.
@@ -80,7 +81,7 @@ Row {
         id: line
         visible: false
         text: "0"
-        font.pixelSize: 15
+        font.pixelSize: root.theme.fontSize
     }
 
     Repeater {
@@ -100,7 +101,7 @@ Row {
             // No space between them: the whole row is clickable.
             width: Math.max(height, Math.ceil(label.implicitWidth) + 10)
             height: line.implicitHeight
-            radius: 6
+            radius: root.theme.cornerRadiusSmall
             color: Qt.alpha(root.foreground, focused ? 0.16 : 0)
 
             Behavior on color {
@@ -117,7 +118,7 @@ Row {
                 text: cell.modelData
                 textFormat: Text.PlainText
                 color: cell.urgent ? root.urgentColor : Qt.alpha(root.foreground, cell.focused ? 1 : 0.6)
-                font.pixelSize: 15
+                font.pixelSize: root.theme.fontSize
                 font.features: ({
                         "tnum": 1
                     })

@@ -11,6 +11,7 @@ Scope {
 
     required property string name
     required property Manager manager
+    property string widgetsDirectory: "" // the user's widgets
     // As text, so readers are only notified when the island really changes.
     readonly property string islandText: JSON.stringify({ name: name, options: manager.known[name].options })
     readonly property var island: JSON.parse(islandText) // { name, options }
@@ -374,6 +375,7 @@ Scope {
                         z: isActive ? 2 : 0
                         // An "autoOpen" fades whole, without moving widgets around.
                         collapse: !isAuto
+                        userDirectory: root.widgetsDirectory
                         // Only slides what is in sight: a group entering the screen
                         // is born already in its final place.
                         slideDuration: isActive && opacity > 0 ? root.duration : 0

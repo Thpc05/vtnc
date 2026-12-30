@@ -11,9 +11,13 @@ usuário são em português.
 - `bin/vtnc`: a CLI, no formato `vtnc <verbo> <nome>`.
 - `shell/shell.qml`: entrada do Quickshell.
 - `shell/core/`: regras de island, group, morph e `manager`. Não conhece widgets.
-- `shell/widgets/<nome>/`: um widget por pasta. Não controla a island.
+- `shell/widgets/<nome>/`: um widget por pasta. Não controla a island. Os do usuário ficam em
+  `~/.config/vtnc/widgets/` e substituem os nossos de mesmo nome.
+- `shell/Theme.js`: cores, fontes, cantos e espaços dos widgets e dos settings.
 - `shell/settings/`: a janela de settings. Monta as opções a partir dos
   `options.json` de `core/` e de cada widget, sem conhecer nenhum pelo nome.
+- `docs/`: guia e exemplo para quem cria widgets. Mude junto quando mudar o que o group
+  oferece a um widget.
 - `config/`: desenho inicial das islands e os keybinds do próprio vtnc, com o nível de cada um.
 - `hypr/`: modelos copiados para `~/.config/hypr/vtnc/`. O `keybinds.lua` é a saída do
   gerador de `shell/settings/Keybinds.js` para `config/keybinds.json`: mude os dois juntos.
@@ -24,5 +28,6 @@ usuário são em português.
 - O repositório é público: nada de dados pessoais, caminhos de usuário ou segredos.
 - A configuração do usuário fica em `~/.config/vtnc/`, nunca aqui.
 - Nunca altere nem apague `~/.config/hypr/vtnc/custom/`.
+- Para conferir uma mudança visual sem abrir nada na tela: `vtnc preview <nome>`.
 - Só o `manager` troca o group de uma island. O morph só anima tamanho.
 - Não instale nada nem altere o desktop em uso sem aprovação do usuário.

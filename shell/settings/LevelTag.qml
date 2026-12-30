@@ -1,5 +1,5 @@
 import QtQuick
-import "Theme.js" as Theme
+import "../Theme.js" as Theme
 
 // The level of a keybind.
 Rectangle {
@@ -19,6 +19,6 @@ Rectangle {
         text: root.level === "config" ? "from your config" : root.level
         textFormat: Text.PlainText
         color: Theme.dim
-        font.pixelSize: 11
+        font.pixelSize: Theme.tagSize
     }
 }

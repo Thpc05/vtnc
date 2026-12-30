@@ -9,6 +9,7 @@ Item {
 
     required property var options
     required property color foreground
+    required property var theme
 
     readonly property bool showName: flag("showName", false)
 
@@ -45,7 +46,7 @@ Item {
     readonly property color dim: Qt.alpha(foreground, 0.25)
 
     visible: wantsShow
-    implicitWidth: icon.width + (label.visible ? 6 + label.width : 0)
+    implicitWidth: icon.width + (label.visible ? theme.iconSpacing + label.width : 0)
     // The height of one line, same as the clock's, even with a name in another font.
     implicitHeight: line.implicitHeight
 
@@ -87,7 +88,7 @@ Item {
         id: line
         visible: false
         text: "0"
-        font.pixelSize: 15
+        font.pixelSize: root.theme.fontSize
     }
 
     // Fixed width: the island doesn't move when the state changes.
@@ -210,7 +211,7 @@ Item {
         id: label
 
         anchors.left: icon.right
-        anchors.leftMargin: 6
+        anchors.leftMargin: root.theme.iconSpacing
         anchors.verticalCenter: parent.verticalCenter
         visible: root.showName && root.network !== null
         width: Math.min(implicitWidth, 120)
@@ -219,6 +220,6 @@ Item {
         textFormat: Text.PlainText
         text: (root.network?.name ?? "").replace(/\s+/g, " ")
         color: root.foreground
-        font.pixelSize: 15
+        font.pixelSize: root.theme.fontSize
     }
 }

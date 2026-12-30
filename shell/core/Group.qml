@@ -1,4 +1,6 @@
 import QtQuick
+import Quickshell
+import "Broken.js" as Broken
 
 // Widgets side by side. The implicit size is the size of the whole set.
 Row {
@@ -9,11 +11,29 @@ Row {
     property bool collapse: true
     // Slide duration when widgets change place (0 = no slide).
     property int slideDuration: 0
+    // Folder of the user's widgets; "" = only the project's.
+    property string userDirectory: ""
+    // A widget file that didn't load, with the reason.
+    signal failed(string type, string message)
+
+    // Widgets that declare "theme" get it; null if Theme.js has an error.
+    readonly property var theme: {
+        const component = Qt.createComponent(Qt.resolvedUrl("../WidgetTheme.qml"));
+        const loaded = component.status === Component.Ready ? component.createObject(root) : null;
+        if (!loaded)
+            console.warn("vtnc: the theme has an error. " + component.errorString());
+        return loaded?.values ?? null;
+    }
+
+    WidgetFiles {
+        id: files
+        userDirectory: root.userDirectory
+    }
 
     // A widget may have "wantsKeyboard" (asks for the keyboard), the signal
     // "closeRequested" (asks to close the group), "wantsShow" (says whether it
-    // wants to show up) and "slideDuration" (gets the group's, to slide what it
-    // has inside). The group only passes them on.
+    // wants to show up), "slideDuration" (gets the group's, to slide what it has
+    // inside) and "theme" (see Theme.js). The group only passes them on.
     property bool wantsKeyboard: false
     property bool wantsShow: false
     signal closeRequested
@@ -59,52 +79,83 @@ Row {
         wantsKeyboard = wants;
     }
 
+    // The widget of a file inside "parent": { item } or { error }. Properties it
+    // doesn't declare are left out.
+    function instantiate(url, parent, options) {
+        const component = Qt.createComponent(url);
+        if (component.status !== Component.Ready)
+            return { error: component.errorString().trim() };
+        const item = component.createObject(parent, { options: options, foreground: root.foreground, theme: root.theme });
+        if (item instanceof Item)
+            return { item: item };
+        item?.destroy();
+        return { error: item ? "the root of a widget must be an Item." : component.errorString().trim() };
+    }
+
+    // The user's widget wins; if it has an error, the project's one stands in.
+    function create(parent, options) {
+        const type = options.type;
+        const own = files.userFolder(type);
+        if (own !== "") {
+            const made = instantiate(files.url(own + "/" + files.fileName(type)), parent, options);
+            if (made.item)
+                return made.item;
+            Broken.types[type] = true;
+            console.warn("vtnc: widget \"" + type + "\" in " + own + " has an error; using vtnc's, if there is one. " + made.error);
+            failed(type, made.error);
+        }
+        const ours = "widgets/" + type + "/" + files.fileName(type);
+        // Only the user had this widget, and its error is already said.
+        if (own !== "" && !files.exists(Quickshell.shellPath(ours)))
+            return null;
+        const made = instantiate(Qt.resolvedUrl("../" + ours), parent, options);
+        if (made.item)
+            return made.item;
+        console.warn("vtnc: couldn't create widget \"" + type + "\" (type doesn't exist or has an error). " + made.error);
+        if (own === "")
+            failed(type, made.error);
+        return null;
+    }
+
     Repeater {
         id: repeater
 
-        Loader {
-            id: loader
+        // Holds one widget.
+        FocusScope {
+            id: holder
 
             required property var modelData
+            property Item item: null
             readonly property bool wantsKeyboard: item?.wantsKeyboard === true
-
             readonly property bool wantsShow: item?.wantsShow === true
 
             onWantsKeyboardChanged: root.updateKeyboard()
             onWantsShowChanged: root.updateShow()
             // Those without "wantsShow" always show.
             visible: !root.collapse || item?.wantsShow !== false
-
-            onLoaded: {
-                // The color may change while the widget is alive.
-                item.foreground = Qt.binding(() => root.foreground);
-                if ("slideDuration" in item)
-                    item.slideDuration = Qt.binding(() => root.slideDuration);
-            }
+            implicitWidth: item?.width ?? 0
+            implicitHeight: item?.height ?? 0
 
             anchors.verticalCenter: parent?.verticalCenter
 
-            // The "clock" type is the file widgets/clock/Clock.qml.
             Component.onCompleted: {
-                const type = modelData?.type;
-                if (typeof type !== "string" || !/^[a-z][a-z0-9]*$/.test(type)) {
+                if (!files.isType(modelData?.type)) {
                     console.warn("vtnc: widget without a valid \"type\": " + JSON.stringify(modelData));
                     return;
                 }
-                const file = type.charAt(0).toUpperCase() + type.slice(1) + ".qml";
-                setSource(Qt.resolvedUrl("../widgets/" + type + "/" + file), {
-                    "options": modelData,
-                    "foreground": root.foreground
-                });
-            }
-
-            onStatusChanged: {
-                if (status === Loader.Error)
-                    console.warn("vtnc: couldn't create widget \"" + modelData.type + "\" (type doesn't exist or has an error).");
+                const widget = root.create(holder, modelData);
+                if (!widget)
+                    return;
+                // The color may change while the widget is alive.
+                if ("foreground" in widget)
+                    widget.foreground = Qt.binding(() => root.foreground);
+                if ("slideDuration" in widget)
+                    widget.slideDuration = Qt.binding(() => root.slideDuration);
+                item = widget;
             }
 
             Connections {
-                target: loader.item
+                target: holder.item
                 ignoreUnknownSignals: true
                 function onCloseRequested() {
                     root.closeRequested();

@@ -1,0 +1,257 @@
+# Writing widgets
+
+For whoever, person or agent, changes how vtnc looks or adds to it.
+
+vtnc is a shell for Hyprland made with [Quickshell](https://quickshell.org)
+(tested with 0.3.2 and Qt 6.12). An **island** is an area of the screen, a
+**group** is the list of widgets an island shows, and a **widget** is a QML file.
+
+## Start in three steps
+
+From the repository folder:
+
+1. Copy the example to your widgets folder:
+
+   ```sh
+   mkdir -p ~/.config/vtnc/widgets
+   cp -r docs/example-widget ~/.config/vtnc/widgets/greeting
+   ```
+
+2. See it, without touching the running shell:
+
+   ```sh
+   vtnc preview greeting
+   ```
+
+   The command prints where it saved the PNG. Edit, preview again, repeat.
+
+3. Put it on screen: add `{ "type": "greeting" }` to the `widgets` list of a group
+   in `~/.config/vtnc/vtnc.json`.
+
+## Where widgets live
+
+| Folder | What it is |
+|---|---|
+| `shell/widgets/<type>/<Type>.qml` | vtnc's widgets |
+| `$XDG_CONFIG_HOME/vtnc/widgets/<type>/<Type>.qml` | yours (`XDG_CONFIG_HOME` is usually `~/.config`) |
+
+- `<type>` is lowercase letters and digits, starting with a letter. The file is
+  the same word with a capital first letter: `greeting/Greeting.qml`. `settings`
+  is taken.
+- `options.json`, next to it, is optional.
+- Yours with the name of one of vtnc's **takes its place**, in the shell and in
+  the settings window. To change one, copy its whole folder and edit the copy:
+
+  ```sh
+  cp -r shell/widgets/clock ~/.config/vtnc/widgets/clock
+  ```
+
+- If yours has an error when it loads, the shell uses vtnc's of that name (if
+  there is one) and says why in the log: `quickshell log -p <repository>/shell`.
+- Other files can sit next to it: `.js` files (`import "util.js" as Util`),
+  images and other QML files. In **your** folder those work by type name
+  (`Part {}` for `Part.qml`), also from subfolders (`import "parts"`). In
+  `shell/widgets/` they don't: the shell doesn't register the types of those
+  folders, so load them by file name (`Loader { source: "Part.qml" }`), as the
+  launcher does. A copy of one of vtnc's widgets works in your folder either way.
+- vtnc never creates this folder.
+
+## The contract with the group
+
+The root of the file must be an `Item` (a `Text`, a `Row` and so on are fine).
+Declare what you want to use; everything not declared is left out.
+
+| Member | Who sets it | Meaning |
+|---|---|---|
+| `required property var options` | group | This widget's object in `vtnc.json`, `type` included. Only what was written there: apply your own defaults and check the types. |
+| `required property color foreground` | group | The island's color for text and icons. Follows changes. |
+| `property var theme` | group | Optional. See [Theme](#theme). Read only. |
+| `property int slideDuration` | group | Optional. Time, in ms, to animate things that move inside the widget; 0 means don't animate. |
+| `readonly property bool wantsShow` | widget | Optional; without it the widget always shows. While `false`, the group gives it no space. |
+| `readonly property bool wantsKeyboard` | widget | Optional. The group asks for the keyboard while it is the current one: the group opened by a command, or the default group when nothing is open. See the warning below. |
+| `signal closeRequested` | widget | Optional. Asks to close the group. Ignored for the island's default group. |
+| `implicitWidth`, `implicitHeight` | widget | The size. The island morphs to fit the group. Without a size the widget takes no space. |
+| `visible`, `enabled` | both | See below. |
+
+- **Visibility.** A widget with `wantsShow` should also set `visible: wantsShow`:
+  in an `autoOpen` group widgets keep their space, and only your `visible` hides
+  the drawing. A group with `"autoOpen": true` opens by itself while one of its
+  widgets has `wantsShow` true.
+- **Enabled.** The group disables itself, and so its widgets, when it isn't the
+  one in use. A group out of sight is only transparent: its widgets are alive and
+  their timers run.
+- **Life.** Widgets of the island's default group and of `autoOpen` groups live as
+  long as the shell; those of other groups are created when the group opens and
+  destroyed after it closes. Any change to the group's `widgets` list recreates
+  all of its widgets.
+- **Never ask for the keyboard in an island's default group.** The default group
+  is the one in use while nothing else is open, so a widget with
+  `wantsKeyboard` there takes the keyboard as soon as the shell starts, and
+  `closeRequested` doesn't give it back. Put it in a group opened by a command.
+- **Keyboard.** Call `forceActiveFocus()` on your input when it is created and
+  again in `onEnabledChanged` when `enabled` is true, or it loses the focus when
+  the group comes back. See `launcher/Launcher.qml`.
+- **Size.** One line of text is as tall as `theme.fontSize` text. Widgets are
+  centered vertically in the group.
+
+`shell/core/Group.qml` is the whole of the group's side.
+
+## `options.json`
+
+It tells the settings window what can be configured. The window builds the page
+from it; values go into the widget's object in `vtnc.json`.
+
+```json
+{
+  "options": [
+    {"key": "message", "name": "Message", "help": "What it says.", "type": "text", "default": "Hello", "section": "Display"}
+  ]
+}
+```
+
+| Field | |
+|---|---|
+| `key` | Required. Letters and digits; dots make nested objects (`colors.text` is `options.colors.text`). Not `type`. |
+| `name` | Required. The label. |
+| `type` | Required. One of those below. |
+| `default` | Required, and valid for the type. Shown while `vtnc.json` doesn't have the key. |
+| `help` | A line under the control. |
+| `section` | Title of the card it goes in (default "Options"). |
+
+| `type` | Value in `vtnc.json` | Extra fields |
+|---|---|---|
+| `boolean` | `true` or `false` | |
+| `number` | a number | `min`, `max`: what the widget accepts; with both, a slider, otherwise − and + buttons. `step` (default 1). `integer: true`. `typeMin`, `typeMax`: what the window lets the user enter. |
+| `text` | a string | `optional: true` allows clearing the field. |
+| `color` | `"#rgb"`, `"#rrggbb"`, `"#aarrggbb"`, a color name, or empty (use your default) | |
+| `command` | a string, or a list of strings (program and arguments) | |
+| `choice` | one of the values | `choices: [{"value": "a", "name": "Label A"}, ...]`, required. |
+| `monitor` | a screen name, or `""` for the focused one | |
+
+An entry that breaks these rules is left out of the page; a file that isn't valid
+JSON leaves the widget without options and logs a warning.
+
+The window shows the options of your widget as long as your QML compiles. An
+error that only happens when the widget is created (a `required property` the
+group doesn't set, a root that isn't an `Item`) is known after the shell has
+tried to create it: until that group is opened, and in `vtnc preview settings`,
+the page may show your options although the shell will use vtnc's widget. `vtnc
+preview <widget>` catches these errors. The defaults in
+`options.json` only feed the window: the widget needs the same ones in its code.
+
+## Theme
+
+`shell/Theme.js` has the colors, font sizes, corners and spaces of the whole
+shell. Widgets that declare `property var theme` get its `widget` part:
+
+| Name | Default | Use |
+|---|---|---|
+| `theme.fontSize` | 15 | Text. |
+| `theme.cornerRadius` | 12 | Fields and list rows. |
+| `theme.cornerRadiusSmall` | 6 | Highlights and small boxes. |
+| `theme.spacing` | 8 | Between the parts of a widget. |
+| `theme.iconSpacing` | 6 | Between an icon and its text. |
+| `theme.padding` | 12 | Inside fields and rows. |
+| `theme.warningColor` | `#e03131` | Something is running out. |
+| `theme.urgentColor` | `#ff9e64` | Something wants attention. |
+
+Text and icons use `foreground`, not the theme. The island's colors, corners and
+padding are in `vtnc.json`. There is no user theme yet: editing `Theme.js`
+changes the project for everything.
+
+## Preview
+
+```sh
+vtnc preview <widget>   [file.png] [--options '{"showPercent":true}']
+vtnc preview settings   [file.png] [--page island/bar/appearance] [--size 480x620]
+```
+
+It draws with no screen, with or without the shell running, from a copy of your
+files. A widget is drawn on an island with the colors of your `vtnc.json` and the
+options of its first appearance in a group; `--options` goes on top. Without
+`file.png` the picture goes to `$XDG_RUNTIME_DIR/vtnc-preview/<name>.png` (a new
+folder in `$TMPDIR` if there is no runtime folder). A link is never written
+through. It exits with an error and the QML message if the widget doesn't load; warnings
+(such as a binding that fails) are printed too, so read them.
+
+`--page` takes `keybinds`, `keybinds/apps`, `island/<name>/appearance`,
+`group/<name>`, `group/<name>/<position from 0>`; a wrong one lists them all.
+`--size` is the size of the settings window.
+
+In a preview `XDG_CONFIG_HOME` is a temporary folder with copies of vtnc's files
+(and your fontconfig), so a widget doesn't find other programs' settings there.
+
+What a picture doesn't tell:
+
+- Widgets show what the session gives at that moment (battery, network, sound,
+  workspaces). From a terminal outside the session some come out empty.
+- No animations, hover, pressed states, text cursor or keyboard navigation; no
+  open lists or popups in the settings window.
+- App icons (the launcher) need a Wayland session and Qt's GTK theme plugin;
+  without them most apps show their initial.
+- Screens aren't known: a monitor set in `vtnc.json` shows as "(off)" in the
+  settings window.
+- A widget with `wantsShow` false is drawn anyway, and the command says so. The
+  `osd` appears only in its starting state: empty bar.
+- The island is drawn at its final size, without morph; content outside its
+  rounded corners isn't clipped as on screen.
+- The widget runs for real for about two seconds, with your permissions: what it
+  does on its own (start a program, write a file) happens.
+
+## When a change shows up
+
+| You changed | |
+|---|---|
+| `vtnc.json` | Right away. |
+| A widget's `.qml` or `.js` | Restart: `vtnc stop && vtnc start`. The running shell keeps the code it loaded. |
+| `options.json` | The next time the settings window opens. |
+| `shell/Theme.js`, `shell/settings/` | Restart: `vtnc stop && vtnc start`. The shell may reload by itself when such a file is saved, but don't count on it. The preview always reads the current files. |
+| Added or removed a widget folder | Restart to be sure. |
+
+## Rules
+
+A widget must not:
+
+- control the island (size, position, window): set your own implicit size and let
+  the island follow;
+- open, close or switch groups: emit `closeRequested`, nothing else;
+- write to vtnc's files (`vtnc.json`, `keybinds.json`, the repository,
+  `~/.config/hypr/vtnc/`) or run `hyprctl reload`.
+
+**A widget is code.** It runs inside the shell with your user's permissions: it
+can read and write your files, run programs and use the network. Read a widget
+from someone else before copying it into your folder.
+
+## The launcher
+
+`launcher/AppSearch.qml` is the search (app list, order, filter, terminal,
+opening) and has nothing visual. `Launcher.qml` is the looks, the keyboard and the
+mouse. To redesign it, copy the folder and change only `Launcher.qml`; keep the
+`Loader` that brings `AppSearch.qml`, the keys (up, down, Enter, Esc) and a fixed
+size.
+
+## Changing how the settings window looks
+
+The window isn't a widget: there is no user copy, you edit the project. Colors,
+sizes, corners and spaces are in `shell/Theme.js`; try that first. See the result
+with `vtnc preview settings --page ...`, also in a narrow window
+(`--size 480x620`): the pages change when their side of it is below 500 pixels. Files are in `shell/settings/`:
+
+| Drawing (free to restyle) | |
+|---|---|
+| `SettingsWindow.qml` | Layout: tree, page, warning, footer. Its functions build the tree: leave them. |
+| `Tree.qml` | The tree, with its keyboard navigation. |
+| `Page.qml`, `Option.qml`, `ValueField.qml`, `ActionButton.qml` | Option pages and controls. |
+| `KeybindPage.qml`, `KeybindList.qml`, `KeybindCard.qml`, `LevelTag.qml` | Keybind pages. |
+| `KeybindDetail.qml`, `KeybindAction.qml`, `KeyCapture.qml`, `AppPicker.qml` | One keybind. They mix looks with rules (what each level may change, key capture): change the looks only. |
+
+| Logic (don't touch to restyle) | |
+|---|---|
+| `Store.qml` | Reads and writes `vtnc.json`. |
+| `Values.js` | What a valid value is. |
+| `Schema.qml` | Reads the `options.json` files. |
+| `KeybindStore.qml`, `Keybinds.js` | Keybinds and the file generated for Hyprland. |
+| `Inhibitor.qml` | Pauses Hyprland's keybinds during capture. |
+
+Keep `objectName: "scene"` in `SettingsWindow.qml` (the preview uses it), the
+`Keys` handlers and `activeFocusOnTab`.

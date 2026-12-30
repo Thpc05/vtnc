@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import "Theme.js" as Theme
+import "../Theme.js" as Theme
 
 // The right side: path, title and the item's options, in sections side by side
 // when they fit. Rebuilt only when the item changes, never when a value changes.
@@ -11,8 +11,8 @@ Flickable {
     required property Store store
     signal picked(string id)
 
-    readonly property int margin: width < 500 ? 14 : 24
-    readonly property int gap: 16
+    readonly property int margin: width < 500 ? Theme.narrowPageMargin : Theme.pageMargin
+    readonly property int gap: Theme.gap
     // As text: controls are only rebuilt if the options or their owner change.
     // Another change in the file doesn't take focus from the field in use.
     readonly property string itemText: JSON.stringify([page.anchor, page.widgetType, page.options])
@@ -56,7 +56,7 @@ Flickable {
         x: root.margin
         y: root.margin
         width: root.width - 2 * root.margin
-        spacing: 12
+        spacing: Theme.spacing
 
         Column {
             width: parent.width
@@ -68,7 +68,7 @@ Flickable {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: Theme.dim
-                font.pixelSize: 12
+                font.pixelSize: Theme.captionSize
             }
             Text {
                 width: parent.width
@@ -76,7 +76,7 @@ Flickable {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: Theme.text
-                font.pixelSize: 22
+                font.pixelSize: Theme.titleSize
                 font.bold: true
             }
         }
@@ -87,12 +87,12 @@ Flickable {
             text: root.page.note
             wrapMode: Text.Wrap
             color: Theme.dim
-            font.pixelSize: 14
+            font.pixelSize: Theme.textSize
         }
 
         Flow {
             width: parent.width
-            spacing: 8
+            spacing: Theme.smallSpacing
 
             Repeater {
                 model: root.page.links
@@ -125,8 +125,8 @@ Flickable {
                     required property var modelData
 
                     width: (content.width - (root.columns - 1) * root.gap) / root.columns
-                    height: options.implicitHeight + 28
-                    radius: 12
+                    height: options.implicitHeight + 2 * Theme.cardPadding
+                    radius: Theme.cardRadius
                     color: Theme.panel
                     border.color: Theme.border
                     opacity: enabled ? 1 : 0.5
@@ -134,10 +134,10 @@ Flickable {
                     Column {
                         id: options
 
-                        x: 14
-                        y: 14
-                        width: parent.width - 28
-                        spacing: 16
+                        x: Theme.cardPadding
+                        y: Theme.cardPadding
+                        width: parent.width - 2 * Theme.cardPadding
+                        spacing: Theme.gap
 
                         Text {
                             width: parent.width
@@ -145,7 +145,7 @@ Flickable {
                             textFormat: Text.PlainText
                             elide: Text.ElideRight
                             color: Theme.accent
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.noteSize
                             font.bold: true
                         }
 

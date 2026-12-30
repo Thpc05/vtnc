@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
-import "Theme.js" as Theme
+import "../Theme.js" as Theme
 
 // Tree with curved lines linking parent and children. It doesn't know what the
 // nodes are: each one is { id, label, children }. The user of it keeps what is
@@ -133,7 +133,7 @@ Flickable {
                     width: Math.max(0, parent.width - x - 4)
                     y: 2
                     height: parent.height - 4
-                    radius: 6
+                    radius: Theme.rowRadius
                     color: line.selected ? Theme.selected : hover.hovered ? Theme.field : "transparent"
                     border.width: line.selected && root.activeFocus ? 2 : 0
                     border.color: Theme.accent
@@ -182,7 +182,7 @@ Flickable {
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     color: Theme.text
-                    font.pixelSize: 14
+                    font.pixelSize: Theme.textSize
                 }
 
                 HoverHandler {

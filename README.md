@@ -11,6 +11,10 @@ The idea is to build your own desktop with **islands** and **widgets**:
 
 > In development. There is no usable release yet.
 
+To change a widget, write your own or restyle the settings window, see
+[docs/widgets.md](docs/widgets.md). Your widgets go in
+`~/.config/vtnc/widgets/`, and `vtnc preview <widget>` draws one into a PNG.
+
 ## Installing on Hyprland
 
 Requires Hyprland with a Lua configuration (tested on 0.57.2) and Quickshell. The

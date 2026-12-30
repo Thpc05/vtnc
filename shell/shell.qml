@@ -26,6 +26,7 @@ ShellRoot {
             required property var modelData
             name: modelData
             manager: groupManager
+            widgetsDirectory: description.directory + "/widgets"
         }
     }
 }

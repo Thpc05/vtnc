@@ -11,6 +11,7 @@ Item {
 
     required property var options
     required property color foreground
+    required property var theme
 
     readonly property bool showIdle: flag("showIdle", false)
     readonly property bool showBattery: flag("showBattery", true)
@@ -41,12 +42,11 @@ Item {
     // Read by the group that contains it.
     readonly property bool wantsShow: adapters.length > 0 && (connected || connecting || showIdle)
 
-    // Readable on both black and light backgrounds.
-    readonly property color lowColor: "#e03131"
+    readonly property color lowColor: theme.warningColor
 
     // In an "autoOpen" group, which doesn't move widgets around, only the drawing goes away.
     visible: wantsShow
-    implicitWidth: icon.width + (label.visible ? 6 + label.implicitWidth : 0)
+    implicitWidth: icon.width + (label.visible ? theme.iconSpacing + label.implicitWidth : 0)
     // The height of one line, same as the clock's.
     implicitHeight: label.implicitHeight
 
@@ -130,12 +130,12 @@ Item {
         id: label
 
         anchors.left: icon.right
-        anchors.leftMargin: 6
+        anchors.leftMargin: root.theme.iconSpacing
         anchors.verticalCenter: parent.verticalCenter
         visible: root.showBattery && root.percent >= 0
         text: root.percent + "%"
         color: root.percent <= root.lowAt ? root.lowColor : root.foreground
-        font.pixelSize: 15
+        font.pixelSize: root.theme.fontSize
         font.features: ({
                 "tnum": 1
             })

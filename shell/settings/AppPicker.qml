@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import Quickshell
-import "Theme.js" as Theme
+import "../Theme.js" as Theme
 
 // Searches and picks one of the installed apps.
 Column {
@@ -26,13 +26,13 @@ Column {
         id: search
 
         width: parent.width
-        implicitHeight: 32
+        implicitHeight: Theme.controlHeight
         activeFocusOnTab: true
         selectByMouse: true
         placeholderText: "Search app"
         placeholderTextColor: Theme.dim
         color: Theme.text
-        font.pixelSize: 14
+        font.pixelSize: Theme.textSize
         Keys.onDownPressed: view.forceActiveFocus()
         onAccepted: {
             // With nothing typed there is nothing to pick.
@@ -40,7 +40,7 @@ Column {
                 root.picked(root.results[0]);
         }
         background: Rectangle {
-            radius: 8
+            radius: Theme.controlRadius
             color: Theme.field
             border.width: search.activeFocus ? 2 : 1
             border.color: search.activeFocus ? Theme.accent : Theme.border
@@ -75,7 +75,7 @@ Column {
 
             width: view.width
             height: 30
-            radius: 6
+            radius: Theme.rowRadius
             color: chosen ? Theme.selected : hover.hovered ? Theme.field : "transparent"
             border.width: view.activeFocus && view.currentIndex === index ? 1 : 0
             border.color: Theme.accent
@@ -88,7 +88,7 @@ Column {
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 color: Theme.text
-                font.pixelSize: 14
+                font.pixelSize: Theme.textSize
             }
 
             HoverHandler {
@@ -107,7 +107,7 @@ Column {
             visible: root.results.length === 0
             text: "No apps found"
             color: Theme.dim
-            font.pixelSize: 13
+            font.pixelSize: Theme.noteSize
         }
     }
 }

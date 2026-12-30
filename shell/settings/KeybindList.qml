@@ -1,6 +1,6 @@
 import QtQuick
 import "Keybinds.js" as Keybinds
-import "Theme.js" as Theme
+import "../Theme.js" as Theme
 
 // Without a group, the summary: one card per group. With one, its keybinds.
 Column {
@@ -24,7 +24,7 @@ Column {
         visible: text !== ""
         wrapMode: Text.Wrap
         color: Theme.dim
-        font.pixelSize: 14
+        font.pixelSize: Theme.textSize
     }
 
     // The summary.
@@ -48,7 +48,7 @@ Column {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: Theme.accent
-                font.pixelSize: 14
+                font.pixelSize: Theme.textSize
                 font.bold: true
             }
             Repeater {
@@ -64,14 +64,14 @@ Column {
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     color: Theme.text
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.noteSize
                 }
             }
             Text {
                 visible: summary.count > 3
                 text: "and " + (summary.count - 3) + " more"
                 color: Theme.dim
-                font.pixelSize: 12
+                font.pixelSize: Theme.captionSize
             }
             Text {
                 width: parent.width
@@ -79,7 +79,7 @@ Column {
                 text: "A keybind here has a problem."
                 wrapMode: Text.Wrap
                 color: Theme.error
-                font.pixelSize: 12
+                font.pixelSize: Theme.captionSize
             }
         }
     }
@@ -109,7 +109,7 @@ Column {
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     color: Theme.accent
-                    font.pixelSize: 14
+                    font.pixelSize: Theme.textSize
                     font.bold: true
                 }
                 LevelTag {
@@ -124,7 +124,7 @@ Column {
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 color: Theme.text
-                font.pixelSize: 14
+                font.pixelSize: Theme.textSize
             }
             Text {
                 width: parent.width
@@ -135,7 +135,7 @@ Column {
                 maximumLineCount: 2
                 elide: Text.ElideRight
                 color: Theme.dim
-                font.pixelSize: 13
+                font.pixelSize: Theme.noteSize
             }
             Text {
                 width: parent.width
@@ -144,7 +144,7 @@ Column {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: Theme.error
-                font.pixelSize: 12
+                font.pixelSize: Theme.captionSize
             }
         }
     }

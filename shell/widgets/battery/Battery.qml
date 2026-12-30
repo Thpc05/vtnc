@@ -9,6 +9,7 @@ Item {
 
     required property var options
     required property color foreground
+    required property var theme
 
     readonly property int showAt: threshold("showAt", 100)
     readonly property int lowAt: threshold("lowAt", 20)
@@ -28,13 +29,12 @@ Item {
     // Read by the group that contains it.
     readonly property bool wantsShow: present && percent <= showAt
 
-    // Readable on both black and light backgrounds.
-    readonly property color lowColor: "#e03131"
+    readonly property color lowColor: theme.warningColor
     readonly property color color: low ? lowColor : foreground
 
     // In an "autoOpen" group, which doesn't move widgets around, only the drawing goes away.
     visible: wantsShow
-    implicitWidth: icon.width + 6 + label.implicitWidth
+    implicitWidth: icon.width + theme.iconSpacing + label.implicitWidth
     // The height of one line, same as the clock's.
     implicitHeight: label.implicitHeight
 
@@ -119,11 +119,11 @@ Item {
         id: label
 
         anchors.left: icon.right
-        anchors.leftMargin: 6
+        anchors.leftMargin: root.theme.iconSpacing
         anchors.verticalCenter: parent.verticalCenter
         text: root.percent + "%"
         color: root.color
-        font.pixelSize: 15
+        font.pixelSize: root.theme.fontSize
         font.features: ({
                 "tnum": 1
             })

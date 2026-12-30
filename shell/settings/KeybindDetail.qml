@@ -1,6 +1,6 @@
 import QtQuick
 import "Keybinds.js" as Keybinds
-import "Theme.js" as Theme
+import "../Theme.js" as Theme
 
 // One keybind. What can be changed depends on its level: "free", everything;
 // "recommended", the key; "needed", nothing; from the Hyprland config, the
@@ -29,7 +29,7 @@ Column {
         : (entryText !== "" ? JSON.parse(entryText)?.action?.type : undefined) ?? "app"
     property var before: null // { text, busy }: from before an outside edit
 
-    spacing: 12
+    spacing: Theme.spacing
 
     onEntryIdChanged: {
         chosen = "";
@@ -148,7 +148,7 @@ Column {
                 : ""
             wrapMode: Text.Wrap
             color: Theme.dim
-            font.pixelSize: 13
+            font.pixelSize: Theme.noteSize
         }
     }
 
@@ -159,7 +159,7 @@ Column {
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         color: Theme.error
-        font.pixelSize: 13
+        font.pixelSize: Theme.noteSize
     }
 
     Option {
@@ -180,7 +180,7 @@ Column {
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         color: Theme.text
-        font.pixelSize: 14
+        font.pixelSize: Theme.textSize
     }
 
     Grid {
@@ -189,27 +189,27 @@ Column {
         enabled: root.store.error === ""
         opacity: enabled ? 1 : 0.5
         columns: root.wide ? 2 : 1
-        spacing: 16
+        spacing: Theme.gap
 
         Rectangle {
-            width: root.wide ? (root.width - 16) / 2 : root.width
-            height: keyColumn.implicitHeight + 28
-            radius: 12
+            width: root.wide ? (root.width - Theme.gap) / 2 : root.width
+            height: keyColumn.implicitHeight + 2 * Theme.cardPadding
+            radius: Theme.cardRadius
             color: Theme.panel
             border.color: Theme.border
 
             Column {
                 id: keyColumn
 
-                x: 14
-                y: 14
-                width: parent.width - 28
-                spacing: 12
+                x: Theme.cardPadding
+                y: Theme.cardPadding
+                width: parent.width - 2 * Theme.cardPadding
+                spacing: Theme.spacing
 
                 Text {
                     text: "Key"
                     color: Theme.accent
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.noteSize
                     font.bold: true
                 }
 
@@ -220,7 +220,7 @@ Column {
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     color: Theme.text
-                    font.pixelSize: 14
+                    font.pixelSize: Theme.textSize
                 }
 
                 // One per keybind: switching keybinds ends the capture.
@@ -250,7 +250,7 @@ Column {
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     color: Theme.error
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.noteSize
                 }
 
                 Column {
@@ -264,11 +264,11 @@ Column {
                         textFormat: Text.PlainText
                         wrapMode: Text.Wrap
                         color: Theme.error
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.noteSize
                     }
                     Flow {
                         width: parent.width
-                        spacing: 8
+                        spacing: Theme.smallSpacing
 
                         ActionButton {
                             text: "Use anyway"
@@ -294,7 +294,7 @@ Column {
                     text: "A key vtnc stops using goes back to what your Hyprland config has on it."
                     wrapMode: Text.Wrap
                     color: Theme.dim
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.captionSize
                 }
 
                 Option {
@@ -311,7 +311,7 @@ Column {
                     text: "Repeating doesn't apply to a tap."
                     wrapMode: Text.Wrap
                     color: Theme.dim
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.captionSize
                 }
 
                 Option {
@@ -325,24 +325,24 @@ Column {
         }
 
         Rectangle {
-            width: root.wide ? (root.width - 16) / 2 : root.width
-            height: actionColumn.implicitHeight + 28
-            radius: 12
+            width: root.wide ? (root.width - Theme.gap) / 2 : root.width
+            height: actionColumn.implicitHeight + 2 * Theme.cardPadding
+            radius: Theme.cardRadius
             color: Theme.panel
             border.color: Theme.border
 
             Column {
                 id: actionColumn
 
-                x: 14
-                y: 14
-                width: parent.width - 28
-                spacing: 16
+                x: Theme.cardPadding
+                y: Theme.cardPadding
+                width: parent.width - 2 * Theme.cardPadding
+                spacing: Theme.gap
 
                 Text {
                     text: "Action"
                     color: Theme.accent
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.noteSize
                     font.bold: true
                 }
 
@@ -353,7 +353,7 @@ Column {
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     color: Theme.text
-                    font.pixelSize: 14
+                    font.pixelSize: Theme.textSize
                 }
 
                 Text {
@@ -362,7 +362,7 @@ Column {
                     text: "Hyprland only tells which kind of action this is, not its details."
                     wrapMode: Text.Wrap
                     color: Theme.dim
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.captionSize
                 }
 
                 Loader {

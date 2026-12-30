@@ -18,10 +18,22 @@ Verbs:
   open    open a group on its island: vtnc open <group>
   close   close an open group: vtnc close <group>
   toggle  open or close a group: vtnc toggle <group>
+  preview draw a widget or the settings window into a PNG, without showing it:
+          vtnc preview <widget|settings> [file.png]
   help    show this help
 
 open, close and toggle also accept "settings", the settings window:
 vtnc toggle settings
+
+preview doesn't need the shell running and only reads your files:
+  --options <json>  widget options, over those in vtnc.json:
+                    vtnc preview sound --options '{"showPercent":true}'
+  --page <path>     settings page, such as keybinds, island/bar/appearance or
+                    group/clock/1 (the second widget of the group)
+  --size <WxH>      size of the settings window (default 960x620)
+
+Your own widgets go in $XDG_CONFIG_HOME/vtnc/widgets/<type>/<Type>.qml
+(usually ~/.config/vtnc/widgets/). See docs/widgets.md.
 HELP
 }
 
@@ -109,6 +121,175 @@ send() {
     fi
 }
 
+# Draws a widget or the settings window into a PNG, in a separate Quickshell with
+# no screen. It works on a copy of the user's files, so it can't change them.
+preview() {
+    local name="" out="" options="" page="" size=""
+    while (($#)); do
+        case $1 in
+            --options | --page | --size)
+                if (($# < 2)); then
+                    usage >&2
+                    exit 2
+                fi
+                case $1 in
+                    --options) options=$2 ;;
+                    --page) page=$2 ;;
+                    --size) size=$2 ;;
+                esac
+                shift
+                ;;
+            -*)
+                usage >&2
+                exit 2
+                ;;
+            *)
+                if [[ -z $name ]]; then
+                    name=$1
+                elif [[ -z $out ]]; then
+                    out=$1
+                else
+                    usage >&2
+                    exit 2
+                fi
+                ;;
+        esac
+        shift
+    done
+    if [[ -z $name ]] || [[ $name == settings && -n $options ]] || [[ $name != settings && -n $page$size ]] ||
+        [[ -n $size && ! $size =~ ^[0-9]{3,4}x[0-9]{3,4}$ ]]; then
+        usage >&2
+        exit 2
+    fi
+    if [[ $name != settings ]] && ! widget_names | grep -qxF -- "$name"; then
+        echo "vtnc: there is no widget \"$name\". Widgets: $(widget_names | paste -sd ' ')" >&2
+        exit 1
+    fi
+    # ".png" only: a typo can't overwrite one of your files.
+    if [[ -n $out && $out != *.png ]]; then
+        echo "vtnc: the file of a preview must end in .png." >&2
+        exit 2
+    fi
+    need_quickshell
+    if [[ -n $out ]]; then
+        mkdir -p -- "$(dirname -- "$out")"
+        # Only the folder is resolved: a link at the file itself is never followed.
+        out=$(realpath -- "$(dirname -- "$out")")/$(basename -- "$out")
+    else
+        # A folder nobody else can have prepared: yours, or a new one.
+        local folder
+        if [[ -d ${XDG_RUNTIME_DIR:-} && -O $XDG_RUNTIME_DIR ]]; then
+            folder=$XDG_RUNTIME_DIR/vtnc-preview
+            mkdir -p -- "$folder"
+            chmod 700 -- "$folder"
+        else
+            folder=$(mktemp -d "${TMPDIR:-/tmp}/vtnc-preview-XXXXXX")
+        fi
+        out=$folder/$name.png
+    fi
+    if [[ -L $out || -d $out ]]; then
+        echo "vtnc: $out is a link or a folder; choose another file." >&2
+        exit 1
+    fi
+
+    # Not "local": the trap runs after the function returns.
+    work=$(mktemp -d)
+    child=""
+    # On any way out, an interrupt included: stop what runs, then clean up.
+    # "timeout" passes the signal on to everything it started.
+    trap '{ [[ -z $child ]] || { kill "$child" && wait "$child"; }; } 2>/dev/null || true; rm -rf -- "$work"' EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+
+    # The preview reads copies, in its own XDG_CONFIG_HOME.
+    local user_config=${config_dir%/vtnc} copy="$work/config/vtnc" file
+    mkdir -p -- "$copy" "$work/config/hypr/vtnc"
+    if [[ -e $config_file ]]; then
+        cp -- "$config_file" "$copy/vtnc.json"
+    else
+        cp -- "$root/config/vtnc.json" "$copy/vtnc.json"
+    fi
+    if [[ -e $config_dir/keybinds.json ]]; then
+        cp -- "$config_dir/keybinds.json" "$copy/"
+    fi
+    if [[ -d $config_dir/widgets ]]; then
+        cp -rL -- "$config_dir/widgets" "$copy/" || echo "vtnc: some of your widget files couldn't be copied." >&2
+    fi
+    for file in hyprland.lua keybinds.lua; do
+        if [[ -e $user_config/hypr/vtnc/$file ]]; then
+            cp -- "$user_config/hypr/vtnc/$file" "$work/config/hypr/vtnc/"
+        fi
+    done
+    if [[ -e $user_config/fontconfig ]]; then
+        ln -s -- "$user_config/fontconfig" "$work/config/fontconfig"
+    fi
+
+    # App icons need a platform theme, and with no screen only GTK's finds them.
+    # It needs the Wayland session. The key file keeps the shell's own font. A
+    # theme you chose yourself is left alone.
+    local theme=()
+    if [[ -n ${WAYLAND_DISPLAY:-} && -z ${QT_QPA_PLATFORMTHEME:-} ]]; then
+        mkdir -p -- "$work/config/glib-2.0/settings"
+        printf "[org/gnome/desktop/interface]\nfont-name='Sans Serif 9'\n" >"$work/config/glib-2.0/settings/keyfile"
+        theme=(QT_QPA_PLATFORMTHEME=gtk3 GSETTINGS_BACKEND=keyfile)
+    fi
+
+    local status
+    while true; do
+        local session=(-u DISPLAY)
+        ((${#theme[@]})) || session+=(-u WAYLAND_DISPLAY)
+        env "${session[@]}" "${theme[@]}" XDG_CONFIG_HOME="$work/config" QT_QPA_PLATFORM=offscreen \
+            VTNC_PREVIEW_NAME="$name" VTNC_PREVIEW_OUT="$work/preview.png" VTNC_PREVIEW_CONFIG="$copy" \
+            VTNC_PREVIEW_OPTIONS="$options" VTNC_PREVIEW_PAGE="$page" VTNC_PREVIEW_SIZE="$size" \
+            timeout 30 quickshell -p "$shell_dir/preview.qml" --no-color >"$work/log" 2>&1 &
+        child=$!
+        status=0
+        wait "$child" || status=$?
+        child=""
+        # GTK ends the process if it can't reach the display: try again without it.
+        if [[ -s $work/preview.png ]] || ((${#theme[@]} == 0)) || ! grep -q "cannot open display" "$work/log"; then
+            break
+        fi
+        theme=()
+    done
+
+    local output messages
+    output=$(<"$work/log")
+    # Messages point at the real files, not at the copy.
+    output=${output//"$copy"/"$config_dir"}
+    # Warnings and errors with their following lines (a QML error takes several),
+    # without the ones that come from having no screen.
+    messages=$(awk '
+        /^ *(TRACE|DEBUG|INFO|WARN|ERROR|FATAL)[ :]/ {
+            keep = /^ *(WARN|ERROR|FATAL)/ && !/Quickshell was built against|window masks|HYPRLAND_INSTANCE_SIGNATURE|Failed to create wl_display|Compositor does not support hyprland-toplevel-mapping-v1|quickshell\.paths: Could not create path symlink|WARN: --- WARNING ---|WAYLAND_DISPLAY is present but QT_QPA_PLATFORM|If you are actually running wayland|Failed to register with host portal/
+        }
+        keep && NF' <<<"$output")
+
+    if [[ -s $work/preview.png ]]; then
+        [[ -z $messages ]] || printf '%s\n' "$messages" >&2
+        # Replaces whatever has that name, without following it.
+        mv -fT -- "$work/preview.png" "$out"
+        echo "Preview saved to $out"
+    else
+        printf '%s\n' "${messages:-$output}" >&2
+        ((status != 124)) || echo "vtnc: the preview took more than 30 seconds: does the widget loop forever?" >&2
+        echo "vtnc: no preview: see the messages above." >&2
+        exit 1
+    fi
+}
+
+# The types that have a widget, in the project or in the user's folder.
+widget_names() {
+    local folder type
+    for folder in "$shell_dir"/widgets/*/ "$config_dir"/widgets/*/; do
+        type=$(basename -- "$folder")
+        if [[ $type =~ ^[a-z][a-z0-9]*$ && -e $folder${type^}.qml ]]; then
+            echo "$type"
+        fi
+    done | sort -u
+}
+
 case "${1:-}" in
     start | stop)
         if (($# > 1)); then
@@ -124,6 +305,10 @@ case "${1:-}" in
             exit 2
         fi
         send "$1" "$2"
+        ;;
+    preview)
+        shift
+        preview "$@"
         ;;
     help) usage ;;
     *)

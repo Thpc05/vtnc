@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 import "Values.js" as Values
-import "Theme.js" as Theme
+import "../Theme.js" as Theme
 
 // The settings window: the tree of what exists in the description and the options
 // of the chosen item. It knows no widget: everything comes from the options.json
@@ -72,6 +72,7 @@ FloatingWindow {
 
     Schema {
         id: schema
+        userDirectory: window.path.substring(0, window.path.lastIndexOf("/")) + "/widgets"
     }
 
     Component.onCompleted: {
@@ -225,6 +226,7 @@ FloatingWindow {
     }
 
     Item {
+        objectName: "scene" // what "vtnc preview settings" takes the picture of
         anchors.fill: parent
 
         Rectangle {
@@ -265,7 +267,7 @@ FloatingWindow {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: Theme.error
-                font.pixelSize: 13
+                font.pixelSize: Theme.noteSize
             }
         }
 
@@ -335,7 +337,7 @@ FloatingWindow {
                 text: "Changes are saved right away."
                 elide: Text.ElideRight
                 color: Theme.dim
-                font.pixelSize: 12
+                font.pixelSize: Theme.captionSize
             }
 
             ActionButton {

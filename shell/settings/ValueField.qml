@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import "Values.js" as Values
-import "Theme.js" as Theme
+import "../Theme.js" as Theme
 
 // Text field of an option. Only hands over complete and valid values, and an
 // outside change doesn't replace the text being typed.
@@ -58,14 +58,14 @@ TextField {
     }
 
     activeFocusOnTab: true
-    implicitHeight: 32
+    implicitHeight: Theme.controlHeight
     selectByMouse: true
     color: Theme.text
     selectionColor: Theme.accent
     selectedTextColor: Theme.background
-    font.pixelSize: 14
+    font.pixelSize: Theme.textSize
     background: Rectangle {
-        radius: 8
+        radius: Theme.controlRadius
         color: Theme.field
         border.width: root.activeFocus || root.invalid ? 2 : 1
         border.color: root.invalid ? Theme.error : root.activeFocus ? Theme.accent : Theme.border

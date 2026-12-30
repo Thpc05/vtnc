@@ -1,6 +1,6 @@
 import QtQuick
 import "Keybinds.js" as Keybinds
-import "Theme.js" as Theme
+import "../Theme.js" as Theme
 
 // The action editor of a "free" keybind: its type and what the type needs.
 Column {
@@ -15,7 +15,7 @@ Column {
     signal dropped
     signal committed
 
-    spacing: 16
+    spacing: Theme.gap
 
     function pickApp(app) {
         const chosen = { type: "app", id: app.id, name: app.name, command: [...app.command], directory: app.workingDirectory };
@@ -55,7 +55,7 @@ Column {
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 color: Theme.text
-                font.pixelSize: 14
+                font.pixelSize: Theme.textSize
             }
 
             AppPicker {
@@ -80,7 +80,7 @@ Column {
         id: vtncAction
 
         Column {
-            spacing: 16
+            spacing: Theme.gap
 
             Option {
                 width: parent.width

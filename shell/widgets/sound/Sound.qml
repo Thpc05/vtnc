@@ -10,6 +10,7 @@ Item {
 
     required property var options
     required property color foreground
+    required property var theme
 
     readonly property bool showPercent: flag("showPercent", false)
     readonly property bool showMic: flag("showMic", true)
@@ -60,7 +61,7 @@ Item {
         id: line
         visible: false
         text: "0"
-        font.pixelSize: 15
+        font.pixelSize: root.theme.fontSize
     }
 
     // Mute slash, same as the "no network" one. The outline, in the color opposite
@@ -97,7 +98,7 @@ Item {
         id: row
 
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 6
+        spacing: root.theme.iconSpacing
 
         // Speaker. Fixed width: the island doesn't move when the state changes.
         Item {
@@ -159,7 +160,7 @@ Item {
             visible: root.showPercent && root.output !== null
             text: speaker.percent + "%"
             color: root.foreground
-            font.pixelSize: 15
+            font.pixelSize: root.theme.fontSize
             // Digits of equal width.
             font.features: ({
                     "tnum": 1

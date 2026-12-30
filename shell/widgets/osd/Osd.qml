@@ -11,6 +11,7 @@ Item {
 
     required property var options
     required property color foreground
+    required property var theme
 
     // Read by the group that contains it. It doesn't follow "hide.running":
     // "restart()" turns it off and on, and the group would close and reopen on each change.
@@ -135,7 +136,7 @@ Item {
         id: line
         visible: false
         text: "0"
-        font.pixelSize: 15
+        font.pixelSize: root.theme.fontSize
     }
 
     Item {
@@ -211,7 +212,7 @@ Item {
 
     Rectangle {
         anchors.left: icon.right
-        anchors.leftMargin: 8
+        anchors.leftMargin: root.theme.spacing
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         height: 4

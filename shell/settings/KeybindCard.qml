@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import "Theme.js" as Theme
+import "../Theme.js" as Theme
 
 // A clickable card of the keybind lists. What goes inside comes from who uses it.
 Button {
@@ -23,7 +23,7 @@ Button {
         spacing: 4
     }
     background: Rectangle {
-        radius: 12
+        radius: Theme.cardRadius
         color: card.hovered ? Theme.field : Theme.panel
         border.width: card.activeFocus ? 2 : 1
         border.color: card.activeFocus ? Theme.accent : Theme.border

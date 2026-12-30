@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import "Keybinds.js" as Keybinds
-import "Theme.js" as Theme
+import "../Theme.js" as Theme
 
 // The keybinds page: the summary, a group's list or one keybind, under the warnings
 // that concern all of them. Only shows and asks: the one that writes is KeybindStore.
@@ -14,7 +14,7 @@ Flickable {
     required property var openable // names of the groups that commands open
     signal picked(var path) // id of the tree node
 
-    readonly property int margin: width < 500 ? 14 : 24
+    readonly property int margin: width < 500 ? Theme.narrowPageMargin : Theme.pageMargin
     readonly property var entry: entryId !== "" ? store.entry(entryId) : null
     readonly property string groupName: {
         const id = entry ? Keybinds.group(entry) : group;
@@ -79,7 +79,7 @@ Flickable {
         x: root.margin
         y: root.margin
         width: root.width - 2 * root.margin
-        spacing: 12
+        spacing: Theme.spacing
 
         // The tree doesn't show the keybinds: this is the way back to the list.
         ActionButton {
@@ -98,7 +98,7 @@ Flickable {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: Theme.dim
-                font.pixelSize: 12
+                font.pixelSize: Theme.captionSize
             }
             Text {
                 width: parent.width
@@ -106,7 +106,7 @@ Flickable {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: Theme.text
-                font.pixelSize: 22
+                font.pixelSize: Theme.titleSize
                 font.bold: true
             }
         }
@@ -135,7 +135,7 @@ Flickable {
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: Theme.error
-            font.pixelSize: 13
+            font.pixelSize: Theme.noteSize
         }
 
         Column {
@@ -148,7 +148,7 @@ Flickable {
                 text: "Hyprland doesn't have this list yet."
                 wrapMode: Text.Wrap
                 color: Theme.error
-                font.pixelSize: 13
+                font.pixelSize: Theme.noteSize
             }
             ActionButton {
                 text: "Apply now"

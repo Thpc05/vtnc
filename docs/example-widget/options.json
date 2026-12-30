@@ -1,0 +1,6 @@
+{
+  "options": [
+    {"key": "message", "name": "Message", "help": "What the widget says.", "type": "text", "default": "Hello", "section": "Display"},
+    {"key": "dot", "name": "Dot", "help": "Shows a dot before the message.", "type": "boolean", "default": true, "section": "Display"}
+  ]
+}

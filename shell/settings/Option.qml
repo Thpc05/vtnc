@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import Quickshell
 import "Values.js" as Values
-import "Theme.js" as Theme
+import "../Theme.js" as Theme
 
 // One option: name, control by type and explanation. It doesn't know whose it is.
 FocusScope {
@@ -49,7 +49,7 @@ FocusScope {
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: Theme.text
-            font.pixelSize: 14
+            font.pixelSize: Theme.textSize
         }
 
         Loader {
@@ -68,7 +68,7 @@ FocusScope {
                 + (root.option.integer ? ", no decimals." : ".")
             wrapMode: Text.Wrap
             color: Theme.error
-            font.pixelSize: 12
+            font.pixelSize: Theme.captionSize
         }
 
         Text {
@@ -77,7 +77,7 @@ FocusScope {
             text: "The value in the file is invalid."
             wrapMode: Text.Wrap
             color: Theme.error
-            font.pixelSize: 12
+            font.pixelSize: Theme.captionSize
         }
 
         Text {
@@ -87,7 +87,7 @@ FocusScope {
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: Theme.dim
-            font.pixelSize: 12
+            font.pixelSize: Theme.captionSize
         }
     }
 
@@ -138,7 +138,7 @@ FocusScope {
                     verticalAlignment: Text.AlignVCenter
                     text: control.checked ? "Yes" : "No"
                     color: Theme.dim
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.noteSize
                 }
             }
         }
@@ -155,13 +155,13 @@ FocusScope {
             readonly property bool color: root.option.type === "color"
             readonly property bool refused: input.dirty && input.invalid
 
-            implicitHeight: 32
+            implicitHeight: Theme.controlHeight
 
             Rectangle {
                 visible: line.color
-                width: 32
-                height: 32
-                radius: 8
+                width: Theme.controlHeight
+                height: Theme.controlHeight
+                radius: Theme.controlRadius
                 color: line.color && Values.isColor(root.shown) ? root.shown : "transparent"
                 border.width: 1
                 border.color: Theme.line
@@ -170,8 +170,8 @@ FocusScope {
             ValueField {
                 id: input
 
-                x: line.color ? 40 : 0
-                width: line.number ? 74 : line.color ? Math.min(160, parent.width - 40) : parent.width
+                x: line.color ? Theme.controlHeight + Theme.smallSpacing : 0
+                width: line.number ? 74 : line.color ? Math.min(160, parent.width - x) : parent.width
                 focus: true
                 owner: root
                 Keys.onUpPressed: event => line.step(event, 1)
@@ -257,7 +257,7 @@ FocusScope {
                     spacing: 4
 
                     ActionButton {
-                        width: 32
+                        width: Theme.controlHeight
                         leftPadding: 0
                         rightPadding: 0
                         text: "−"
@@ -268,7 +268,7 @@ FocusScope {
                         }
                     }
                     ActionButton {
-                        width: 32
+                        width: Theme.controlHeight
                         leftPadding: 0
                         rightPadding: 0
                         text: "+"
@@ -311,7 +311,7 @@ FocusScope {
 
             activeFocusOnTab: true
             focus: true
-            implicitHeight: 32
+            implicitHeight: Theme.controlHeight
             model: entries.map(entry => entry.name)
             onModelChanged: sync()
             Component.onCompleted: sync()
@@ -332,17 +332,17 @@ FocusScope {
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 color: Theme.text
-                font.pixelSize: 14
+                font.pixelSize: Theme.textSize
             }
             indicator: Text {
                 x: box.width - width - 10
                 anchors.verticalCenter: parent.verticalCenter
                 text: "▾"
                 color: Theme.dim
-                font.pixelSize: 14
+                font.pixelSize: Theme.textSize
             }
             background: Rectangle {
-                radius: 8
+                radius: Theme.controlRadius
                 color: Theme.field
                 border.width: box.activeFocus ? 2 : 1
                 border.color: box.activeFocus ? Theme.accent : Theme.border
@@ -362,7 +362,7 @@ FocusScope {
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     color: Theme.text
-                    font.pixelSize: 14
+                    font.pixelSize: Theme.textSize
                 }
                 background: Rectangle {
                     color: entry.highlighted ? Theme.selected : "transparent"
@@ -383,7 +383,7 @@ FocusScope {
                     boundsBehavior: Flickable.StopAtBounds
                 }
                 background: Rectangle {
-                    radius: 8
+                    radius: Theme.controlRadius
                     color: Theme.panel
                     border.color: Theme.line
                 }
