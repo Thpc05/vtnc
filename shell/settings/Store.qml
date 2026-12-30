@@ -130,11 +130,14 @@ Scope {
     }
 
     // Applies a change; returns whether anything changed. A missing option only
-    // goes into the file if the value differs from the default.
+    // goes into the file if the value differs from the default. An undefined value
+    // takes the option out of the file.
     function apply(target, patch) {
         const object = locate(target, patch.anchor, patch.widgetType);
         if (!object)
             return false;
+        if (patch.value === undefined)
+            return Values.remove(object, patch.key);
         const current = Values.read(object, patch.key);
         const next = current === undefined ? patch.fallback : current;
         if (JSON.stringify(next) === JSON.stringify(patch.value))

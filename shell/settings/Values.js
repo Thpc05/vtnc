@@ -57,6 +57,30 @@ function valid(option, value) {
     return false;
 }
 
+// The limits of a number that the window lets the person type.
+function limits(option) {
+    return (option.typeMin ?? option.min) + " to " + (option.typeMax ?? option.max)
+        + (option.integer ? ", no decimals" : "");
+}
+
+// Takes "a.b" out of an object, with the objects that are left empty; something
+// else in the way goes too. Returns whether there was anything to take.
+function remove(object, key) {
+    const dot = key.indexOf(".");
+    const part = dot < 0 ? key : key.slice(0, dot);
+    if (!Object.prototype.hasOwnProperty.call(object, part))
+        return false;
+    const child = object[part];
+    if (dot >= 0 && isObject(child)) {
+        if (!remove(child, key.slice(dot + 1)))
+            return false;
+        if (Object.keys(child).length > 0)
+            return true;
+    }
+    delete object[part];
+    return true;
+}
+
 // From typed text to value; undefined if it is half done, wrong or outside what
 // the window accepts ("typeMin" and "typeMax", so a typo doesn't wreck the
 // screen).

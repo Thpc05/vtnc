@@ -25,6 +25,10 @@ Verbs:
   toggle  open or close a group: vtnc toggle <group>
   preview draw a widget or the settings window into a PNG, without showing it:
           vtnc preview <widget|settings> [file.png]
+  get     show the items, the options of one, or the value of one option:
+          vtnc get [item] [option]
+  set     change an option: vtnc set <item> <option> <value>
+  reset   put an option back to its default: vtnc reset <item> <option>
   help    show this help
 
 open, close and toggle also accept "settings", the settings window, with or
@@ -36,6 +40,11 @@ preview doesn't need the shell running and only reads your files:
   --page <path>     settings page, such as keybinds, island/bar/appearance or
                     group/clock/1 (the second widget of the group)
   --size <WxH>      size of the settings window (default 960x620)
+
+get, set and reset don't need the shell running. An item is written island/<name>,
+group/<name> or group/<name>/<widget>, the widget by its position, from 0, or by
+its name if the group has only one of it:
+  vtnc set group/clock/vtnc.clock format HH:mm:ss
 
 Your own widgets go in $XDG_CONFIG_HOME/vtnc/widgets/<name>/Widget.qml
 (usually ~/.config/vtnc/widgets/). See docs/widgets.md.
@@ -79,8 +88,10 @@ lock() {
 
 create_description() {
     if [[ ! -e $config_file && ! -L $config_file ]]; then
-        mkdir -p -- "$config_dir"
-        cp -- "$root/config/vtnc.json" "$config_file"
+        mkdir -p -- "$config_dir" && cp -- "$root/config/vtnc.json" "$config_file" || {
+            echo "vtnc: couldn't create $config_file." >&2
+            exit 1
+        }
         echo "Initial description created at $config_file"
     fi
 }
@@ -304,6 +315,119 @@ send() {
     fi
 }
 
+# A new folder in "work", removed on any way out, an interrupt included, after
+# stopping the program of pid "child". "timeout" passes the signal on to all it
+# started. Neither is "local": the trap runs after the function returns.
+work_folder() {
+    work=$(mktemp -d)
+    child=""
+    trap '{ [[ -z $child ]] || { kill "$child" && wait "$child"; }; } 2>/dev/null || true; rm -rf -- "$work"' EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+}
+
+# Warnings and errors of the Quickshell log $1 with their following lines (a QML
+# error takes several), without the ones that come from having no screen.
+log_messages() {
+    awk '
+        /^ *(TRACE|DEBUG|INFO|WARN|ERROR|FATAL)[ :]/ {
+            keep = /^ *(WARN|ERROR|FATAL)/ && !/Quickshell was built against|window masks|HYPRLAND_INSTANCE_SIGNATURE|Failed to create wl_display|Compositor does not support hyprland-toplevel-mapping-v1|quickshell\.paths: Could not create path symlink|WARN: --- WARNING ---|WAYLAND_DISPLAY is present but QT_QPA_PLATFORM|If you are actually running wayland|Failed to register with host portal/
+        }
+        keep && NF' <<<"$1"
+}
+
+# The names of the connected monitors, as Hyprland writes them; none if unknown.
+connected_monitors() {
+    local file state
+    for file in /sys/class/drm/card*-*/status; do
+        state=""
+        read -r state 2>/dev/null <"$file" || true
+        [[ $state == connected ]] || continue
+        file=${file%/status}
+        file=${file##*/}
+        echo "${file#card*-}"
+    done
+}
+
+# Runs one request on the vtnc.json $1, in a separate Quickshell with no screen
+# that follows the rules of the settings window. It leaves the answer in
+# "$work/answer"; a refused or failed request ends the command.
+ask() {
+    local file=$1 verb=$2 status=0
+    shift 2
+    rm -f -- "$work/answer" "$work/note"
+    env -u DISPLAY -u WAYLAND_DISPLAY -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen \
+        VTNC_EDIT_VERB="$verb" VTNC_EDIT_COUNT=$# VTNC_EDIT_ITEM="${1-}" VTNC_EDIT_KEY="${2-}" \
+        VTNC_EDIT_VALUE="${3-}" VTNC_EDIT_FILE="$file" VTNC_EDIT_NAME="$config_file" \
+        VTNC_EDIT_WIDGETS="$config_dir/widgets" VTNC_EDIT_MONITORS="$(connected_monitors)" \
+        VTNC_EDIT_ANSWER="$work/answer" VTNC_EDIT_NOTE="$work/note" \
+        timeout -k 1 10 quickshell -p "$settings_dir/edit.qml" --no-color >"$work/log" 2>&1 9>&- &
+    child=$!
+    wait "$child" || status=$?
+    child=""
+
+    [[ ! -s $work/answer ]] || ((status != 0)) || return 0
+    if [[ -s $work/answer ]] && ((status == 1)); then
+        printf 'vtnc: %s\n' "$(<"$work/answer")" >&2
+        exit 1
+    fi
+    local output messages
+    output=$(<"$work/log")
+    messages=$(log_messages "$output")
+    printf '%s\n' "${messages:-$output}" >&2
+    ((status != 124 && status != 137)) || echo "vtnc: no answer in 10 seconds." >&2
+    echo "vtnc: couldn't $verb: see the messages above." >&2
+    exit 1
+}
+
+# get, set and reset.
+edit() {
+    local verb=$1
+    shift
+    if { [[ $verb == get ]] && (($# > 2)); } || { [[ $verb == set ]] && (($# != 3)); } ||
+        { [[ $verb == reset ]] && (($# != 2)); }; then
+        usage >&2
+        exit 2
+    fi
+    need_quickshell
+    work_folder
+    [[ $verb == get ]] || lock
+
+    # The description as it would be used: without a file, the initial one; with
+    # old names, converted.
+    local source=$config_file copy=$work/vtnc.json
+    [[ -e $source || -L $source ]] || source=$root/config/vtnc.json
+    if ! sed -zE "$rename_old" -- "$source" >"$copy" 2>/dev/null; then
+        echo "vtnc: couldn't read $config_file." >&2
+        exit 1
+    fi
+
+    if [[ $verb == get ]]; then
+        # Only the copy is read, so nothing is written.
+        ask "$copy" "$verb" "$@"
+    else
+        # A file to create or to convert: the request is tried on the copy first,
+        # so a refused one changes nothing.
+        if [[ $source != "$config_file" ]] || ! cmp -s -- "$source" "$copy"; then
+            ask "$copy" "$verb" "$@"
+            # What these say must not mix with the answer.
+            create_description >&2
+            convert_names >&2
+            if ! sed -zE "$rename_old" -- "$config_file" | cmp -s - "$config_file"; then
+                echo "vtnc: couldn't save $config_file." >&2
+                exit 1
+            fi
+        fi
+        ask "$config_file" "$verb" "$@"
+    fi
+
+    # An options.json that can't be read leaves a piece without options.
+    sed -n 's/^.*\(vtnc: invalid .*\)$/\1/p' "$work/log" >&2
+    [[ ! -s $work/note ]] || printf 'vtnc: %s\n' "$(<"$work/note")" >&2
+    cat -- "$work/answer"
+}
+
 # Draws a widget or the settings window into a PNG, in a separate Quickshell with
 # no screen. It works on a copy of the user's files, so it can't change them.
 preview() {
@@ -375,15 +499,7 @@ preview() {
         exit 1
     fi
 
-    # Not "local": the trap runs after the function returns.
-    work=$(mktemp -d)
-    child=""
-    # On any way out, an interrupt included: stop what runs, then clean up.
-    # "timeout" passes the signal on to everything it started.
-    trap '{ [[ -z $child ]] || { kill "$child" && wait "$child"; }; } 2>/dev/null || true; rm -rf -- "$work"' EXIT
-    trap 'exit 129' HUP
-    trap 'exit 130' INT
-    trap 'exit 143' TERM
+    work_folder
 
     # The preview reads copies, in its own XDG_CONFIG_HOME.
     local user_config=${config_dir%/vtnc} copy="$work/config/vtnc" file
@@ -444,13 +560,7 @@ preview() {
     output=$(<"$work/log")
     # Messages point at the real files, not at the copy.
     output=${output//"$copy"/"$config_dir"}
-    # Warnings and errors with their following lines (a QML error takes several),
-    # without the ones that come from having no screen.
-    messages=$(awk '
-        /^ *(TRACE|DEBUG|INFO|WARN|ERROR|FATAL)[ :]/ {
-            keep = /^ *(WARN|ERROR|FATAL)/ && !/Quickshell was built against|window masks|HYPRLAND_INSTANCE_SIGNATURE|Failed to create wl_display|Compositor does not support hyprland-toplevel-mapping-v1|quickshell\.paths: Could not create path symlink|WARN: --- WARNING ---|WAYLAND_DISPLAY is present but QT_QPA_PLATFORM|If you are actually running wayland|Failed to register with host portal/
-        }
-        keep && NF' <<<"$output")
+    messages=$(log_messages "$output")
 
     if [[ -s $work/preview.png ]]; then
         [[ -z $messages ]] || printf '%s\n' "$messages" >&2
@@ -500,6 +610,7 @@ case "${1:-}" in
         shift
         preview "$@"
         ;;
+    get | set | reset) edit "$@" ;;
     help) usage ;;
     *)
         usage >&2

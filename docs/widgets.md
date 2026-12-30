@@ -240,8 +240,13 @@ so `vtnc stop` closes them: take its `open` function from the current
 
 ## `options.json`
 
-It tells the settings window what can be configured. The window builds the page
-from it; values go into the widget's object in `vtnc.json`.
+It tells what can be configured. The settings window builds the page from it, and
+`vtnc get`, `set` and `reset` take the same options; values go into the widget's
+object in `vtnc.json`.
+
+```sh
+vtnc set group/clock/vtnc.greeting message "Good morning"
+```
 
 ```json
 {
@@ -256,8 +261,8 @@ from it; values go into the widget's object in `vtnc.json`.
 | `key` | Required. Letters and digits; dots make nested objects (`colors.text` is `options.colors.text`). No part of it may be `type`, at any level (`source.type` neither): in `vtnc.json`, `type` names a widget. |
 | `name` | Required. The label. |
 | `type` | Required. One of those below. |
-| `default` | Required, and valid for the type. Shown while `vtnc.json` doesn't have the key. |
-| `help` | A line under the control. |
+| `default` | Required, and valid for the type. Shown while `vtnc.json` doesn't have the key; `vtnc get` also shows it for an invalid value, while the window shows that value and says so. |
+| `help` | A line under the control, and in `vtnc get`. |
 | `section` | Title of the card it goes in (default "Options"). |
 
 | `type` | Value in `vtnc.json` | Extra fields |
@@ -347,8 +352,8 @@ What a picture doesn't tell:
 |---|---|
 | `vtnc.json` | Right away. |
 | A widget's `.qml` or `.js` | Restart: `vtnc stop && vtnc start`. The running shell keeps the code it loaded. |
-| `options.json` | The next time the settings window opens. |
-| `shell/settings/` | The next time the settings window opens: close it, if it is open, and open it again. |
+| `options.json` | The next time the settings window opens; in `vtnc get`, `set` and `reset`, right away. |
+| `shell/settings/` | The next time the settings window opens: close it, if it is open, and open it again. `vtnc get`, `set` and `reset` always use the current files. |
 | `shell/common/` | Restart: `vtnc stop && vtnc start`, which also closes the settings window. |
 | Added or removed a widget folder | Restart to be sure. |
 
@@ -396,6 +401,7 @@ with `vtnc preview settings --page ...`, also in a narrow window
 |---|---|
 | `Store.qml` | Reads and writes `vtnc.json`. |
 | `Values.js` | What a valid value is. |
+| `edit.qml` | `vtnc get`, `set` and `reset`, with no window. |
 | `Schema.qml` | Reads the `options.json` files. |
 | `KeybindStore.qml`, `Keybinds.js` | Keybinds and the file generated for Hyprland. |
 | `Inhibitor.qml` | Pauses Hyprland's keybinds during capture. |

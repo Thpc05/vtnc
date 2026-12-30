@@ -64,8 +64,7 @@ FocusScope {
         Text {
             width: parent.width
             visible: root.option.type === "number" && loader.item?.refused === true
-            text: "Accepts " + (root.option.typeMin ?? root.option.min) + " to " + (root.option.typeMax ?? root.option.max)
-                + (root.option.integer ? ", no decimals." : ".")
+            text: "Accepts " + Values.limits(root.option) + "."
             wrapMode: Text.Wrap
             color: Theme.error
             font.pixelSize: Theme.captionSize

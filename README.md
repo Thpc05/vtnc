@@ -17,6 +17,27 @@ To change a widget, write your own or restyle the settings window, see
 as `vtnc preview vtnc.clock`. The name of a widget says what it needs:
 `vtnc.launcher.mini` needs `vtnc.launcher`, which needs the base, `vtnc`.
 
+## Changing options
+
+Options are in the settings window (`vtnc open settings`) and in
+`~/.config/vtnc/vtnc.json`. The command line shows and changes the same ones as the
+window, with the same rules, with the shell open or closed:
+
+```sh
+vtnc get                                 # the items
+vtnc get island/bar                      # the options of one, with their values
+vtnc get island/bar radius               # only the value
+vtnc set island/bar radius 12            # island/bar radius: 20 -> 12
+vtnc set group/clock/vtnc.clock format HH:mm:ss
+vtnc reset island/bar radius             # back to the default
+```
+
+An item is written `island/<name>`, `group/<name>` or `group/<name>/<widget>`, the
+widget by its position, from 0, or by its name if the group has only one of it.
+Errors go to stderr, and the command exits with 1 (2 for wrong usage). Like the
+settings window, `set` and `reset` write the whole file again, so an alignment made
+by hand is lost.
+
 ## Installing on Hyprland
 
 Requires Hyprland with a Lua configuration (tested on 0.57.2) and Quickshell. The
