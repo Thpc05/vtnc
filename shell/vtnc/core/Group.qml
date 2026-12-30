@@ -13,8 +13,10 @@ Row {
     property int slideDuration: 0
     // Folder of the user's widgets.
     required property string userDirectory
-    // A widget that didn't load; the log says why.
+    // A widget that was asked for didn't load: its parent stands in, or nothing
+    // does. The log says why.
     signal failed
+    property var said: ({}) // problems already in the log since the last load
 
     // Widgets that declare "theme" get it; null if Theme.js has an error.
     readonly property var theme: {
@@ -27,6 +29,7 @@ Row {
 
     WidgetFiles {
         id: files
+        baseDirectory: Quickshell.shellPath("widgets")
         userDirectory: root.userDirectory
     }
 
@@ -44,6 +47,7 @@ Row {
 
     function load(widgets) {
         loading = true;
+        said = {};
         repeater.model = widgets;
         loading = false;
         updateRequests();
@@ -75,40 +79,68 @@ Row {
         wantsKeyboard = any("wantsKeyboard");
     }
 
-    // The widget of a file inside "parent": { item } or { error }. Properties it
+    function warn(message) {
+        if (said[message])
+            return;
+        said[message] = true;
+        console.warn("vtnc: " + message);
+    }
+
+    // The folder of an installed piece as a URL, without a slash at the end.
+    function folderUrl(piece) {
+        return piece.own ? files.url(piece.folder) : String(Qt.resolvedUrl("../widgets/" + piece.name));
+    }
+
+    // The installed parents of a piece: name -> folder. Found before it is created:
+    // "folderOf" is called from bindings, so it must not read any QML property, or
+    // the binding would run again in the middle of the next search.
+    function parentFolders(name) {
+        const folders = {};
+        for (const parent of files.parents(name)) {
+            const piece = files.installed(parent);
+            if (piece)
+                folders[parent] = folderUrl(piece);
+        }
+        return folders;
+    }
+
+    // The widget of a piece inside "parent": { item } or { error }. Properties it
     // doesn't declare are left out.
-    function instantiate(url, parent, options) {
-        const component = Qt.createComponent(url);
+    function instantiate(piece, parent, options) {
+        const component = Qt.createComponent(folderUrl(piece) + "/" + files.fileName);
         if (component.status !== Component.Ready)
             return { error: component.errorString().trim() };
-        const item = component.createObject(parent, { options: options, foreground: root.foreground, theme: root.theme });
+        const folders = parentFolders(piece.name);
+        const item = component.createObject(parent, {
+            options: options,
+            foreground: root.foreground,
+            theme: root.theme,
+            folderOf: name => Object.prototype.hasOwnProperty.call(folders, name) ? folders[name] : ""
+        });
         if (item instanceof Item)
             return { item: item };
         item?.destroy();
         return { error: item ? "the root of a widget must be an Item." : component.errorString().trim() };
     }
 
-    // The user's widget wins; if it has an error, the project's one stands in.
+    // The piece asked for; if it can't be used, the nearest parent that works.
     function create(parent, options) {
-        const type = options.type;
-        const own = files.userFolder(type);
-        if (own !== "") {
-            const made = instantiate(files.url(own + "/" + files.fileName(type)), parent, options);
-            if (made.item)
+        const name = options.type;
+        const found = files.resolve(name);
+        for (const problem of found.problems)
+            warn(problem);
+        for (const piece of found.candidates) {
+            const made = instantiate(piece, parent, options);
+            if (made.item) {
+                if (piece.name !== name) {
+                    warn("widget \"" + name + "\": showing \"" + piece.name + "\" in its place.");
+                    failed();
+                }
                 return made.item;
-            console.warn("vtnc: widget \"" + type + "\" in " + own + " has an error; using vtnc's, if there is one. " + made.error);
-            failed();
+            }
+            warn("widget \"" + piece.name + "\" in " + piece.folder + " has an error. " + made.error);
         }
-        const ours = "widgets/" + type + "/" + files.fileName(type);
-        // Only the user had this widget, and its error is already said.
-        if (own !== "" && !files.exists(Quickshell.shellPath(ours)))
-            return null;
-        const made = instantiate(Qt.resolvedUrl("../" + ours), parent, options);
-        if (made.item)
-            return made.item;
-        console.warn("vtnc: couldn't create widget \"" + type + "\" (type doesn't exist or has an error). " + made.error);
-        if (own === "")
-            failed();
+        failed();
         return null;
     }
 
@@ -134,8 +166,8 @@ Row {
             anchors.verticalCenter: parent?.verticalCenter
 
             Component.onCompleted: {
-                if (!files.isType(modelData?.type)) {
-                    console.warn("vtnc: widget without a valid \"type\": " + JSON.stringify(modelData));
+                if (typeof modelData?.type !== "string") {
+                    root.warn("widget without a valid \"type\": " + JSON.stringify(modelData));
                     return;
                 }
                 const widget = root.create(holder, modelData);

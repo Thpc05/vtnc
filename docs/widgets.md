@@ -14,47 +14,152 @@ From the repository folder:
 
    ```sh
    mkdir -p ~/.config/vtnc/widgets
-   cp -r docs/example-widget ~/.config/vtnc/widgets/greeting
+   cp -r docs/example-widget ~/.config/vtnc/widgets/vtnc.greeting
    ```
 
 2. See it, without touching the running shell:
 
    ```sh
-   vtnc preview greeting
+   vtnc preview vtnc.greeting
    ```
 
    The command prints where it saved the PNG. Edit, preview again, repeat.
 
-3. Put it on screen: add `{ "type": "greeting" }` to the `widgets` list of a group
+3. Put it on screen: add `{ "type": "vtnc.greeting" }` to the `widgets` list of a group
    in `~/.config/vtnc/vtnc.json`.
+
+## Names
+
+The name of a widget says what it needs: without its last part, a name is the
+widget's parent.
+
+| Name | Needs |
+|---|---|
+| `vtnc.weather` | only the base, `vtnc` |
+| `vtnc.launcher2` | only the base: another launcher, apart from `vtnc.launcher` |
+| `vtnc.launcher.mini` | `vtnc.launcher`, to use its code or to fall back to it |
+| `vtnc.launcher.mini.dark` | `vtnc.launcher.mini` and `vtnc.launcher` |
+
+- Two or more parts of lowercase letters and digits, separated by dots. The first
+  is the base, `vtnc`; widgets of another base don't load.
+- The name is the folder, the `type` in `vtnc.json` and what `vtnc preview` takes.
+- Every parent must be installed, yours or vtnc's; otherwise the widget doesn't
+  load.
+- If a widget has an error, isn't installed or lacks a parent, the shell shows
+  the nearest parent that works, with the same options, and says why in the log:
+  `quickshell log -p <repository>/shell/vtnc`. With no parent, it shows nothing.
+- vtnc's names are taken: yours with one of them is ignored.
 
 ## Where widgets live
 
 | Folder | What it is |
 |---|---|
-| `shell/vtnc.island/widgets/<type>/<Type>.qml` | vtnc's widgets |
-| `$XDG_CONFIG_HOME/vtnc/widgets/<type>/<Type>.qml` | yours (`XDG_CONFIG_HOME` is usually `~/.config`) |
+| `shell/vtnc/widgets/<name>/Widget.qml` | vtnc's widgets |
+| `$XDG_CONFIG_HOME/vtnc/widgets/<name>/Widget.qml` | yours (`XDG_CONFIG_HOME` is usually `~/.config`) |
 
-- `<type>` is lowercase letters and digits, starting with a letter. The file is
-  the same word with a capital first letter: `greeting/Greeting.qml`. `settings`
-  is taken.
-- `options.json`, next to it, is optional.
-- Yours with the name of one of vtnc's **takes its place**, in the shell and in
-  the settings window. To change one, copy its whole folder and edit the copy:
-
-  ```sh
-  cp -r shell/vtnc.island/widgets/clock ~/.config/vtnc/widgets/clock
-  ```
-
-- If yours has an error when it loads, the shell uses vtnc's of that name (if
-  there is one) and says why in the log: `quickshell log -p <repository>/shell/vtnc.island`.
+- `options.json`, next to `Widget.qml`, is optional.
 - Other files can sit next to it: `.js` files (`import "util.js" as Util`),
   images and other QML files. In **your** folder those work by type name
   (`Part {}` for `Part.qml`), also from subfolders (`import "parts"`). In
-  `shell/vtnc.island/widgets/` they don't: the shell doesn't register the types of those
+  `shell/vtnc/widgets/` they don't: the shell doesn't register the types of those
   folders, so load them by file name (`Loader { source: "Part.qml" }`), as the
   launcher does. A copy of one of vtnc's widgets works in your folder either way.
 - vtnc never creates this folder.
+
+## Changing one of vtnc's widgets
+
+Copy its folder under a new name and edit the copy:
+
+```sh
+mkdir -p ~/.config/vtnc/widgets
+cp -r shell/vtnc/widgets/vtnc.clock ~/.config/vtnc/widgets/vtnc.clock2
+```
+
+Then write `vtnc.clock2` as the `type`, in `vtnc.json`, of the groups that should
+show it. The other groups keep `vtnc.clock`.
+
+## Using a parent's code
+
+A widget that declares `property var folderOf` can ask where a parent is:
+`folderOf("vtnc.launcher")` gives the folder of `vtnc.launcher` as a URL, without
+a slash at the end. It answers `""` for a widget that isn't a parent.
+
+One file of the parent, such as the search of the launcher, with your own looks:
+
+```qml
+Loader {
+    id: search
+    source: root.folderOf("vtnc.launcher") + "/AppSearch.qml"
+}
+```
+
+The whole parent, inside your widget. Hand it what it declares of what the group
+handed you; if it declares `folderOf`, hand yours on too, so it can reach its own
+parents (handing a property it doesn't declare only logs a warning). What it
+asks of the group (`closeRequested`, `wantsKeyboard`, `wantsShow`) is yours to
+pass on. A `vtnc.launcher.framed`, the launcher with a border:
+
+```qml
+import QtQuick
+
+Rectangle {
+    id: root
+
+    required property var options
+    required property color foreground
+    required property var theme
+    property var folderOf
+
+    readonly property bool wantsKeyboard: true
+    signal closeRequested
+
+    implicitWidth: inner.width + 2 * theme.padding
+    implicitHeight: inner.height + 2 * theme.padding
+    color: "transparent"
+    border.color: foreground
+    radius: theme.cornerRadius
+
+    Loader {
+        id: inner
+        anchors.centerIn: parent
+        Component.onCompleted: setSource(root.folderOf("vtnc.launcher") + "/Widget.qml", {
+            options: root.options,
+            foreground: Qt.binding(() => root.foreground),
+            theme: root.theme
+        })
+    }
+
+    Connections {
+        target: inner.item
+        function onCloseRequested() {
+            root.closeRequested();
+        }
+    }
+}
+```
+
+The shell only shows the parent in your place when your `Widget.qml` itself
+doesn't load: an error in what it loads later only shows in the log.
+
+Depend on a parent to follow its changes. A change in it can also break your
+widget: for something that stays as it is, copy the folder under a name that only
+needs the base.
+
+## Widgets made before the names
+
+A widget used to be `<type>/<Type>.qml`, and one of yours with the name of one of
+vtnc's took its place. vtnc converts its own names in `vtnc.json`, not your
+widgets. Rename the folder and the file, and write the new name in `vtnc.json`:
+
+```sh
+cd ~/.config/vtnc/widgets
+mv greeting vtnc.greeting
+mv vtnc.greeting/Greeting.qml vtnc.greeting/Widget.qml
+```
+
+One that replaced vtnc's needs a name of its own, such as `vtnc.clock2`. Its
+`type` in `vtnc.json` was converted to `vtnc.clock`: change it where you want
+yours.
 
 ## The contract with the group
 
@@ -66,6 +171,7 @@ Declare what you want to use; everything not declared is left out.
 | `required property var options` | group | This widget's object in `vtnc.json`, `type` included. Only what was written there: apply your own defaults and check the types. |
 | `required property color foreground` | group | The island's color for text and icons. Follows changes. |
 | `property var theme` | group | Optional. See [Theme](#theme). Read only. |
+| `property var folderOf` | group | Optional. A function: the folder of one of this widget's parents. See [Using a parent's code](#using-a-parents-code). |
 | `property int slideDuration` | group | Optional. Time, in ms, to animate things that move inside the widget; 0 means don't animate. |
 | `readonly property bool wantsShow` | widget | Optional; without it the widget always shows. While `false`, the group gives it no space. |
 | `readonly property bool wantsKeyboard` | widget | Optional. The group asks for the keyboard while it is the current one: the group opened by a command, or the default group when nothing is open. See the warning below. |
@@ -90,11 +196,11 @@ Declare what you want to use; everything not declared is left out.
   `closeRequested` doesn't give it back. Put it in a group opened by a command.
 - **Keyboard.** Call `forceActiveFocus()` on your input when it is created and
   again in `onEnabledChanged` when `enabled` is true, or it loses the focus when
-  the group comes back. See `launcher/Launcher.qml`.
+  the group comes back. See `vtnc.launcher/Widget.qml`.
 - **Size.** One line of text is as tall as `theme.fontSize` text. Widgets are
   centered vertically in the group.
 
-`shell/vtnc.island/core/Group.qml` is the whole of the group's side.
+`shell/vtnc/core/Group.qml` is the whole of the group's side.
 
 ## `options.json`
 
@@ -111,7 +217,7 @@ from it; values go into the widget's object in `vtnc.json`.
 
 | Field | |
 |---|---|
-| `key` | Required. Letters and digits; dots make nested objects (`colors.text` is `options.colors.text`). Not `type`. |
+| `key` | Required. Letters and digits; dots make nested objects (`colors.text` is `options.colors.text`). No part of it may be `type`, at any level (`source.type` neither): in `vtnc.json`, `type` names a widget. |
 | `name` | Required. The label. |
 | `type` | Required. One of those below. |
 | `default` | Required, and valid for the type. Shown while `vtnc.json` doesn't have the key. |
@@ -131,11 +237,12 @@ from it; values go into the widget's object in `vtnc.json`.
 An entry that breaks these rules is left out of the page; a file that isn't valid
 JSON leaves the widget without options and logs a warning.
 
-The window shows the options of your widget as long as your QML compiles. An
+The window shows the options of your widget as long as your QML compiles, and
+those of the parent that stands in if it doesn't. An
 error that only happens when the widget is created (a `required property` the
 group doesn't set, a root that isn't an `Item`) is not seen by the window, which
 runs apart from the shell: the page shows your options although the shell uses
-vtnc's widget. `vtnc preview <widget>` catches these errors. The defaults in
+the parent. `vtnc preview <widget>` catches these errors. The defaults in
 `options.json` only feed the window: the widget needs the same ones in its code.
 
 ## Theme
@@ -192,7 +299,7 @@ What a picture doesn't tell:
 - Screens aren't known: a monitor set in `vtnc.json` shows as "(off)" in the
   settings window.
 - A widget with `wantsShow` false is drawn anyway, and the command says so. The
-  `osd` appears only in its starting state: empty bar.
+  `vtnc.osd` appears only in its starting state: empty bar.
 - The island is drawn at its final size, without morph; content outside its
   rounded corners isn't clipped as on screen.
 - The widget runs for real for about two seconds, with your permissions: what it
@@ -228,11 +335,11 @@ from someone else before copying it into your folder.
 
 ## The launcher
 
-`launcher/AppSearch.qml` is the search (app list, order, filter, terminal,
-opening) and has nothing visual. `Launcher.qml` is the looks, the keyboard and the
-mouse. To redesign it, copy the folder and change only `Launcher.qml`; keep the
-`Loader` that brings `AppSearch.qml`, the keys (up, down, Enter, Esc) and a fixed
-size.
+`vtnc.launcher/AppSearch.qml` is the search (app list, order, filter, terminal,
+opening) and has nothing visual. Its `Widget.qml` is the looks, the keyboard and
+the mouse. To redesign it, either copy the folder and change only `Widget.qml`, or
+make a `vtnc.launcher.<yours>` that loads the search with `folderOf`. In both,
+keep the keys (up, down, Enter, Esc) and a fixed size.
 
 ## Changing how the settings window looks
 

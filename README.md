@@ -13,7 +13,9 @@ The idea is to build your own desktop with **islands** and **widgets**:
 
 To change a widget, write your own or restyle the settings window, see
 [docs/widgets.md](docs/widgets.md). Your widgets go in
-`~/.config/vtnc/widgets/`, and `vtnc preview <widget>` draws one into a PNG.
+`~/.config/vtnc/widgets/`, and `vtnc preview <widget>` draws one into a PNG, such
+as `vtnc preview vtnc.clock`. The name of a widget says what it needs:
+`vtnc.launcher.mini` needs `vtnc.launcher`, which needs the base, `vtnc`.
 
 ## Installing on Hyprland
 

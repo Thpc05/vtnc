@@ -5,10 +5,13 @@ set -euo pipefail
 # Project folder, from the script itself (resolves symbolic links).
 root=$(dirname -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")")
 # The base and the settings window: two Quickshell configs.
-base_dir="$root/shell/vtnc.island"
+base_dir="$root/shell/vtnc"
 settings_dir="$root/shell/settings"
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/vtnc"
 config_file="$config_dir/vtnc.json"
+# vtnc's widgets used to be named without "vtnc."; only these names change. With
+# "sed -z", the name may be on the line after "type".
+rename_old='s/("type"[[:space:]]*:[[:space:]]*")(clock|workspaces|launcher|osd|battery|network|sound|bluetooth)"/\1vtnc.\2"/g'
 
 usage() {
     cat <<'HELP'
@@ -29,12 +32,12 @@ without the shell running: vtnc toggle settings
 
 preview doesn't need the shell running and only reads your files:
   --options <json>  widget options, over those in vtnc.json:
-                    vtnc preview sound --options '{"showPercent":true}'
+                    vtnc preview vtnc.sound --options '{"showPercent":true}'
   --page <path>     settings page, such as keybinds, island/bar/appearance or
                     group/clock/1 (the second widget of the group)
   --size <WxH>      size of the settings window (default 960x620)
 
-Your own widgets go in $XDG_CONFIG_HOME/vtnc/widgets/<type>/<Type>.qml
+Your own widgets go in $XDG_CONFIG_HOME/vtnc/widgets/<name>/Widget.qml
 (usually ~/.config/vtnc/widgets/). See docs/widgets.md.
 HELP
 }
@@ -77,6 +80,34 @@ create_description() {
     fi
 }
 
+# Writes the new names into vtnc.json, keeping a copy of the old file. Only says
+# something if there is an old name; on a failure the file stays as it was.
+convert_names() {
+    [[ -f $config_file ]] || return 0
+    local target changed=0 backup number=2 new=""
+    target=$(readlink -f -- "$config_file")
+    sed -zE "$rename_old" -- "$target" 2>/dev/null | cmp -s - "$target" || changed=$?
+    ((changed)) || return 0
+    backup=$config_file.old-names
+    while [[ -e $backup || -L $backup ]]; do
+        backup=$config_file.old-names.$((number++))
+    done
+    # A new file that then takes the old one's place; a link stays a link. A
+    # file you made read-only is left alone.
+    if [[ -r $target && -w $target ]] && cp -p -- "$target" "$backup" 2>/dev/null &&
+        new=$(mktemp -- "$target.XXXXXX" 2>/dev/null) &&
+        sed -zE "$rename_old" -- "$target" >"$new" &&
+        chmod --reference="$target" -- "$new" &&
+        mv -fT -- "$new" "$target"; then
+        echo "Widget names in $config_file now start with \"vtnc.\"; the old file is in $backup"
+        return
+    fi
+    [[ -z $new ]] || rm -f -- "$new"
+    # The copy made just now; the loop above made sure the name was free.
+    rm -f -- "$backup" 2>/dev/null || true
+    echo "vtnc: couldn't update the widget names in $config_file; it stays as it was. Old names don't show: write \"vtnc.clock\" for \"clock\", and so on." >&2
+}
+
 # Opens the config in folder $1; $2 names it in the error.
 launch() {
     local output
@@ -97,6 +128,7 @@ start() {
         return
     fi
     create_description
+    convert_names
     launch "$base_dir" "the shell"
     echo "vtnc started. To see the log: quickshell log -p \"$base_dir\""
 }
@@ -170,6 +202,7 @@ settings() {
         close_window
     elif ! is_running "$settings_dir"; then
         create_description
+        convert_names
         launch "$settings_dir" "the settings window"
     fi
 }
@@ -281,6 +314,8 @@ preview() {
     else
         cp -- "$root/config/vtnc.json" "$copy/vtnc.json"
     fi
+    # Only the copy: a preview never changes your files.
+    sed -zE -i "$rename_old" -- "$copy/vtnc.json" 2>/dev/null || true
     if [[ -e $config_dir/keybinds.json ]]; then
         cp -- "$config_dir/keybinds.json" "$copy/"
     fi
@@ -351,13 +386,13 @@ preview() {
     fi
 }
 
-# The types that have a widget, in the project or in the user's folder.
+# The pieces of this base that are installed, vtnc's and the user's.
 widget_names() {
-    local folder type
+    local folder name
     for folder in "$base_dir"/widgets/*/ "$config_dir"/widgets/*/; do
-        type=$(basename -- "$folder")
-        if [[ $type =~ ^[a-z][a-z0-9]*$ && -e $folder${type^}.qml ]]; then
-            echo "$type"
+        name=$(basename -- "$folder")
+        if [[ $name =~ ^vtnc(\.[a-z0-9]+)+$ && -e ${folder}Widget.qml ]]; then
+            echo "$name"
         fi
     done | sort -u
 }

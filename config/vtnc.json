@@ -18,12 +18,12 @@
       "homeIsland": "bar",
       "spacing": 8,
       "widgets": [
-        { "type": "workspaces" },
-        { "type": "clock", "format": "HH:mm" },
-        { "type": "sound" },
-        { "type": "network" },
-        { "type": "bluetooth" },
-        { "type": "battery" }
+        { "type": "vtnc.workspaces" },
+        { "type": "vtnc.clock", "format": "HH:mm" },
+        { "type": "vtnc.sound" },
+        { "type": "vtnc.network" },
+        { "type": "vtnc.bluetooth" },
+        { "type": "vtnc.battery" }
       ]
     },
     "date": {
@@ -31,20 +31,20 @@
       "onClose": "default",
       "spacing": 8,
       "widgets": [
-        { "type": "clock", "format": "dd/MM/yyyy HH:mm" }
+        { "type": "vtnc.clock", "format": "dd/MM/yyyy HH:mm" }
       ]
     },
     "osd": {
       "homeIsland": "bar",
       "autoOpen": true,
       "widgets": [
-        { "type": "osd" }
+        { "type": "vtnc.osd" }
       ]
     },
     "launcher": {
       "homeIsland": "bar",
       "widgets": [
-        { "type": "launcher", "terminal": "kitty" }
+        { "type": "vtnc.launcher", "terminal": "kitty" }
       ]
     }
   }

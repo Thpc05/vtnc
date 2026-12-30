@@ -9,11 +9,12 @@ import "common"
 Scope {
     id: root
 
-    property var widgets: ({}) // type -> options, already read
+    property var widgets: ({}) // name -> options, already read
     required property string userDirectory // the user's widgets
 
     WidgetFiles {
         id: files
+        baseDirectory: Quickshell.shellPath("../vtnc/widgets")
         userDirectory: root.userDirectory
     }
 
@@ -38,7 +39,7 @@ Scope {
 
     function isValid(option) {
         return Values.isObject(option) && typeof option.name === "string"
-            && typeof option.key === "string" && /^[A-Za-z0-9]+(\.[A-Za-z0-9]+)*$/.test(option.key) && option.key !== "type"
+            && typeof option.key === "string" && /^[A-Za-z0-9]+(\.[A-Za-z0-9]+)*$/.test(option.key) && !option.key.split(".").includes("type") // "type" names the widget
             && (option.type !== "choice" || (Array.isArray(option.choices) && option.choices.every(c => Values.isObject(c) && typeof c.name === "string")))
             && Values.valid(option, option.default); // also rejects an unknown type
     }
@@ -48,7 +49,7 @@ Scope {
     }
 
     function core() {
-        const data = load(Quickshell.shellPath("../vtnc.island/core/options.json"));
+        const data = load(Quickshell.shellPath("../vtnc/core/options.json"));
         const pages = Array.isArray(data?.island) ? data.island.filter(page => typeof page?.id === "string" && typeof page.name === "string") : [];
         return {
             island: pages.map(page => ({ id: page.id, name: page.name, options: clean(page.options) })),
@@ -56,19 +57,21 @@ Scope {
         };
     }
 
-    // The options.json of the widget the shell uses: the user's one, if it compiles.
+    // The options.json of the piece the shell uses: the one asked for or, if it
+    // can't be used, the nearest parent that compiles. "" if there is none.
     function optionsFile(type) {
-        const own = files.userFolder(type);
-        if (own !== "" && Qt.createComponent(files.url(own + "/" + files.fileName(type))).status === Component.Ready)
-            return own + "/options.json";
-        return Quickshell.shellPath("../vtnc.island/widgets/" + type + "/options.json");
+        const piece = files.resolve(type).candidates.find(candidate =>
+            Qt.createComponent(files.url(candidate.folder + "/" + files.fileName)).status === Component.Ready);
+        return piece ? piece.folder + "/options.json" : "";
     }
 
     function widget(type) {
-        if (!files.isType(type))
+        if (typeof type !== "string" || type === "")
             return [];
-        if (!Object.prototype.hasOwnProperty.call(widgets, type))
-            widgets[type] = clean(load(optionsFile(type))?.options);
+        if (!Object.prototype.hasOwnProperty.call(widgets, type)) {
+            const path = optionsFile(type);
+            widgets[type] = path === "" ? [] : clean(load(path)?.options);
+        }
         return widgets[type];
     }
 }

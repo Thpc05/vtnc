@@ -1,7 +1,8 @@
 import QtQuick
 
 // Example widget: a dot and a short text. Copy this folder to
-// ~/.config/vtnc/widgets/greeting/ and add { "type": "greeting" } to a group.
+// ~/.config/vtnc/widgets/vtnc.greeting/ and add { "type": "vtnc.greeting" } to a
+// group.
 Item {
     id: root
 

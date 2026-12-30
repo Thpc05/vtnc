@@ -9,11 +9,11 @@ usuário são em português.
 
 ## Pastas
 - `bin/vtnc`: a CLI, no formato `vtnc <verbo> <nome>`.
-- `shell/vtnc.island/`: a base (islands, groups e widgets), um programa do Quickshell.
+- `shell/vtnc/`: a base (islands, groups e widgets), um programa do Quickshell.
   `shell.qml` é a entrada; `preview.qml` desenha um widget.
-- `shell/vtnc.island/core/`: regras de island, group, morph e `manager`. Não conhece widgets.
-- `shell/vtnc.island/widgets/<nome>/`: um widget por pasta. Não controla a island. Os do usuário
-  ficam em `~/.config/vtnc/widgets/` e substituem os nossos de mesmo nome.
+- `shell/vtnc/core/`: regras de island, group, morph e `manager`. Não conhece widgets.
+- `shell/vtnc/widgets/<nome>/`: um widget por pasta, com `Widget.qml`. Não controla a island.
+  Os do usuário ficam em `~/.config/vtnc/widgets/`; um com o nome de um nosso é ignorado.
 - `shell/settings/`: a janela de settings, outro programa do Quickshell, com `shell.qml` e
   `preview.qml` próprios. Monta as opções a partir dos `options.json` de `core/` e de cada
   widget, sem conhecer nenhum pelo nome.
@@ -25,6 +25,10 @@ usuário são em português.
 - `config/`: desenho inicial das islands e os keybinds do próprio vtnc, com o nível de cada um.
 - `hypr/`: modelos copiados para `~/.config/hypr/vtnc/`. O `keybinds.lua` é a saída do
   gerador de `shell/settings/Keybinds.js` para `config/keybinds.json`: mude os dois juntos.
+
+## Nomes das peças
+O nome é a árvore de dependência: `vtnc.launcher.algo` precisa do `vtnc.launcher`, que precisa
+da base `vtnc`. A regra está em `shell/common/WidgetFiles.qml`.
 
 ## Regras
 - Consulte a documentação da versão instalada do Quickshell e do Hyprland. Não
