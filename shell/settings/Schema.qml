@@ -2,8 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "Values.js" as Values
-import "../core"
-import "../core/Broken.js" as Broken
+import "common"
 
 // Reads the options.json files: what each island, group and widget lets you
 // configure. A missing or wrong file only leaves the item without options.
@@ -11,7 +10,7 @@ Scope {
     id: root
 
     property var widgets: ({}) // type -> options, already read
-    property string userDirectory: "" // the user's widgets
+    required property string userDirectory // the user's widgets
 
     WidgetFiles {
         id: files
@@ -49,7 +48,7 @@ Scope {
     }
 
     function core() {
-        const data = load(Quickshell.shellPath("core/options.json"));
+        const data = load(Quickshell.shellPath("../vtnc.island/core/options.json"));
         const pages = Array.isArray(data?.island) ? data.island.filter(page => typeof page?.id === "string" && typeof page.name === "string") : [];
         return {
             island: pages.map(page => ({ id: page.id, name: page.name, options: clean(page.options) })),
@@ -57,13 +56,12 @@ Scope {
         };
     }
 
-    // The options.json of the widget the shell uses: the user's one, unless it failed.
+    // The options.json of the widget the shell uses: the user's one, if it compiles.
     function optionsFile(type) {
         const own = files.userFolder(type);
-        if (own !== "" && !Broken.types[type]
-                && Qt.createComponent(files.url(own + "/" + files.fileName(type))).status === Component.Ready)
+        if (own !== "" && Qt.createComponent(files.url(own + "/" + files.fileName(type))).status === Component.Ready)
             return own + "/options.json";
-        return Quickshell.shellPath("widgets/" + type + "/options.json");
+        return Quickshell.shellPath("../vtnc.island/widgets/" + type + "/options.json");
     }
 
     function widget(type) {

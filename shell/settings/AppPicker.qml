@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import Quickshell
-import "../Theme.js" as Theme
+import "common/Theme.js" as Theme
 
 // Searches and picks one of the installed apps.
 Column {

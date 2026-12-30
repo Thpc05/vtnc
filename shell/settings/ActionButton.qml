@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import "../Theme.js" as Theme
+import "common/Theme.js" as Theme
 
 // Button in the window's style.
 Button {

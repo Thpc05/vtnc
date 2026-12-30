@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import "Values.js" as Values
-import "../Theme.js" as Theme
+import "common/Theme.js" as Theme
 
 // Text field of an option. Only hands over complete and valid values, and an
 // outside change doesn't replace the text being typed.

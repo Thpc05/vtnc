@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 import "Values.js" as Values
-import "../Theme.js" as Theme
+import "common/Theme.js" as Theme
 
 // The settings window: the tree of what exists in the description and the options
 // of the chosen item. It knows no widget: everything comes from the options.json
@@ -36,9 +36,21 @@ FloatingWindow {
     // away the island options.
     readonly property var keys: keyStore.item
 
+    // Saves what was still waiting. Returns what couldn't be saved, or "".
     function save() {
-        keyPage.item?.commit();
+        const refused = keyPage.item?.commit() === false;
         store.flush();
+        const lost = [];
+        // An older failure still counts: that change never reached the file.
+        if (store.saveError !== "")
+            lost.push("vtnc.json: " + [store.saveError, store.error].filter(text => text !== "").join(" "));
+        if (keys) {
+            // With a broken file a refused commit doesn't set "saveError".
+            const failure = keys.saveError || (refused ? "The last change wasn't saved. " + keys.error : "") || keys.applyError;
+            if (failure !== "")
+                lost.push("keybinds.json: " + failure);
+        }
+        return lost.join(" ");
     }
 
     Loader {
@@ -308,7 +320,6 @@ FloatingWindow {
 
             Connections {
                 target: keyPage.item
-                ignoreUnknownSignals: true
                 function onPicked(path) {
                     window.pick(JSON.stringify(path));
                     treeView.forceActiveFocus();

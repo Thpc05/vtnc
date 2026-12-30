@@ -8,7 +8,7 @@ Item {
     // What the group hands over. "theme" is optional: declare it to get it.
     required property var options // this widget's entry in vtnc.json
     required property color foreground // the island's text color
-    required property var theme // shell/Theme.js, "widget"
+    required property var theme // shell/common/Theme.js, "widget"
 
     // vtnc.json only has what was changed: repeat the defaults of options.json.
     readonly property string message: typeof options.message === "string" && options.message !== "" ? options.message : "Hello"

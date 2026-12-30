@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Shapes
-import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
 

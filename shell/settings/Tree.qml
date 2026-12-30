@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
-import "../Theme.js" as Theme
+import "common/Theme.js" as Theme
 
 // Tree with curved lines linking parent and children. It doesn't know what the
 // nodes are: each one is { id, label, children }. The user of it keeps what is

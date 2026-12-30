@@ -1,6 +1,6 @@
 import QtQuick
 import "Keybinds.js" as Keybinds
-import "../Theme.js" as Theme
+import "common/Theme.js" as Theme
 
 // One keybind. What can be changed depends on its level: "free", everything;
 // "recommended", the key; "needed", nothing; from the Hyprland config, the

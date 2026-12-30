@@ -9,13 +9,17 @@ usuário são em português.
 
 ## Pastas
 - `bin/vtnc`: a CLI, no formato `vtnc <verbo> <nome>`.
-- `shell/shell.qml`: entrada do Quickshell.
-- `shell/core/`: regras de island, group, morph e `manager`. Não conhece widgets.
-- `shell/widgets/<nome>/`: um widget por pasta. Não controla a island. Os do usuário ficam em
-  `~/.config/vtnc/widgets/` e substituem os nossos de mesmo nome.
-- `shell/Theme.js`: cores, fontes, cantos e espaços dos widgets e dos settings.
-- `shell/settings/`: a janela de settings. Monta as opções a partir dos
-  `options.json` de `core/` e de cada widget, sem conhecer nenhum pelo nome.
+- `shell/vtnc.island/`: a base (islands, groups e widgets), um programa do Quickshell.
+  `shell.qml` é a entrada; `preview.qml` desenha um widget.
+- `shell/vtnc.island/core/`: regras de island, group, morph e `manager`. Não conhece widgets.
+- `shell/vtnc.island/widgets/<nome>/`: um widget por pasta. Não controla a island. Os do usuário
+  ficam em `~/.config/vtnc/widgets/` e substituem os nossos de mesmo nome.
+- `shell/settings/`: a janela de settings, outro programa do Quickshell, com `shell.qml` e
+  `preview.qml` próprios. Monta as opções a partir dos `options.json` de `core/` e de cada
+  widget, sem conhecer nenhum pelo nome.
+- `shell/common/`: o que a base e os settings usam. `Theme.js` (cores, fontes, cantos e
+  espaços), onde fica o arquivo de um widget e o fim da prévia (salvar a imagem). Cada
+  programa o alcança pelo link `common`: o Quickshell não importa de fora da pasta do programa.
 - `docs/`: guia e exemplo para quem cria widgets. Mude junto quando mudar o que o group
   oferece a um widget.
 - `config/`: desenho inicial das islands e os keybinds do próprio vtnc, com o nível de cada um.

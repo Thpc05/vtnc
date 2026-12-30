@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import "Keybinds.js" as Keybinds
-import "../Theme.js" as Theme
+import "common/Theme.js" as Theme
 
 // The keybinds page: the summary, a group's list or one keybind, under the warnings
 // that concern all of them. Only shows and asks: the one that writes is KeybindStore.
@@ -21,10 +21,9 @@ Flickable {
         return Keybinds.GROUPS.find(found => found.id === id)?.name ?? "";
     }
 
-    // Saves what was typed and still waits for Enter.
+    // Saves what was typed and still waits for Enter. false if it was refused.
     function commit() {
-        if (view.item && typeof view.item.commit === "function")
-            view.item.commit();
+        return view.item && typeof view.item.commit === "function" ? view.item.commit() : true;
     }
 
     // A new view: ends any capture, typed text and choice.

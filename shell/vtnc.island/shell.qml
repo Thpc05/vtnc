@@ -7,15 +7,9 @@ ShellRoot {
         id: description
     }
 
-    SettingsHost {
-        id: settingsHost
-        path: description.path
-    }
-
     Manager {
         id: groupManager
         config: description.config
-        settings: settingsHost
     }
 
     Variants {

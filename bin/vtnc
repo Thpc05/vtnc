@@ -4,7 +4,9 @@ set -euo pipefail
 
 # Project folder, from the script itself (resolves symbolic links).
 root=$(dirname -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")")
-shell_dir="$root/shell"
+# The base and the settings window: two Quickshell configs.
+base_dir="$root/shell/vtnc.island"
+settings_dir="$root/shell/settings"
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/vtnc"
 config_file="$config_dir/vtnc.json"
 
@@ -14,7 +16,7 @@ Usage: vtnc <verb> [name]
 
 Verbs:
   start   open the shell
-  stop    close the shell
+  stop    close the shell and the settings window
   open    open a group on its island: vtnc open <group>
   close   close an open group: vtnc close <group>
   toggle  open or close a group: vtnc toggle <group>
@@ -22,8 +24,8 @@ Verbs:
           vtnc preview <widget|settings> [file.png]
   help    show this help
 
-open, close and toggle also accept "settings", the settings window:
-vtnc toggle settings
+open, close and toggle also accept "settings", the settings window, with or
+without the shell running: vtnc toggle settings
 
 preview doesn't need the shell running and only reads your files:
   --options <json>  widget options, over those in vtnc.json:
@@ -44,12 +46,21 @@ need_quickshell() {
     }
 }
 
+# Whether the Quickshell config in folder $1 is running.
 is_running() {
     # "list" exits 0 even without an instance; only a live one has "pid" in the JSON.
-    [[ $(quickshell list -p "$shell_dir" --json 2>/dev/null) == *'"pid"'* ]]
+    [[ $(quickshell list -p "$1" --json 2>/dev/null) == *'"pid"'* ]]
 }
 
-# One start or stop at a time: two at once would open two shells.
+wait_closed() {
+    for _ in {1..50}; do
+        is_running "$1" || return 0
+        sleep 0.1
+    done
+    return 1
+}
+
+# One command that opens or closes at a time: two at once would open two.
 lock() {
     exec 9>"${XDG_RUNTIME_DIR:-/tmp}/vtnc.lock"
     flock -w 10 9 || {
@@ -58,60 +69,120 @@ lock() {
     }
 }
 
-start() {
-    need_quickshell
-    lock
-    if is_running; then
-        echo "vtnc is already running."
-        return
-    fi
+create_description() {
     if [[ ! -e $config_file && ! -L $config_file ]]; then
         mkdir -p -- "$config_dir"
         cp -- "$root/config/vtnc.json" "$config_file"
         echo "Initial description created at $config_file"
     fi
+}
+
+# Opens the config in folder $1; $2 names it in the error.
+launch() {
+    local output
     # Quickshell also exits 0 when the QML fails to load: check afterwards.
-    # "9>&-" keeps the opened shell from holding the lock.
-    if ! output=$(quickshell -p "$shell_dir" --no-duplicate --daemonize 2>&1 9>&-) || ! is_running; then
+    # "9>&-" keeps the opened program from holding the lock.
+    if ! output=$(quickshell -p "$1" --no-duplicate --daemonize 2>&1 9>&-) || ! is_running "$1"; then
         printf '%s\n' "$output" >&2
-        echo "vtnc: couldn't open the shell." >&2
+        echo "vtnc: couldn't open $2." >&2
         exit 1
     fi
-    echo "vtnc started. To see the log: quickshell log -p \"$shell_dir\""
+}
+
+start() {
+    need_quickshell
+    lock
+    if is_running "$base_dir"; then
+        echo "vtnc is already running."
+        return
+    fi
+    create_description
+    launch "$base_dir" "the shell"
+    echo "vtnc started. To see the log: quickshell log -p \"$base_dir\""
+}
+
+# Asks the settings window to save and quit. One that doesn't is ended by force.
+close_window() {
+    local answer
+    # The window answers "ok" or what couldn't be saved; it closes either way.
+    answer=$(timeout 5 quickshell ipc -p "$settings_dir" call settings close 2>/dev/null) || true
+    if wait_closed "$settings_dir"; then
+        [[ -z $answer || $answer == ok ]] || echo "vtnc: $answer" >&2
+        return
+    fi
+    local pid
+    for pid in $(quickshell list -p "$settings_dir" --json 2>/dev/null | sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p'); do
+        kill -KILL "$pid" 2>/dev/null || true
+    done
+    if ! wait_closed "$settings_dir"; then
+        echo "vtnc: the settings window didn't close." >&2
+        exit 1
+    fi
+    echo "vtnc: the settings window didn't answer and was forced to close; a change not yet saved may be lost." >&2
 }
 
 stop() {
     need_quickshell
     lock
-    if ! is_running; then
-        echo "vtnc isn't running."
+    # The window first: it saves what was still waiting.
+    local had_window=""
+    if is_running "$settings_dir"; then
+        close_window
+        had_window=1
+    fi
+    if ! is_running "$base_dir"; then
+        if [[ -n $had_window ]]; then
+            echo "vtnc stopped."
+        else
+            echo "vtnc isn't running."
+        fi
         return
     fi
-    if ! output=$(quickshell kill -p "$shell_dir" 2>&1); then
+    if ! output=$(quickshell kill -p "$base_dir" 2>&1); then
         printf '%s\n' "$output" >&2
         echo "vtnc: couldn't close the shell." >&2
         exit 1
     fi
-    for _ in {1..50}; do
-        is_running || {
-            echo "vtnc stopped."
-            return
-        }
-        sleep 0.1
-    done
-    echo "vtnc: the shell didn't close." >&2
-    exit 1
+    if ! wait_closed "$base_dir"; then
+        echo "vtnc: the shell didn't close." >&2
+        exit 1
+    fi
+    echo "vtnc stopped."
+}
+
+# open, close and toggle of the settings window, which doesn't need the shell.
+settings() {
+    need_quickshell
+    lock
+    local verb=$1
+    if [[ $verb == toggle ]]; then
+        if is_running "$settings_dir"; then
+            verb=close
+        else
+            verb=open
+        fi
+    fi
+    if [[ $verb == close ]]; then
+        if ! is_running "$settings_dir"; then
+            echo "vtnc: the settings window isn't open." >&2
+            exit 1
+        fi
+        close_window
+    elif ! is_running "$settings_dir"; then
+        create_description
+        launch "$settings_dir" "the settings window"
+    fi
 }
 
 # Sends open, close or toggle to this folder's running shell.
 send() {
     need_quickshell
-    if ! is_running; then
+    if ! is_running "$base_dir"; then
         echo "vtnc: the shell isn't running. Start it with: vtnc start" >&2
         exit 1
     fi
     # The shell answers "ok" or the error message.
-    if ! output=$(quickshell ipc -p "$shell_dir" call vtnc "$1" "$2") || [[ -z $output ]]; then
+    if ! output=$(quickshell ipc -p "$base_dir" call vtnc "$1" "$2") || [[ -z $output ]]; then
         echo "vtnc: couldn't talk to the shell." >&2
         exit 1
     fi
@@ -235,14 +306,15 @@ preview() {
         theme=(QT_QPA_PLATFORMTHEME=gtk3 GSETTINGS_BACKEND=keyfile)
     fi
 
-    local status
+    local status entry=$base_dir/preview.qml
+    [[ $name != settings ]] || entry=$settings_dir/preview.qml
     while true; do
         local session=(-u DISPLAY)
         ((${#theme[@]})) || session+=(-u WAYLAND_DISPLAY)
         env "${session[@]}" "${theme[@]}" XDG_CONFIG_HOME="$work/config" QT_QPA_PLATFORM=offscreen \
             VTNC_PREVIEW_NAME="$name" VTNC_PREVIEW_OUT="$work/preview.png" VTNC_PREVIEW_CONFIG="$copy" \
             VTNC_PREVIEW_OPTIONS="$options" VTNC_PREVIEW_PAGE="$page" VTNC_PREVIEW_SIZE="$size" \
-            timeout 30 quickshell -p "$shell_dir/preview.qml" --no-color >"$work/log" 2>&1 &
+            timeout 30 quickshell -p "$entry" --no-color >"$work/log" 2>&1 &
         child=$!
         status=0
         wait "$child" || status=$?
@@ -282,7 +354,7 @@ preview() {
 # The types that have a widget, in the project or in the user's folder.
 widget_names() {
     local folder type
-    for folder in "$shell_dir"/widgets/*/ "$config_dir"/widgets/*/; do
+    for folder in "$base_dir"/widgets/*/ "$config_dir"/widgets/*/; do
         type=$(basename -- "$folder")
         if [[ $type =~ ^[a-z][a-z0-9]*$ && -e $folder${type^}.qml ]]; then
             echo "$type"
@@ -304,7 +376,11 @@ case "${1:-}" in
             usage >&2
             exit 2
         fi
-        send "$1" "$2"
+        if [[ $2 == settings ]]; then
+            settings "$1"
+        else
+            send "$1" "$2"
+        fi
         ;;
     preview)
         shift

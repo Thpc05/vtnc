@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 import "Keybinds.js" as Keybinds
-import "../Theme.js" as Theme
+import "common/Theme.js" as Theme
 
 // The key field: click and press the combination. While capturing, Hyprland's
 // keybinds are paused; Esc, "Cancel", losing focus or waiting too long release them.
@@ -113,7 +113,6 @@ Item {
 
     Connections {
         target: inhibitor.item
-        ignoreUnknownSignals: true
         function onCancelled() {
             root.stop();
         }

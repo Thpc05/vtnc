@@ -18,7 +18,8 @@ To change a widget, write your own or restyle the settings window, see
 ## Installing on Hyprland
 
 Requires Hyprland with a Lua configuration (tested on 0.57.2) and Quickshell. The
-commands run from the repository folder.
+commands run from the repository folder. Get it with `git clone`: a zip download
+doesn't keep the links inside `shell/`.
 
 1. Copy the templates. The `-n` protects your file in `custom/`:
 
@@ -45,6 +46,9 @@ From then on, tapping `Super` (the left key) opens and closes the launcher, and
 The shell now starts along with Hyprland; in the current session, start it with
 `vtnc start`. If the terminal can't find the command, add `~/.local/bin` to your
 `PATH`.
+
+The settings window is a program of its own: it opens even with the shell closed,
+and `vtnc stop` closes both, saving what was still waiting.
 
 Keybinds are in the settings window (`vtnc open settings`), under Keybinds. The
 ones you add can be changed freely; of the launcher one only the key; the

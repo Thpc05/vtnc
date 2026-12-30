@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import Quickshell
 import "Values.js" as Values
-import "../Theme.js" as Theme
+import "common/Theme.js" as Theme
 
 // One option: name, control by type and explanation. It doesn't know whose it is.
 FocusScope {
@@ -289,20 +289,19 @@ FocusScope {
         ComboBox {
             id: box
 
-            readonly property var entries: root.option.type === "monitor" ? monitors() : listed(root.option.choices)
+            readonly property var entries: root.option.type === "monitor" ? monitors() : listed(root.option.choices, "unknown")
 
-            // A value from outside the list shows as it is, so it doesn't look like another.
-            function listed(list) {
+            // A value from outside the list shows as it is, with "why", so it doesn't
+            // look like another.
+            function listed(list, why) {
                 return list.some(entry => entry.value === root.shown) ? list
-                    : list.concat([{ value: root.shown, name: Values.format(root.shown) + " (unknown)" }]);
+                    : list.concat([{ value: root.shown, name: Values.format(root.shown) + " (" + why + ")" }]);
             }
 
             function monitors() {
                 const list = [{ value: "", name: "The focused one" }].concat(Quickshell.screens
                     .filter(screen => screen.name).map(screen => ({ value: screen.name, name: screen.name })));
-                if (list.some(entry => entry.value === root.shown))
-                    return list;
-                return list.concat([{ value: root.shown, name: Values.format(root.shown) + " (off)" }]);
+                return listed(list, "off");
             }
 
             function sync() {

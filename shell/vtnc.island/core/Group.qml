@@ -1,6 +1,6 @@
 import QtQuick
 import Quickshell
-import "Broken.js" as Broken
+import "../common"
 
 // Widgets side by side. The implicit size is the size of the whole set.
 Row {
@@ -11,10 +11,10 @@ Row {
     property bool collapse: true
     // Slide duration when widgets change place (0 = no slide).
     property int slideDuration: 0
-    // Folder of the user's widgets; "" = only the project's.
-    property string userDirectory: ""
-    // A widget file that didn't load, with the reason.
-    signal failed(string type, string message)
+    // Folder of the user's widgets.
+    required property string userDirectory
+    // A widget that didn't load; the log says why.
+    signal failed
 
     // Widgets that declare "theme" get it; null if Theme.js has an error.
     readonly property var theme: {
@@ -46,8 +46,7 @@ Row {
         loading = true;
         repeater.model = widgets;
         loading = false;
-        updateShow();
-        updateKeyboard();
+        updateRequests();
     }
 
     // Whoever shows up or changes place slides there. No back and forth: the
@@ -61,22 +60,19 @@ Row {
         }
     }
 
-    function updateShow() {
+    // What the widgets ask for, added up.
+    function updateRequests() {
         if (loading)
             return;
-        let wants = false;
-        for (let i = 0; i < repeater.count; i++)
-            wants = wants || repeater.itemAt(i)?.wantsShow === true;
-        wantsShow = wants;
-    }
-
-    function updateKeyboard() {
-        if (loading)
-            return;
-        let wants = false;
-        for (let i = 0; i < repeater.count; i++)
-            wants = wants || repeater.itemAt(i)?.wantsKeyboard === true;
-        wantsKeyboard = wants;
+        const any = name => {
+            for (let i = 0; i < repeater.count; i++) {
+                if (repeater.itemAt(i)?.[name] === true)
+                    return true;
+            }
+            return false;
+        };
+        wantsShow = any("wantsShow");
+        wantsKeyboard = any("wantsKeyboard");
     }
 
     // The widget of a file inside "parent": { item } or { error }. Properties it
@@ -100,9 +96,8 @@ Row {
             const made = instantiate(files.url(own + "/" + files.fileName(type)), parent, options);
             if (made.item)
                 return made.item;
-            Broken.types[type] = true;
             console.warn("vtnc: widget \"" + type + "\" in " + own + " has an error; using vtnc's, if there is one. " + made.error);
-            failed(type, made.error);
+            failed();
         }
         const ours = "widgets/" + type + "/" + files.fileName(type);
         // Only the user had this widget, and its error is already said.
@@ -113,7 +108,7 @@ Row {
             return made.item;
         console.warn("vtnc: couldn't create widget \"" + type + "\" (type doesn't exist or has an error). " + made.error);
         if (own === "")
-            failed(type, made.error);
+            failed();
         return null;
     }
 
@@ -129,8 +124,8 @@ Row {
             readonly property bool wantsKeyboard: item?.wantsKeyboard === true
             readonly property bool wantsShow: item?.wantsShow === true
 
-            onWantsKeyboardChanged: root.updateKeyboard()
-            onWantsShowChanged: root.updateShow()
+            onWantsKeyboardChanged: root.updateRequests()
+            onWantsShowChanged: root.updateRequests()
             // Those without "wantsShow" always show.
             visible: !root.collapse || item?.wantsShow !== false
             implicitWidth: item?.width ?? 0

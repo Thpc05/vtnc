@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import "../Theme.js" as Theme
+import "common/Theme.js" as Theme
 
 // The right side: path, title and the item's options, in sections side by side
 // when they fit. Rebuilt only when the item changes, never when a value changes.
@@ -12,7 +12,6 @@ Flickable {
     signal picked(string id)
 
     readonly property int margin: width < 500 ? Theme.narrowPageMargin : Theme.pageMargin
-    readonly property int gap: Theme.gap
     // As text: controls are only rebuilt if the options or their owner change.
     // Another change in the file doesn't take focus from the field in use.
     readonly property string itemText: JSON.stringify([page.anchor, page.widgetType, page.options])
@@ -28,7 +27,7 @@ Flickable {
         }
         return list;
     }
-    readonly property int columns: Math.max(1, Math.min(3, sections.length, Math.floor((width - 2 * margin + gap) / (260 + gap))))
+    readonly property int columns: Math.max(1, Math.min(3, sections.length, Math.floor((width - 2 * margin + Theme.gap) / (260 + Theme.gap))))
 
     contentWidth: width
     contentHeight: content.implicitHeight + 2 * margin
@@ -113,7 +112,7 @@ Flickable {
         Grid {
             width: parent.width
             columns: root.columns
-            spacing: root.gap
+            spacing: Theme.gap
             enabled: root.store.error === ""
 
             Repeater {
@@ -124,7 +123,7 @@ Flickable {
 
                     required property var modelData
 
-                    width: (content.width - (root.columns - 1) * root.gap) / root.columns
+                    width: (content.width - (root.columns - 1) * Theme.gap) / root.columns
                     height: options.implicitHeight + 2 * Theme.cardPadding
                     radius: Theme.cardRadius
                     color: Theme.panel

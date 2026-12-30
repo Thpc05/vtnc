@@ -1,20 +1,17 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "common"
 import "core"
-// Without the import Quickshell doesn't register the folder's types.
-import "settings"
 
-// "vtnc preview": draws one widget, or the settings window, into a PNG and quits.
-// It is its own Quickshell config, run with no screen: no islands, no commands,
-// and nothing is written besides the picture. bin/vtnc sets the environment.
+// "vtnc preview <widget>": draws one widget into a PNG and quits. It is its own
+// Quickshell config, run with no screen: no islands, no commands, and nothing is
+// written besides the picture. bin/vtnc sets the environment.
 ShellRoot {
     id: root
 
     readonly property string name: Quickshell.env("VTNC_PREVIEW_NAME")
-    readonly property string out: Quickshell.env("VTNC_PREVIEW_OUT")
     readonly property string directory: Quickshell.env("VTNC_PREVIEW_CONFIG") // a copy of the user's
-    property Item shot: null // what the picture is of
     property Item group: null
     property bool failed: false
 
@@ -25,9 +22,10 @@ ShellRoot {
         printErrors: false
     }
 
-    function fail(message) {
-        console.warn("vtnc-preview: " + message);
-        Qt.quit();
+    Snapshot {
+        id: snapshot
+        out: Quickshell.env("VTNC_PREVIEW_OUT")
+        onSettled: root.reveal()
     }
 
     function number(value, fallback) {
@@ -61,10 +59,10 @@ ShellRoot {
             try {
                 given = JSON.parse(text);
             } catch (error) {
-                return fail("--options isn't valid JSON: " + error.message);
+                return snapshot.fail("--options isn't valid JSON: " + error.message);
             }
             if (typeof given !== "object" || given === null || Array.isArray(given))
-                return fail("--options must be a JSON object.");
+                return snapshot.fail("--options must be a JSON object.");
         }
 
         const window = canvas.createObject(root);
@@ -78,47 +76,13 @@ ShellRoot {
         group = skin.group;
         group.load([Object.assign({}, entry, given, { type: name })]);
         if (failed)
-            return fail("the widget didn't load.");
-        shot = skin;
-    }
-
-    function drawSettings() {
-        const component = Qt.createComponent(Qt.resolvedUrl("settings/SettingsWindow.qml"));
-        const properties = { path: directory + "/vtnc.json" };
-        const size = Quickshell.env("VTNC_PREVIEW_SIZE"); // "480x620"
-        if (size) {
-            const parts = size.split("x").map(Number);
-            properties.implicitWidth = parts[0];
-            properties.implicitHeight = parts[1];
-        }
-        const window = component.status === Component.Ready ? component.createObject(root, properties) : null;
-        if (!window)
-            return fail("the settings window didn't load. " + component.errorString());
-
-        const page = Quickshell.env("VTNC_PREVIEW_PAGE");
-        if (page) {
-            // "group/clock/1" is the node ["group", "clock", 1].
-            const parts = page.split("/");
-            if (parts[0] === "group" && parts.length === 3)
-                parts[2] = Number(parts[2]);
-            const id = JSON.stringify(parts);
-            if (!window.index[id])
-                return fail("there is no page \"" + page + "\". Pages: "
-                    + Object.keys(window.index).map(key => JSON.parse(key).join("/")).join(", "));
-            window.pick(id);
-        }
-
-        const scene = Array.from(window.contentItem.children).find(item => item.objectName === "scene");
-        if (!scene)
-            return fail("the settings window has no item named \"scene\".");
-        // The window color isn't part of the item.
-        background.createObject(scene, { color: window.color });
-        shot = scene;
+            return snapshot.fail("the widget didn't load.");
+        snapshot.take(skin);
     }
 
     // Drawn even if it doesn't want to show now, or there would be nothing to see.
     function reveal() {
-        for (let i = 0; group && i < group.children.length; i++) {
+        for (let i = 0; i < group.children.length; i++) {
             const widget = group.children[i].item;
             if (!widget)
                 continue;
@@ -129,9 +93,8 @@ ShellRoot {
             if (widget.width <= 0 || widget.height <= 0)
                 console.warn("vtnc-preview: the widget has no size right now.");
         }
-        if (group)
-            hideCursors(group);
-        group?.forceLayout();
+        hideCursors(group);
+        group.forceLayout();
     }
 
     // A blinking text cursor on screen leaves the island's corners opaque in the
@@ -149,15 +112,6 @@ ShellRoot {
         FloatingWindow {
             implicitWidth: 1600
             implicitHeight: 1000
-        }
-    }
-
-    Component {
-        id: background
-
-        Rectangle {
-            anchors.fill: parent
-            z: -1
         }
     }
 
@@ -195,37 +149,6 @@ ShellRoot {
     Timer {
         running: true
         interval: 0
-        onTriggered: {
-            if (root.name === "settings")
-                root.drawSettings();
-            else
-                root.drawWidget();
-            if (root.shot)
-                wait.start();
-        }
-    }
-
-    // Services (battery, network, sound) take a moment to answer.
-    Timer {
-        id: wait
-        interval: 1800
-        onTriggered: {
-            root.reveal();
-            grab.start();
-        }
-    }
-
-    Timer {
-        id: grab
-        interval: 100
-        onTriggered: {
-            const started = root.shot.grabToImage(result => {
-                if (!result.saveToFile(root.out))
-                    console.warn("vtnc-preview: couldn't save the picture.");
-                Qt.quit();
-            });
-            if (!started)
-                root.fail("couldn't draw the picture.");
-        }
+        onTriggered: root.drawWidget()
     }
 }

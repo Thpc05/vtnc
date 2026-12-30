@@ -32,7 +32,7 @@ From the repository folder:
 
 | Folder | What it is |
 |---|---|
-| `shell/widgets/<type>/<Type>.qml` | vtnc's widgets |
+| `shell/vtnc.island/widgets/<type>/<Type>.qml` | vtnc's widgets |
 | `$XDG_CONFIG_HOME/vtnc/widgets/<type>/<Type>.qml` | yours (`XDG_CONFIG_HOME` is usually `~/.config`) |
 
 - `<type>` is lowercase letters and digits, starting with a letter. The file is
@@ -43,15 +43,15 @@ From the repository folder:
   the settings window. To change one, copy its whole folder and edit the copy:
 
   ```sh
-  cp -r shell/widgets/clock ~/.config/vtnc/widgets/clock
+  cp -r shell/vtnc.island/widgets/clock ~/.config/vtnc/widgets/clock
   ```
 
 - If yours has an error when it loads, the shell uses vtnc's of that name (if
-  there is one) and says why in the log: `quickshell log -p <repository>/shell`.
+  there is one) and says why in the log: `quickshell log -p <repository>/shell/vtnc.island`.
 - Other files can sit next to it: `.js` files (`import "util.js" as Util`),
   images and other QML files. In **your** folder those work by type name
   (`Part {}` for `Part.qml`), also from subfolders (`import "parts"`). In
-  `shell/widgets/` they don't: the shell doesn't register the types of those
+  `shell/vtnc.island/widgets/` they don't: the shell doesn't register the types of those
   folders, so load them by file name (`Loader { source: "Part.qml" }`), as the
   launcher does. A copy of one of vtnc's widgets works in your folder either way.
 - vtnc never creates this folder.
@@ -94,7 +94,7 @@ Declare what you want to use; everything not declared is left out.
 - **Size.** One line of text is as tall as `theme.fontSize` text. Widgets are
   centered vertically in the group.
 
-`shell/core/Group.qml` is the whole of the group's side.
+`shell/vtnc.island/core/Group.qml` is the whole of the group's side.
 
 ## `options.json`
 
@@ -133,16 +133,16 @@ JSON leaves the widget without options and logs a warning.
 
 The window shows the options of your widget as long as your QML compiles. An
 error that only happens when the widget is created (a `required property` the
-group doesn't set, a root that isn't an `Item`) is known after the shell has
-tried to create it: until that group is opened, and in `vtnc preview settings`,
-the page may show your options although the shell will use vtnc's widget. `vtnc
-preview <widget>` catches these errors. The defaults in
+group doesn't set, a root that isn't an `Item`) is not seen by the window, which
+runs apart from the shell: the page shows your options although the shell uses
+vtnc's widget. `vtnc preview <widget>` catches these errors. The defaults in
 `options.json` only feed the window: the widget needs the same ones in its code.
 
 ## Theme
 
-`shell/Theme.js` has the colors, font sizes, corners and spaces of the whole
-shell. Widgets that declare `property var theme` get its `widget` part:
+`shell/common/Theme.js` has the colors, font sizes, corners and spaces of the
+widgets and of the settings window. Widgets that declare `property var theme` get
+its `widget` part:
 
 | Name | Default | Use |
 |---|---|---|
@@ -205,8 +205,12 @@ What a picture doesn't tell:
 | `vtnc.json` | Right away. |
 | A widget's `.qml` or `.js` | Restart: `vtnc stop && vtnc start`. The running shell keeps the code it loaded. |
 | `options.json` | The next time the settings window opens. |
-| `shell/Theme.js`, `shell/settings/` | Restart: `vtnc stop && vtnc start`. The shell may reload by itself when such a file is saved, but don't count on it. The preview always reads the current files. |
+| `shell/settings/` | The next time the settings window opens: close it, if it is open, and open it again. |
+| `shell/common/` | Restart: `vtnc stop && vtnc start`, which also closes the settings window. |
 | Added or removed a widget folder | Restart to be sure. |
+
+A running program may reload by itself when one of its files is saved, but don't
+count on it. The preview always reads the current files.
 
 ## Rules
 
@@ -233,7 +237,7 @@ size.
 ## Changing how the settings window looks
 
 The window isn't a widget: there is no user copy, you edit the project. Colors,
-sizes, corners and spaces are in `shell/Theme.js`; try that first. See the result
+sizes, corners and spaces are in `shell/common/Theme.js`; try that first. See the result
 with `vtnc preview settings --page ...`, also in a narrow window
 (`--size 480x620`): the pages change when their side of it is below 500 pixels. Files are in `shell/settings/`:
 

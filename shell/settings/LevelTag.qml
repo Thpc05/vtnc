@@ -1,5 +1,5 @@
 import QtQuick
-import "../Theme.js" as Theme
+import "common/Theme.js" as Theme
 
 // The level of a keybind.
 Rectangle {

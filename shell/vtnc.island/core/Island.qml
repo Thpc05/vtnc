@@ -11,7 +11,7 @@ Scope {
 
     required property string name
     required property Manager manager
-    property string widgetsDirectory: "" // the user's widgets
+    required property string widgetsDirectory // the user's widgets
     // As text, so readers are only notified when the island really changes.
     readonly property string islandText: JSON.stringify({ name: name, options: manager.known[name].options })
     readonly property var island: JSON.parse(islandText) // { name, options }

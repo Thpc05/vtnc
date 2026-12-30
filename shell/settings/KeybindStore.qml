@@ -68,7 +68,7 @@ Scope {
 
     FileView {
         id: initial
-        path: Quickshell.shellPath("../config/keybinds.json")
+        path: Quickshell.shellPath("../../config/keybinds.json")
         blockAllReads: true
         printErrors: false
     }
@@ -380,7 +380,7 @@ Scope {
             out.push(entry.key ? "The key of this keybind is invalid: choose another one." : "No key chosen yet.");
         if (!Keybinds.run(entry.action))
             out.push("The action is incomplete.");
-        if (!found || out.length > 0)
+        if (out.length > 0)
             return out;
         const needed = entry.level === "free" ? reserved(entry, entry.id) : null;
         if (needed)

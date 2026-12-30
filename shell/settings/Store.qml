@@ -38,7 +38,7 @@ Scope {
         onSaveFailed: root.writeFailed = true
     }
 
-    // The folder covers a swapped link or a recreated folder, as in Description.
+    // The folder covers a swapped link or a recreated folder.
     FileView {
         path: root.path.substring(0, root.path.lastIndexOf("/"))
         preload: false

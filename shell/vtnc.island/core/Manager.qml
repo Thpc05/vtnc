@@ -19,7 +19,7 @@ Scope {
 
     required property var config // { islands, groups }, from the description
 
-    property var islands: [] // [{ name, options, group }]
+    property var islands: [] // [{ name, options }]
     property var groups: ({}) // name -> description
     // name -> island. Also keeps the removed ones, which still read their entry
     // while they are destroyed.
@@ -28,10 +28,6 @@ Scope {
     property var states: ({})
     property var present: ({}) // islands that are on screen
     property int lastId: 0
-    // "settings" is reserved: it opens the settings window, not a group. The manager
-    // doesn't know it: it only asks, through "isOpen", open() (returns "ok" or the error) and close().
-    readonly property string settingsName: "settings"
-    required property var settings
     // The "autoOpen" ones that want to show up, per island; the last one is on top.
     property var wanted: ({})
 
@@ -123,8 +119,6 @@ Scope {
 
     // open, close and toggle return "ok" or the error message.
     function open(name) {
-        if (name === settingsName)
-            return settings.open();
         const found = resolve(name);
         if (found.error)
             return found.error;
@@ -150,12 +144,6 @@ Scope {
     }
 
     function close(name) {
-        if (name === settingsName) {
-            if (!settings.isOpen)
-                return "the settings window isn't open.";
-            settings.close();
-            return "ok";
-        }
         const found = resolve(name);
         if (found.error)
             return found.error;
@@ -180,8 +168,6 @@ Scope {
     }
 
     function toggle(name) {
-        if (name === settingsName)
-            return settings.isOpen ? close(name) : open(name);
         const found = resolve(name);
         if (found.error)
             return found.error;

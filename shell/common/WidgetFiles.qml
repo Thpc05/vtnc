@@ -7,7 +7,7 @@ import Quickshell.Io
 Scope {
     id: root
 
-    property string userDirectory: "" // "": only the project's widgets
+    required property string userDirectory // the user's widgets
     property bool missing: false
 
     // Only reading tells whether a file exists.
@@ -38,8 +38,6 @@ Scope {
 
     // The user's folder of this type, or "" if there is no widget in it.
     function userFolder(type) {
-        if (userDirectory === "")
-            return "";
         const folder = userDirectory + "/" + type;
         return exists(folder + "/" + fileName(type)) ? folder : "";
     }

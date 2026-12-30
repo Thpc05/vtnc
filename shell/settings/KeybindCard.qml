@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import "../Theme.js" as Theme
+import "common/Theme.js" as Theme
 
 // A clickable card of the keybind lists. What goes inside comes from who uses it.
 Button {
