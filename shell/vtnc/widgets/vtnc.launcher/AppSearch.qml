@@ -43,9 +43,9 @@ QtObject {
 
     // Opens one of the results; "terminal" is used by the apps that need one.
     function open(entry, terminal) {
-        // execDetached: the app stays open when vtnc closes.
+        // open-app: the app stays open when vtnc closes.
         Quickshell.execDetached({
-            command: (entry.runInTerminal ? terminalCommand(terminal) : []).concat([...entry.command]),
+            command: [Quickshell.shellPath("common/open-app")].concat(entry.runInTerminal ? terminalCommand(terminal) : [], [...entry.command]),
             workingDirectory: entry.workingDirectory || Quickshell.env("HOME")
         });
     }

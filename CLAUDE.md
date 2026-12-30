@@ -18,7 +18,9 @@ usuário são em português.
   `preview.qml` próprios. Monta as opções a partir dos `options.json` de `core/` e de cada
   widget, sem conhecer nenhum pelo nome.
 - `shell/common/`: o que a base e os settings usam. `Theme.js` (cores, fontes, cantos e
-  espaços), onde fica o arquivo de um widget e o fim da prévia (salvar a imagem). Cada
+  espaços), onde fica o arquivo de um widget, o fim da prévia (salvar a imagem) e o `open-app`,
+  que põe um programa em um scope próprio do systemd: a CLI abre a base por ele, e o launcher os
+  aplicativos, para o `vtnc stop` não os fechar. Cada
   programa o alcança pelo link `common`: o Quickshell não importa de fora da pasta do programa.
 - `docs/`: guia e exemplo para quem cria widgets. Mude junto quando mudar o que o group
   oferece a um widget.

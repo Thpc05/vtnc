@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Opens an application for the user: open-app <program> [argument...]
+# This script moves itself to a systemd scope of its own, apart from the shell's,
+# so "vtnc stop" leaves the application open, then becomes it. Whether the move
+# works or not, the program is run by the one "exec" below.
+# vtnc also opens the shell with it: "--unit <name>" first gives the scope that
+# name and 3 s to close.
+unit=app-vtnc-$$-$RANDOM.scope
+extra=()
+if [[ ${1-} == --unit ]] && (($# > 1)); then
+    unit=$2
+    extra=(TimeoutStopUSec t 3000000)
+    shift 2
+fi
+if (($# == 0)); then
+    echo "Usage: open-app <program> [argument...]" >&2
+    exit 2
+fi
+before=$(</proc/$$/cgroup)
+# "OOMPolicy=continue": running out of memory ends one process in the scope, not
+# all of it. The time limit is for a systemd that doesn't answer.
+if timeout -k 1 2 busctl --user --quiet call org.freedesktop.systemd1 /org/freedesktop/systemd1 \
+    org.freedesktop.systemd1.Manager StartTransientUnit 'ssa(sv)a(sa(sv))' "$unit" fail \
+    $((3 + ${#extra[@]} / 3)) PIDs au 1 $$ CollectMode s inactive-or-failed OOMPolicy s continue \
+    "${extra[@]}" 0 >/dev/null 2>&1; then
+    # systemd answers before the move is done: wait for it, up to about 1 s.
+    for _ in {1..100}; do
+        [[ $(</proc/$$/cgroup) == "$before" ]] || break
+        sleep 0.01
+    done
+fi
+exec -- "$@"

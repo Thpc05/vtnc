@@ -52,6 +52,10 @@ The shell now starts along with Hyprland; in the current session, start it with
 The settings window is a program of its own: it opens even with the shell closed,
 and `vtnc stop` closes both, saving what was still waiting.
 
+`vtnc stop` also closes the programs the shell and its widgets started, but not
+the applications you opened with the launcher. It relies on your systemd user
+session; without it, vtnc still works and warns that some programs may stay open.
+
 Keybinds are in the settings window (`vtnc open settings`), under Keybinds. The
 ones you add can be changed freely; of the launcher one only the key; the
 settings one is fixed. Those of your Hyprland config show there too, where you

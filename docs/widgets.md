@@ -202,6 +202,42 @@ Declare what you want to use; everything not declared is left out.
 
 `shell/vtnc/core/Group.qml` is the whole of the group's side.
 
+## Programs a widget starts
+
+`vtnc stop` closes everything the shell started, also what detached from it
+(`Quickshell.execDetached`, `setsid`): your helpers need no cleanup of their own.
+What a widget asks another service to start, such as Hyprland or D-Bus, isn't
+reached. This uses systemd; without it, detached programs stay open.
+
+An application you open **for the user** must stay. Start it through `open-app`,
+which the launcher uses too:
+
+```qml
+Quickshell.execDetached([Quickshell.shellPath("common/open-app"), "firefox"])
+```
+
+Open the settings window from a widget this way too, or a `vtnc start` after a
+crash of the shell closes it without saving what was pending:
+
+```qml
+Quickshell.execDetached([Quickshell.shellPath("common/open-app"),
+    Quickshell.env("HOME") + "/.local/bin/vtnc", "open", "settings"])
+```
+
+The same goes for stopping or restarting vtnc from a widget: use `execDetached`
+with `open-app`. A `Process` closes with the shell before the command ends, and
+without `open-app` `vtnc stop` closes the command too. To restart (to only stop,
+leave the `start` out):
+
+```qml
+Quickshell.execDetached([Quickshell.shellPath("common/open-app"), "sh", "-c",
+    "\"$HOME/.local/bin/vtnc\" stop && \"$HOME/.local/bin/vtnc\" start"])
+```
+
+A copy of the launcher made before `open-app` still opens applications directly,
+so `vtnc stop` closes them: take its `open` function from the current
+`AppSearch.qml`.
+
 ## `options.json`
 
 It tells the settings window what can be configured. The window builds the page

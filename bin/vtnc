@@ -19,7 +19,7 @@ Usage: vtnc <verb> [name]
 
 Verbs:
   start   open the shell
-  stop    close the shell and the settings window
+  stop    close the shell, the settings window and the programs the shell started
   open    open a group on its island: vtnc open <group>
   close   close an open group: vtnc close <group>
   toggle  open or close a group: vtnc toggle <group>
@@ -47,6 +47,11 @@ need_quickshell() {
         echo "vtnc: Quickshell wasn't found." >&2
         exit 1
     }
+}
+
+# The pids of the running Quickshells of folder $1.
+pids() {
+    quickshell list -p "$1" --json 2>/dev/null | sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p'
 }
 
 # Whether the Quickshell config in folder $1 is running.
@@ -108,14 +113,67 @@ convert_names() {
     echo "vtnc: couldn't update the widget names in $config_file; it stays as it was. Old names don't show: write \"vtnc.clock\" for \"clock\", and so on." >&2
 }
 
-# Opens the config in folder $1; $2 names it in the error.
+# The shell runs in a scope that holds what it and its widgets start, so "stop"
+# can close it all. The name comes from this folder and this display: another copy
+# of the project, or another session, has another scope. The display is the one
+# "quickshell list" filters by, so a shell it doesn't show is never closed.
+scope_name() {
+    local sum
+    sum=$(printf '%s\n%s' "$base_dir" "${WAYLAND_DISPLAY:-${DISPLAY:-}}" | cksum)
+    echo "vtnc-${sum%% *}.scope"
+}
+
+# The state of the scope $1; "inactive" also when there is no such scope.
+scope_state() {
+    timeout -k 1 2 systemctl --user --no-ask-password show -p ActiveState --value "$1" 2>/dev/null
+}
+
+# Closes the scope $1 and whatever is still in it. Returns 0 if it closed it, 1 if
+# there was none (or no systemd), 2 if systemd didn't answer and 3 if it stayed.
+close_scope() {
+    local state status=0
+    state=$(scope_state "$1") || status=$?
+    # What "timeout" returns when the time is over.
+    if ((status == 124 || status == 137)); then
+        return 2
+    fi
+    if ((status)) || [[ $state == inactive || $state == failed ]]; then
+        return 1
+    fi
+    timeout -k 1 10 systemctl --user --no-ask-password stop "$1" 2>/dev/null || true
+    state=$(scope_state "$1") || state=""
+    if [[ $state != inactive && $state != failed ]]; then
+        echo "vtnc: couldn't close the programs started by the shell. See: systemctl --user status $1" >&2
+        return 3
+    fi
+}
+
+# Whether the running shell is in the scope $1.
+in_scope() {
+    local pid
+    for pid in $(pids "$base_dir"); do
+        grep -qF -- "/$1" "/proc/$pid/cgroup" 2>/dev/null && return 0
+    done
+    return 1
+}
+
+warn_no_scope() {
+    echo "vtnc: systemd isn't available; \"vtnc stop\" may leave programs started by the shell running." >&2
+}
+
+# Opens the config in folder $1; $2 names it in the error. With $3, in a scope of
+# that name; without systemd it opens all the same.
 launch() {
-    local output
+    local scope=${3:-} output status=0
+    local command=(quickshell -p "$1" --no-duplicate --daemonize)
+    [[ -z $scope ]] || command=("$root/shell/common/open-app" --unit "$scope" "${command[@]}")
     # Quickshell also exits 0 when the QML fails to load: check afterwards.
     # "9>&-" keeps the opened program from holding the lock.
-    if ! output=$(quickshell -p "$1" --no-duplicate --daemonize 2>&1 9>&-) || ! is_running "$1"; then
+    output=$("${command[@]}" 2>&1 9>&-) || status=$?
+    if ((status)) || ! is_running "$1"; then
         printf '%s\n' "$output" >&2
         echo "vtnc: couldn't open $2." >&2
+        [[ -z $scope ]] || close_scope "$scope" || true
         exit 1
     fi
 }
@@ -129,7 +187,14 @@ start() {
     fi
     create_description
     convert_names
-    launch "$base_dir" "the shell"
+    local scope status=0
+    scope=$(scope_name)
+    # What a shell that crashed left behind. systemd also refuses two scopes with
+    # the same name.
+    close_scope "$scope" || status=$?
+    ((status != 3)) || exit 1
+    launch "$base_dir" "the shell" "$scope"
+    in_scope "$scope" || warn_no_scope
     echo "vtnc started. To see the log: quickshell log -p \"$base_dir\""
 }
 
@@ -143,7 +208,7 @@ close_window() {
         return
     fi
     local pid
-    for pid in $(quickshell list -p "$settings_dir" --json 2>/dev/null | sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p'); do
+    for pid in $(pids "$settings_dir"); do
         kill -KILL "$pid" 2>/dev/null || true
     done
     if ! wait_closed "$settings_dir"; then
@@ -162,24 +227,38 @@ stop() {
         close_window
         had_window=1
     fi
-    if ! is_running "$base_dir"; then
-        if [[ -n $had_window ]]; then
-            echo "vtnc stopped."
+    local scope had_shell="" scoped="" output="" killed=0
+    scope=$(scope_name)
+    if is_running "$base_dir"; then
+        had_shell=1
+        # Asked now: the scope goes away with the last program in it.
+        ! in_scope "$scope" || scoped=1
+        # A shell that hangs never answers, hence the time limit.
+        output=$(timeout -k 1 5 quickshell kill -p "$base_dir" 2>&1 9>&-) || killed=$?
+        ((killed)) || wait_closed "$base_dir" || true
+    fi
+    # Then everything it started, or what a shell that crashed left behind. This
+    # also ends a shell that didn't close.
+    local status=0
+    close_scope "$scope" || status=$?
+    if [[ -n $had_shell ]] && ! wait_closed "$base_dir"; then
+        if ((killed)); then
+            [[ -z $output ]] || printf '%s\n' "$output" >&2
+            echo "vtnc: couldn't close the shell." >&2
         else
-            echo "vtnc isn't running."
+            echo "vtnc: the shell didn't close." >&2
         fi
-        return
-    fi
-    if ! output=$(quickshell kill -p "$base_dir" 2>&1); then
-        printf '%s\n' "$output" >&2
-        echo "vtnc: couldn't close the shell." >&2
         exit 1
     fi
-    if ! wait_closed "$base_dir"; then
-        echo "vtnc: the shell didn't close." >&2
-        exit 1
+    ((status != 2)) || echo "vtnc: systemd didn't answer; programs started by the shell may still be running." >&2
+    ((status < 2)) || exit 1
+    [[ -z $had_shell || -n $scoped ]] ||
+        echo "vtnc: the shell wasn't in a systemd scope; programs it started may still be running." >&2
+    if [[ -n $had_window$had_shell ]] || ((status == 0)); then
+        echo "vtnc stopped."
+    else
+        echo "vtnc isn't running."
     fi
-    echo "vtnc stopped."
 }
 
 # open, close and toggle of the settings window, which doesn't need the shell.
