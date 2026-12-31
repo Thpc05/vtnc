@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import Quickshell
-import "Values.js" as Values
+import "common/Values.js" as Values
 import "common/Theme.js" as Theme
 
 // One option: name, control by type and explanation. It doesn't know whose it is.

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import "common/Theme.js" as Theme
+import "common"
 
 // The right side: path, title and the item's options, in sections side by side
 // when they fit. Rebuilt only when the item changes, never when a value changes.

@@ -1,7 +1,8 @@
 import QtQuick
 import Quickshell
-import "Values.js" as Values
+import "common/Values.js" as Values
 import "common/Theme.js" as Theme
+import "common"
 
 // The settings window: the tree of what exists in the description and the options
 // of the chosen item. It knows no widget: everything comes from the options.json

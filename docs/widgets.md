@@ -238,6 +238,100 @@ A copy of the launcher made before `open-app` still opens applications directly,
 so `vtnc stop` closes them: take its `open` function from the current
 `AppSearch.qml`.
 
+## Seeing and changing options from a widget
+
+A widget uses the same commands as the user: `vtnc get`, `set` and `reset`. Run
+them with a `Process`, with the command as a list (no shell, so no quoting), read
+the answer from stdout and check the exit code: 0 done, 1 refused (stderr says
+why), 2 wrong usage.
+
+This one shows the corners of the bar, and the wheel changes them:
+
+```qml
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// Turn the wheel over the number to change the corners of the bar.
+Text {
+    id: root
+
+    required property var options
+    required property color foreground
+
+    readonly property string vtnc: Quickshell.env("HOME") + "/.local/bin/vtnc"
+    property int corners: 0 // wanted, and shown
+    property int saved: 0 // the last one sent
+    property bool ready: false // whether "corners" was read
+
+    text: corners
+    color: foreground
+
+    // One command at a time, at most one every 150 ms. What changes meanwhile is
+    // sent afterwards, so the last value is never lost.
+    function save() {
+        if (!ready || change.running || pause.running || corners === saved)
+            return;
+        saved = corners;
+        change.exec([vtnc, "set", "island/bar", "radius", String(saved)]);
+        pause.start();
+    }
+
+    // "get" answers only the value.
+    Process {
+        id: read
+        command: [root.vtnc, "get", "island/bar", "radius"]
+        running: true
+        stdout: StdioCollector {
+            id: answer
+        }
+        onExited: code => {
+            if (code !== 0)
+                return;
+            root.corners = root.saved = Number(answer.text);
+            root.ready = true;
+        }
+    }
+
+    // The exit code is 0 if it was saved; if not, stderr says why.
+    Process {
+        id: change
+        stderr: StdioCollector {
+            id: problem
+        }
+        onExited: code => {
+            if (code === 0) {
+                root.save();
+                return;
+            }
+            // Refused: read the value again, so the number shown is the real one.
+            console.warn(problem.text.trim());
+            root.ready = false;
+            read.running = true;
+        }
+    }
+
+    Timer {
+        id: pause
+        interval: 150
+        onTriggered: root.save()
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        onWheel: wheel => {
+            if (!root.ready)
+                return;
+            root.corners = Math.max(0, root.corners + (wheel.angleDelta.y > 0 ? 1 : -1));
+            root.save();
+        }
+    }
+}
+```
+
+While something is dragged or scrolled, send at most one command every 150 ms, as
+above: each one starts a program.
+
 ## `options.json`
 
 It tells what can be configured. The settings window builds the page from it, and
@@ -353,8 +447,8 @@ What a picture doesn't tell:
 | `vtnc.json` | Right away. |
 | A widget's `.qml` or `.js` | Restart: `vtnc stop && vtnc start`. The running shell keeps the code it loaded. |
 | `options.json` | The next time the settings window opens; in `vtnc get`, `set` and `reset`, right away. |
-| `shell/settings/` | The next time the settings window opens: close it, if it is open, and open it again. `vtnc get`, `set` and `reset` always use the current files. |
-| `shell/common/` | Restart: `vtnc stop && vtnc start`, which also closes the settings window. |
+| `shell/settings/` | The next time the settings window opens: close it, if it is open, and open it again. |
+| `shell/common/` | Restart: `vtnc stop && vtnc start`, which also closes the settings window. `vtnc get`, `set` and `reset` use it right away. |
 | Added or removed a widget folder | Restart to be sure. |
 
 A running program may reload by itself when one of its files is saved, but don't
@@ -368,7 +462,8 @@ A widget must not:
   the island follow;
 - open, close or switch groups: emit `closeRequested`, nothing else;
 - write to vtnc's files (`vtnc.json`, `keybinds.json`, the repository,
-  `~/.config/hypr/vtnc/`) or run `hyprctl reload`.
+  `~/.config/hypr/vtnc/`) or run `hyprctl reload`. To change an option,
+  [use the commands](#seeing-and-changing-options-from-a-widget).
 
 **A widget is code.** It runs inside the shell with your user's permissions: it
 can read and write your files, run programs and use the network. Read a widget
@@ -399,10 +494,9 @@ with `vtnc preview settings --page ...`, also in a narrow window
 
 | Logic (don't touch to restyle) | |
 |---|---|
-| `Store.qml` | Reads and writes `vtnc.json`. |
-| `Values.js` | What a valid value is. |
-| `edit.qml` | `vtnc get`, `set` and `reset`, with no window. |
-| `Schema.qml` | Reads the `options.json` files. |
+| `../common/Store.qml` | Reads and writes `vtnc.json`. |
+| `../common/Values.js` | What a valid value is. |
+| `../common/Schema.qml` | Reads the `options.json` files. |
 | `KeybindStore.qml`, `Keybinds.js` | Keybinds and the file generated for Hyprland. |
 | `Inhibitor.qml` | Pauses Hyprland's keybinds during capture. |
 

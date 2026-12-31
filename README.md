@@ -38,6 +38,11 @@ Errors go to stderr, and the command exits with 1 (2 for wrong usage). Like the
 settings window, `set` and `reset` write the whole file again, so an alignment made
 by hand is lost.
 
+So that commands stay light, a small process without a window answers them. vtnc
+opens it when needed, and opens it again if it crashes or hangs. It stays open
+after `vtnc start` until `vtnc stop`; opened by a command with the shell closed,
+it closes by itself after a minute unused.
+
 ## Installing on Hyprland
 
 Requires Hyprland with a Lua configuration (tested on 0.57.2) and Quickshell. The

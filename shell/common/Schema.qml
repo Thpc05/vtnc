@@ -2,7 +2,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "Values.js" as Values
-import "common"
 
 // Reads the options.json files: what each island, group and widget lets you
 // configure. A missing or wrong file only leaves the item without options.
@@ -10,6 +9,7 @@ Scope {
     id: root
 
     property var widgets: ({}) // name -> options, already read
+    property var warnings: [] // the files that couldn't be read, for "vtnc get"
     required property string userDirectory // the user's widgets
 
     WidgetFiles {
@@ -32,7 +32,8 @@ Scope {
         try {
             return JSON.parse(text);
         } catch (error) {
-            console.warn("vtnc: invalid " + path + ": " + error.message);
+            warnings.push("vtnc: invalid " + path + ": " + error.message);
+            console.warn(warnings[warnings.length - 1]);
             return null;
         }
     }

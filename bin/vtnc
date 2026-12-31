@@ -3,10 +3,13 @@
 set -euo pipefail
 
 # Project folder, from the script itself (resolves symbolic links).
-root=$(dirname -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")")
-# The base and the settings window: two Quickshell configs.
+root=$(readlink -f -- "${BASH_SOURCE[0]}")
+root=${root%/*/*}
+# The base, the settings window and the API: three Quickshell configs.
 base_dir="$root/shell/vtnc"
 settings_dir="$root/shell/settings"
+# The API answers get, set and reset; only this script talks to it.
+api_dir="$root/shell/api"
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/vtnc"
 config_file="$config_dir/vtnc.json"
 # vtnc's widgets used to be named without "vtnc."; only these names change. With
@@ -41,7 +44,9 @@ preview doesn't need the shell running and only reads your files:
                     group/clock/1 (the second widget of the group)
   --size <WxH>      size of the settings window (default 960x620)
 
-get, set and reset don't need the shell running. An item is written island/<name>,
+get, set and reset don't need the shell running. A small process without a window
+answers them; vtnc opens it when needed, and it closes by itself after a minute
+unused, unless the shell was started. An item is written island/<name>,
 group/<name> or group/<name>/<widget>, the widget by its position, from 0, or by
 its name if the group has only one of it:
   vtnc set group/clock/vtnc.clock format HH:mm:ss
@@ -78,12 +83,20 @@ wait_closed() {
 }
 
 # One command that opens or closes at a time: two at once would open two.
+locked=""
 lock() {
+    [[ -z $locked ]] || return 0
     exec 9>"${XDG_RUNTIME_DIR:-/tmp}/vtnc.lock"
     flock -w 10 9 || {
         echo "vtnc: another command is still running." >&2
         exit 1
     }
+    locked=1
+}
+
+unlock() {
+    exec 9>&-
+    locked=""
 }
 
 create_description() {
@@ -206,6 +219,7 @@ start() {
     ((status != 3)) || exit 1
     launch "$base_dir" "the shell" "$scope"
     in_scope "$scope" || warn_no_scope
+    keep_api
     echo "vtnc started. To see the log: quickshell log -p \"$base_dir\""
 }
 
@@ -261,11 +275,14 @@ stop() {
         fi
         exit 1
     fi
+    # The API last.
+    local had_api=""
+    ! close_api || had_api=1
     ((status != 2)) || echo "vtnc: systemd didn't answer; programs started by the shell may still be running." >&2
     ((status < 2)) || exit 1
     [[ -z $had_shell || -n $scoped ]] ||
         echo "vtnc: the shell wasn't in a systemd scope; programs it started may still be running." >&2
-    if [[ -n $had_window$had_shell ]] || ((status == 0)); then
+    if [[ -n $had_window$had_shell$had_api ]] || ((status == 0)); then
         echo "vtnc stopped."
     else
         echo "vtnc isn't running."
@@ -337,48 +354,302 @@ log_messages() {
         keep && NF' <<<"$1"
 }
 
-# The names of the connected monitors, as Hyprland writes them; none if unknown.
+# The names of the connected monitors, as Hyprland writes them, in "monitors";
+# none if unknown.
 connected_monitors() {
     local file state
+    monitors=""
     for file in /sys/class/drm/card*-*/status; do
         state=""
         read -r state 2>/dev/null <"$file" || true
         [[ $state == connected ]] || continue
         file=${file%/status}
         file=${file##*/}
-        echo "${file#card*-}"
+        monitors+="${file#card*-} "
     done
 }
 
-# Runs one request on the vtnc.json $1, in a separate Quickshell with no screen
-# that follows the rules of the settings window. It leaves the answer in
-# "$work/answer"; a refused or failed request ends the command.
-ask() {
-    local file=$1 verb=$2 status=0
-    shift 2
-    rm -f -- "$work/answer" "$work/note"
-    env -u DISPLAY -u WAYLAND_DISPLAY -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen \
-        VTNC_EDIT_VERB="$verb" VTNC_EDIT_COUNT=$# VTNC_EDIT_ITEM="${1-}" VTNC_EDIT_KEY="${2-}" \
-        VTNC_EDIT_VALUE="${3-}" VTNC_EDIT_FILE="$file" VTNC_EDIT_NAME="$config_file" \
-        VTNC_EDIT_WIDGETS="$config_dir/widgets" VTNC_EDIT_MONITORS="$(connected_monitors)" \
-        VTNC_EDIT_ANSWER="$work/answer" VTNC_EDIT_NOTE="$work/note" \
-        timeout -k 1 10 quickshell -p "$settings_dir/edit.qml" --no-color >"$work/log" 2>&1 9>&- &
-    child=$!
-    wait "$child" || status=$?
-    child=""
+# The API's socket, scope and code stamp are named after this folder: another copy
+# of the project has another API. A request says which files it is about.
+api_setup() {
+    local LC_ALL=C path=$api_dir sum=0 byte i
+    for ((i = 0; i < ${#path}; i++)); do
+        printf -v byte '%d' "'${path:i:1}"
+        sum=$(((sum * 31 + (byte & 255)) & 0xffffffff))
+    done
+    runtime=${XDG_RUNTIME_DIR:-/run/user/$UID}
+    if [[ ! -d $runtime || ! -w $runtime ]]; then
+        echo "vtnc: there is no runtime folder (XDG_RUNTIME_DIR)." >&2
+        return 1
+    fi
+    api_scope=vtnc-api-$sum.scope
+    api_stamp=$runtime/vtnc-api-$sum.stamp
+    api_socket=$runtime/vtnc-api-$sum.sock
+    # A socket's path has room for 107 bytes ("quickshell ipc" needs even more).
+    if ((${#api_socket} > 107)); then
+        echo "vtnc: the path of the runtime folder is too long: $runtime" >&2
+        return 1
+    fi
+    use_socket=""
+    ! command -v varlinkctl >/dev/null 2>&1 || use_socket=1
+}
 
-    [[ ! -s $work/answer ]] || ((status != 0)) || return 0
-    if [[ -s $work/answer ]] && ((status == 1)); then
-        printf 'vtnc: %s\n' "$(<"$work/answer")" >&2
+# Sends the request $1 to the API and leaves the reply in "reply". Fails if the
+# API isn't there or doesn't answer in 2 seconds.
+api_talk() {
+    if [[ -n $use_socket ]]; then
+        [[ -S $api_socket ]] || return 1
+        # LC_ALL=C: the errors are recognized by their English text.
+        reply=$(LC_ALL=C varlinkctl call --timeout=2 --json=short "unix:$api_socket" vtnc.Edit.Call "$1" 2>&1) &&
+            return 0
+        # An older varlinkctl, without "--timeout", or a character it doesn't take
+        # (such as U+FFFF): "quickshell ipc" instead. Anything else: no API.
+        [[ $reply == *"unrecognized option"* || $reply == *"parse parameters"* ]] || return 1
+        use_socket=""
+    fi
+    reply=$(timeout -k 1 2 quickshell ipc --any-display -p "$api_dir" call api call "$1" 2>/dev/null) &&
+        [[ $reply == *'"code":'* ]]
+}
+
+# Whether $1 changed after the API was opened.
+changed() {
+    [[ $1 -nt $api_stamp ]] || return 1
+    # A date in the future doesn't count, or every command would open the API again.
+    echo >"$api_stamp.now"
+    [[ ! $1 -nt $api_stamp.now ]]
+}
+
+# Whether folder $1 or anything in it changed, $2 folders deep. Also sees a file
+# created or removed, by the date of its folder.
+tree_changed() {
+    local entry
+    ! changed "$1" || return 0
+    for entry in "$1"/*; do
+        if [[ -d $entry ]]; then
+            if (($2 > 0)) && tree_changed "$entry" $(($2 - 1)); then
+                return 0
+            fi
+        elif changed "$entry"; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Whether the code the API may have loaded changed.
+api_outdated() {
+    local folder
+    for folder in "$api_dir" "$root/shell/common" "$base_dir/core" "$base_dir/widgets" "$widgets_dir"; do
+        ! tree_changed "$folder" 4 || return 0
+    done
+    return 1
+}
+
+# One "list" of every Quickshell, whatever its display (the API has none): the
+# pids of this folder's API in "api_pids", and "shell_on" if its shell runs. The
+# whole path is compared, so another copy of the project is never taken for it.
+find_running() {
+    local line api base of_api=""
+    quote "$api_dir/shell.qml"
+    api="\"config_path\": $quoted,"
+    quote "$base_dir/shell.qml"
+    base="\"config_path\": $quoted,"
+    api_pids=""
+    shell_on=""
+    while IFS= read -r line; do
+        case $line in
+            *"$api") of_api=1 ;;
+            *'"config_path":'*)
+                of_api=""
+                [[ $line != *"$base" ]] || shell_on=1
+                ;;
+            *'"pid":'*) [[ -z $of_api ]] || api_pids+="${line//[!0-9]/} " ;;
+        esac
+    done < <(quickshell list --all --json 2>/dev/null)
+}
+
+# Ends the API found by "find_running" and waits until it is gone, so it can't
+# remove the socket of the next one. Returns 1 if there was none. By force: it may
+# hang, and it has nothing left to save, as it writes the file before answering.
+end_api() {
+    local pid alive
+    [[ -n $api_pids ]] || return 1
+    for pid in $api_pids; do
+        kill -KILL "$pid" 2>/dev/null || true
+    done
+    for _ in {1..200}; do
+        alive=""
+        for pid in $api_pids; do
+            ! kill -0 "$pid" 2>/dev/null || alive=1
+        done
+        [[ -n $alive ]] || return 0
+        sleep 0.01
+    done
+    echo "vtnc: couldn't close the process that answers get, set and reset (pid ${api_pids% })." >&2
+    exit 1
+}
+
+# Closes every file the caller had open, but the standard ones: the API stays, and
+# would keep them, a lock among them, for as long as it runs.
+close_files() {
+    local file number
+    for file in /proc/$BASHPID/fd/*; do
+        number=${file##*/}
+        ((number <= 2)) || exec {number}>&- || true
+    done
+}
+
+# Opens the API, with no screen and in a scope of its own, apart from the shell's.
+# The QML messages, if any, are left in "launch_output".
+launch_api() {
+    find_running
+    # Without an API its scope is gone too: it goes with its last program.
+    ! end_api || close_scope "$api_scope" || true
+    rm -f -- "$api_socket"
+    # Before opening: what changes from now on is newer than this.
+    echo >"$api_stamp"
+    # "close_files" and the capture keep it from holding the lock, the files or the
+    # output of this command. "MALLOC_CONF" halves its memory. The rule silences a
+    # warning logged on every request, when "varlinkctl" hangs up.
+    launch_output=$(cd / && close_files && env -u DISPLAY -u WAYLAND_DISPLAY -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen \
+        XDG_RUNTIME_DIR="$runtime" VTNC_API_SOCKET="$api_socket" VTNC_API_KEEP="$shell_on" MALLOC_CONF=narenas:1 \
+        timeout -k 1 10 "$root/shell/common/open-app" --unit "$api_scope" \
+        quickshell -p "$api_dir" --no-duplicate --daemonize --no-color \
+        --log-rules quickshell.io.socket.warning=false 2>&1 </dev/null) || true
+}
+
+# Sends the request $1 and leaves the reply in "reply", opening the API, or opening
+# it again, as needed. $2 is the verb, for the error message.
+api_request() {
+    if ! api_outdated && api_talk "$1"; then
+        return
+    fi
+    local mine=""
+    if [[ -z $locked ]]; then
+        lock
+        mine=1
+    fi
+    # Another command may have opened it while this one waited for the lock.
+    if api_outdated; then
+        api_talk '{"verb":"quit"}' || true
+    elif api_talk "$1"; then
+        [[ -z $mine ]] || unlock
+        return
+    fi
+    launch_api
+    local deadline=$((SECONDS + 11))
+    until api_talk "$1"; do
+        # Gone: the QML didn't load.
+        find_running
+        if ((SECONDS >= deadline)) || [[ -z $api_pids ]]; then
+            local messages
+            messages=$(log_messages "$launch_output")
+            printf '%s\n' "${messages:-$launch_output}" >&2
+            ((SECONDS < deadline)) || echo "vtnc: no answer in 10 seconds." >&2
+            end_api || true
+            echo "vtnc: couldn't $2: see the messages above." >&2
+            exit 1
+        fi
+        sleep 0.02
+    done
+    [[ -z $mine ]] || unlock
+}
+
+# Asks the API to stay open while the shell is; a failure only warns.
+keep_api() {
+    local widgets_dir
+    absolute "$config_dir/widgets"
+    widgets_dir=$absolute_path
+    (
+        api_setup || exit 1
+        api_request '{"verb":"keep"}' "open the process that answers get, set and reset"
+    ) || echo "vtnc: the shell started all the same." >&2
+}
+
+# Closes the API. Returns 1 if it wasn't running, also when there is no usable
+# runtime folder, where it can't be.
+close_api() {
+    api_setup 2>/dev/null || return 1
+    find_running
+    local status=1
+    if [[ -n $api_pids ]]; then
+        api_talk '{"verb":"quit"}' || true
+        end_api || true
+        close_scope "$api_scope" || true
+        status=0
+    fi
+    rm -f -- "$api_stamp" "$api_stamp.now" "$api_socket"
+    return "$status"
+}
+
+# $1 as an absolute path, in "absolute_path": the API runs in another folder.
+absolute() {
+    absolute_path=$1
+    [[ $1 == /* ]] || absolute_path=$PWD/$1
+}
+
+# $1 as a JSON string, in "quoted".
+quote() {
+    local text=${1//\\/\\\\} code char escape
+    text=${text//\"/\\\"}
+    if [[ $text == *[[:cntrl:]]* ]]; then
+        for code in {1..31} 127; do
+            printf -v escape '%03o' "$code"
+            printf -v char '%b' "\\0$escape"
+            printf -v escape '\\u%04x' "$code"
+            text=${text//"$char"/"$escape"}
+        done
+    fi
+    quoted=\"$text\"
+}
+
+# Whether $1 is UTF-8 text.
+is_utf8() {
+    local LC_ALL=C
+    [[ $1 == *[$'\x80'-$'\xff']* ]] || return 0
+    local tail=$'[\x80-\xbf]'
+    local pattern=$'^([\x01-\x7f]|[\xc2-\xdf]'$tail$'|\xe0[\xa0-\xbf]'$tail$'|[\xe1-\xec\xee\xef]'$tail$tail
+    pattern+=$'|\xed[\x80-\x9f]'$tail$'|\xf0[\x90-\xbf]'$tail$tail$'|[\xf1-\xf3]'$tail$tail$tail
+    pattern+=$'|\xf4[\x80-\x8f]'$tail$tail')*$'
+    [[ $1 =~ $pattern ]]
+}
+
+# Prints what the API encoded.
+decode() {
+    printf '%b' "${1//%/\\x}"
+}
+
+# Runs one request on the vtnc.json $1; $2 is "true" if it was already prepared.
+# Leaves "code", "out" and "err"; a refused or failed request ends the command.
+ask() {
+    local file=$1 prepared=$2 verb=$3 arguments="" argument request
+    shift 3
+    for argument in "$@"; do
+        quote "$argument"
+        arguments+=,$quoted
+    done
+    request="{\"verb\":\"$verb\",\"args\":[${arguments#,}],\"prepared\":$prepared"
+    absolute "$file"
+    quote "$absolute_path"
+    request+=",\"file\":$quoted"
+    quote "$config_file"
+    request+=",\"name\":$quoted"
+    quote "$widgets_dir"
+    request+=",\"widgets\":$quoted"
+    quote "$monitors"
+    request+=",\"monitors\":$quoted}"
+    api_request "$request" "$verb"
+    local pattern='"code":([0-9]+)'
+    [[ $reply =~ $pattern ]] && code=${BASH_REMATCH[1]} || code=""
+    pattern='"out":"([^"]*)"'
+    [[ $reply =~ $pattern ]] && out=${BASH_REMATCH[1]} || out=""
+    pattern='"err":"([^"]*)"'
+    [[ $reply =~ $pattern ]] && err=${BASH_REMATCH[1]} || err=""
+    if [[ $code != 0 && $code != 4 ]]; then
+        decode "$err" >&2
+        [[ -n $err ]] || printf '%s\nvtnc: couldn'\''t %s: see the messages above.\n' "$reply" "$verb" >&2
         exit 1
     fi
-    local output messages
-    output=$(<"$work/log")
-    messages=$(log_messages "$output")
-    printf '%s\n' "${messages:-$output}" >&2
-    ((status != 124 && status != 137)) || echo "vtnc: no answer in 10 seconds." >&2
-    echo "vtnc: couldn't $verb: see the messages above." >&2
-    exit 1
 }
 
 # get, set and reset.
@@ -391,6 +662,33 @@ edit() {
         exit 2
     fi
     need_quickshell
+    local argument
+    for argument in "$@"; do
+        is_utf8 "$argument" || {
+            echo "vtnc: an argument isn't UTF-8 text." >&2
+            exit 1
+        }
+    done
+    local widgets_dir monitors=""
+    absolute "$config_dir/widgets"
+    widgets_dir=$absolute_path
+    [[ $verb != set ]] || connected_monitors
+    api_setup || exit 1
+
+    ask "$config_file" false "$verb" "$@"
+    if [[ $code == 4 ]]; then
+        prepare "$verb" "$@"
+    fi
+    # What an options.json or the value itself asks to be said, then the answer.
+    [[ -z $err ]] || decode "$err" >&2
+    decode "$out"
+}
+
+# A request on a vtnc.json that is missing or has old names: the file is created
+# or converted here. "get" only reads a copy, so nothing is written.
+prepare() {
+    local verb=$1
+    shift
     work_folder
     [[ $verb == get ]] || lock
 
@@ -404,28 +702,22 @@ edit() {
     fi
 
     if [[ $verb == get ]]; then
-        # Only the copy is read, so nothing is written.
-        ask "$copy" "$verb" "$@"
-    else
-        # A file to create or to convert: the request is tried on the copy first,
-        # so a refused one changes nothing.
-        if [[ $source != "$config_file" ]] || ! cmp -s -- "$source" "$copy"; then
-            ask "$copy" "$verb" "$@"
-            # What these say must not mix with the answer.
-            create_description >&2
-            convert_names >&2
-            if ! sed -zE "$rename_old" -- "$config_file" | cmp -s - "$config_file"; then
-                echo "vtnc: couldn't save $config_file." >&2
-                exit 1
-            fi
-        fi
-        ask "$config_file" "$verb" "$@"
+        ask "$copy" true "$verb" "$@"
+        return
     fi
-
-    # An options.json that can't be read leaves a piece without options.
-    sed -n 's/^.*\(vtnc: invalid .*\)$/\1/p' "$work/log" >&2
-    [[ ! -s $work/note ]] || printf 'vtnc: %s\n' "$(<"$work/note")" >&2
-    cat -- "$work/answer"
+    # A file to create or to convert: the request is tried on the copy first, so
+    # a refused one changes nothing.
+    if [[ $source != "$config_file" ]] || ! cmp -s -- "$source" "$copy"; then
+        ask "$copy" true "$verb" "$@"
+        # What these say must not mix with the answer.
+        create_description >&2
+        convert_names >&2
+        if ! sed -zE "$rename_old" -- "$config_file" | cmp -s - "$config_file"; then
+            echo "vtnc: couldn't save $config_file." >&2
+            exit 1
+        fi
+    fi
+    ask "$config_file" true "$verb" "$@"
 }
 
 # Draws a widget or the settings window into a PNG, in a separate Quickshell with

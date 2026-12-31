@@ -16,9 +16,13 @@ usuário são em português.
   Os do usuário ficam em `~/.config/vtnc/widgets/`; um com o nome de um nosso é ignorado.
 - `shell/settings/`: a janela de settings, outro programa do Quickshell, com `shell.qml` e
   `preview.qml` próprios. Monta as opções a partir dos `options.json` de `core/` e de cada
-  widget, sem conhecer nenhum pelo nome. O `edit.qml` faz o `vtnc get`, `set` e `reset` sem
-  janela, com as mesmas regras (`Schema`, `Store` e `Values`).
-- `shell/common/`: o que a base e os settings usam. `Theme.js` (cores, fontes, cantos e
+  widget, sem conhecer nenhum pelo nome.
+- `shell/api/`: a API, outro programa do Quickshell, sem janela, que faz o `vtnc get`, `set` e
+  `reset` com as mesmas regras dos settings. Só a CLI fala com ela: abre quando precisa, recupera
+  e, com o código alterado, abre de novo. O `start` a mantém aberta, o `stop` a fecha e, sem
+  isso, ela fecha após 1 minuto sem uso.
+- `shell/common/`: o que a base, os settings e a API usam. `Schema`, `Store` e `Values` (as
+  regras das opções e do `vtnc.json`), `Theme.js` (cores, fontes, cantos e
   espaços), onde fica o arquivo de um widget, o fim da prévia (salvar a imagem) e o `open-app`,
   que põe um programa em um scope próprio do systemd: a CLI abre a base por ele, e o launcher os
   aplicativos, para o `vtnc stop` não os fechar. Cada

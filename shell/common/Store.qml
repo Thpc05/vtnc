@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "Values.js" as Values
 
-// The vtnc.json as the window sees it: reads, follows outside edits and writes.
+// The vtnc.json as the window and the API see it: reads, follows outside edits and writes.
 // Only changes the requested key, always on top of the file's current content.
 Scope {
     id: root

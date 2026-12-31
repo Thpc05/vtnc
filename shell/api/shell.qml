@@ -1,50 +1,42 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "Values.js" as Values
+import "common"
+import "common/Values.js" as Values
 
-// "vtnc get", "set" and "reset": answers one request and quits, with no window.
-// The rules are those of the settings window (Schema, Store and Values). It is run
-// with no screen; bin/vtnc passes the request in the environment and prints what
-// is written here. Exit code: 0 answered, 1 refused, anything else is a failure.
+// The vtnc API: answers "vtnc get", "set" and "reset", one request at a time,
+// with no window. The rules are those of the settings window (Schema, Store and
+// Values). It is run with no screen, and only bin/vtnc talks to it: by a Varlink
+// socket or, without "varlinkctl", by "quickshell ipc". It quits when unused,
+// unless asked to stay.
 ShellRoot {
     id: root
 
-    readonly property string verb: env("VERB")
-    readonly property int count: Number(env("COUNT")) // arguments after the verb
-    readonly property string item: env("ITEM")
-    readonly property string key: env("KEY")
-    readonly property string text: env("VALUE")
-    readonly property string fileName: env("NAME") // the vtnc.json, for messages
+    // "vtnc start" asks it to stay; otherwise it quits after a minute unused.
+    property bool kept: Quickshell.env("VTNC_API_KEEP") === "1"
+    // VTNC_API_IDLE is for tests: a shorter time, in ms.
+    readonly property int idleTime: Number(Quickshell.env("VTNC_API_IDLE")) || 60000 // ms
 
-    function env(name) {
-        return Quickshell.env("VTNC_EDIT_" + name) ?? "";
+    // The request being answered; the files are read again for each one.
+    property string verb: ""
+    property int count: 0 // arguments after the verb
+    property string item: ""
+    property string key: ""
+    property string text: ""
+    property string fileName: "" // the vtnc.json, for messages
+    property var monitors: [] // the connected ones
+    property string note: "" // what to say besides the answer
+    property Store store: null
+    property Schema schema: null
+
+    Component {
+        id: storeType
+        Store {}
     }
 
-    Store {
-        id: store
-        path: root.env("FILE") // "get" gets a copy
-    }
-
-    Schema {
-        id: schema
-        userDirectory: root.env("WIDGETS")
-    }
-
-    // The answer; for a refusal, why.
-    FileView {
-        id: answer
-        path: root.env("ANSWER")
-        blockWrites: true
-        printErrors: false
-    }
-
-    // What to say besides the answer.
-    FileView {
-        id: note
-        path: root.env("NOTE")
-        blockWrites: true
-        printErrors: false
+    Component {
+        id: schemaType
+        Schema {}
     }
 
     function refuse(message) {
@@ -229,7 +221,7 @@ ShellRoot {
 
         if (verb === "get") {
             if (current.invalid)
-                note.setText("\"" + key + "\" in " + fileName + " is invalid; showing the default.\n");
+                note = "\"" + key + "\" in " + fileName + " is invalid; showing the default.";
             return Values.format(current.used);
         }
         if (verb === "reset") {
@@ -255,29 +247,116 @@ ShellRoot {
 
     // Any name is taken, as a screen may be off; one not connected is pointed out.
     function warnMonitor(monitor) {
-        const connected = env("MONITORS").split("\n").filter(part => part !== "");
-        if (monitor !== "" && connected.length > 0 && !connected.includes(monitor))
-            note.setText("\"" + monitor + "\" isn't a connected monitor. Connected: " + connected.join(", ") + ".\n");
+        if (monitor !== "" && monitors.length > 0 && !monitors.includes(monitor))
+            note = "\"" + monitor + "\" isn't a connected monitor. Connected: " + monitors.join(", ") + ".";
     }
 
-    // Not in Component.onCompleted: quitting from there is ignored.
-    Timer {
-        running: true
-        interval: 0
-        onTriggered: {
-            let code = 0;
-            try {
-                answer.setText(root.run() + "\n");
-            } catch (error) {
-                if (error.refusal === undefined) {
-                    console.error("vtnc: " + error + "\n" + error.stack);
-                    code = 3;
-                } else {
-                    answer.setText(error.refusal + "\n");
-                    code = 1;
-                }
-            }
-            Qt.exit(code);
+    FileView {
+        id: probe
+        blockAllReads: true
+        printErrors: false
+    }
+
+    // Whether the file must be created or converted first, which bin/vtnc does.
+    function needsPreparing(path) {
+        probe.path = path;
+        probe.reload();
+        const content = probe.text();
+        return content === "" || /"type"\s*:\s*"(clock|workspaces|launcher|osd|battery|network|sound|bluetooth)"/.test(content);
+    }
+
+    // What goes to stdout ("out") and stderr ("err"), and the code: 0 answered,
+    // 1 refused, 3 failed, 4 the file needs preparing.
+    function answer(request) {
+        if (!request.prepared && needsPreparing(request.file))
+            return { code: 4, out: "", err: "" };
+        verb = request.verb;
+        count = request.args.length;
+        item = request.args[0] ?? "";
+        key = request.args[1] ?? "";
+        text = request.args[2] ?? "";
+        fileName = request.name;
+        monitors = request.monitors.split(" ").filter(part => part !== "");
+        note = "";
+        try {
+            store = storeType.createObject(root, { path: request.file });
+            schema = schemaType.createObject(root, { userDirectory: request.widgets });
+            const out = run() + "\n";
+            const messages = schema.warnings.concat(note === "" ? [] : ["vtnc: " + note]);
+            return { code: 0, out: out, err: messages.map(line => line + "\n").join("") };
+        } catch (error) {
+            if (error.refusal !== undefined)
+                return { code: 1, out: "", err: "vtnc: " + error.refusal.replace(/\n+$/, "") + "\n" };
+            console.error("vtnc: " + error + "\n" + error.stack);
+            return { code: 3, out: "", err: "vtnc: " + error + "\nvtnc: couldn't " + verb + ": see the messages above.\n" };
+        } finally {
+            store?.destroy();
+            schema?.destroy();
+            store = null;
+            schema = null;
         }
     }
+
+    // Percent-encoded, so bin/vtnc can read it without a JSON parser.
+    function encode(value) {
+        // A lone half of a pair can't be encoded: it is left out.
+        return encodeURIComponent(value.replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g, part => part.length === 2 ? part : ""));
+    }
+
+    // A request, as an object, to a reply. "keep": stay open; "quit": leave.
+    function serve(request) {
+        quiet.restart();
+        let reply = { code: 0, out: "", err: "" };
+        if (request.verb === "keep") {
+            kept = true;
+        } else if (request.verb === "quit") {
+            leave.start();
+        } else {
+            reply = answer(request);
+        }
+        return { code: reply.code, out: encode(reply.out), err: encode(reply.err) };
+    }
+
+    // Replies first, quits afterwards.
+    Timer {
+        id: leave
+        interval: 0
+        onTriggered: Qt.quit()
+    }
+
+    Timer {
+        id: quiet
+        interval: root.idleTime
+        running: true
+        onTriggered: {
+            if (!root.kept)
+                Qt.quit();
+        }
+    }
+
+    // Varlink: each message is JSON ended by a NUL.
+    SocketServer {
+        active: path !== ""
+        path: Quickshell.env("VTNC_API_SOCKET") ?? ""
+        handler: Socket {
+            id: peer
+            parser: SplitParser {
+                splitMarker: "\0"
+                onRead: message => {
+                    peer.write(JSON.stringify({ parameters: root.serve(JSON.parse(message).parameters) }) + "\0");
+                    peer.flush();
+                }
+            }
+        }
+    }
+
+    IpcHandler {
+        target: "api"
+        function call(request: string): string {
+            return JSON.stringify(root.serve(JSON.parse(request)));
+        }
+    }
+
+    // The code is checked by bin/vtnc, which opens the API again when it changes.
+    Component.onCompleted: Quickshell.watchFiles = false
 }
