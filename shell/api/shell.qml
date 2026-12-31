@@ -4,11 +4,11 @@ import Quickshell.Io
 import "common"
 import "common/Values.js" as Values
 
-// The vtnc API: answers "vtnc get", "set" and "reset", one request at a time,
-// with no window. The rules are those of the settings window (Schema, Store and
-// Values). It is run with no screen, and only bin/vtnc talks to it: by a Varlink
-// socket or, without "varlinkctl", by "quickshell ipc". It quits when unused,
-// unless asked to stay.
+// The vtnc API: answers "vtnc get", "set", "reset", "add" and "remove", one
+// request at a time, with no window. The rules are those of the settings window
+// (Schema, Store and Values; for keybinds, KeybindCommands). It is run with no
+// screen, and only bin/vtnc talks to it: by a Varlink socket or, without
+// "varlinkctl", by "quickshell ipc". It quits when unused, unless asked to stay.
 ShellRoot {
     id: root
 
@@ -29,6 +29,10 @@ ShellRoot {
     property bool restoring: false // "set --restore": putting back what was in the file
     property Store store: null
     property Schema schema: null
+
+    KeybindCommands {
+        id: keybinds
+    }
 
     Component {
         id: storeType
@@ -209,7 +213,9 @@ ShellRoot {
     function list() {
         const all = items();
         const width = Math.max(0, ...all.map(entry => entry.path.length));
-        return all.map(entry => entry.type === "" ? entry.path : entry.path.padEnd(width) + "  " + entry.type).join("\n");
+        all.push({ path: "keybind", type: "the keybinds: vtnc get keybind" });
+        const wide = Math.max(width, "keybind".length);
+        return all.map(entry => entry.type === "" ? entry.path : entry.path.padEnd(wide) + "  " + entry.type).join("\n");
     }
 
     function describe(target) {
@@ -287,26 +293,37 @@ ShellRoot {
     }
 
     // What goes to stdout ("out") and stderr ("err"), and the code: 0 answered,
-    // 1 refused, 3 failed, 4 the file needs preparing.
+    // 1 refused, 3 failed, 4 the file needs preparing, 5 ask again in a moment.
+    // Keybinds also say what Hyprland needs ("hypr").
     function answer(request) {
-        if (!request.prepared && needsPreparing(request.file))
+        const keybind = /^keybind(\/|$)/.test(request.args[0] ?? "");
+        if (!keybind && !request.prepared && needsPreparing(request.file))
             return { code: 4, out: "", err: "" };
         verb = request.verb;
         count = request.args.length;
         item = request.args[0] ?? "";
-        key = request.args[1] ?? "";
-        text = request.args[2] ?? "";
-        restoring = request.restore === true;
-        fileName = request.name;
-        monitors = request.monitors.split(" ").filter(part => part !== "");
-        note = "";
         try {
+            if (keybind) {
+                const result = keybinds.run(request);
+                const err = result.notes.map(line => "vtnc: " + line + "\n").join("");
+                if (result.failed !== "")
+                    return { code: 1, out: "", err: err + "vtnc: " + result.failed + "\n" };
+                return { code: 0, out: result.out + "\n", err: err, hypr: result.hypr };
+            }
+            key = request.args[1] ?? "";
+            text = request.args[2] ?? "";
+            restoring = request.restore === true;
+            fileName = request.name;
+            monitors = request.monitors.split(" ").filter(part => part !== "");
+            note = "";
             store = storeType.createObject(root, { path: request.file });
             schema = schemaType.createObject(root, { userDirectory: request.widgets });
             const out = run() + "\n";
             const messages = schema.warnings.concat(note === "" ? [] : ["vtnc: " + note]);
             return { code: 0, out: out, err: messages.map(line => line + "\n").join("") };
         } catch (error) {
+            if (error.wait)
+                return { code: 5, out: "", err: "" };
             if (error.refusal !== undefined)
                 return { code: 1, out: "", err: "vtnc: " + error.refusal.replace(/\n+$/, "") + "\n" };
             console.error("vtnc: " + error + "\n" + error.stack);
@@ -325,7 +342,8 @@ ShellRoot {
         return encodeURIComponent(value.replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g, part => part.length === 2 ? part : ""));
     }
 
-    // A request, as an object, to a reply. "keep": stay open; "quit": leave.
+    // A request, as an object, to a reply. "keep": stay open; "quit": leave;
+    // "ping": only answer.
     function serve(request) {
         quiet.restart();
         let reply = { code: 0, out: "", err: "" };
@@ -333,10 +351,10 @@ ShellRoot {
             kept = true;
         } else if (request.verb === "quit") {
             leave.start();
-        } else {
+        } else if (request.verb !== "ping") {
             reply = answer(request);
         }
-        return { code: reply.code, out: encode(reply.out), err: encode(reply.err) };
+        return { code: reply.code, out: encode(reply.out), err: encode(reply.err), hypr: reply.hypr ?? "" };
     }
 
     // Replies first, quits afterwards.

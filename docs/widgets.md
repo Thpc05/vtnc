@@ -332,6 +332,11 @@ Text {
 While something is dragged or scrolled, send at most one command every 150 ms, as
 above: each one starts a program.
 
+Keybinds answer to the same commands, written `keybind/<name>`, plus `add` and
+`remove` (see [the README](../README.md#keybinds-from-the-command-line)). Create
+or change one only when the user asks for it on your widget. For them, exit code 1
+also means saved but not applied to Hyprland: stderr says which.
+
 ## `options.json`
 
 It tells what can be configured. The settings window builds the page from it, and
@@ -448,7 +453,7 @@ What a picture doesn't tell:
 | A widget's `.qml` or `.js` | Restart: `vtnc stop && vtnc start`. The running shell keeps the code it loaded. |
 | `options.json` | The next time the settings window opens; in `vtnc get`, `set` and `reset`, right away. |
 | `shell/settings/` | The next time the settings window opens: close it, if it is open, and open it again. |
-| `shell/common/` | Restart: `vtnc stop && vtnc start`, which also closes the settings window. `vtnc get`, `set` and `reset` use it right away. |
+| `shell/common/` | Restart: `vtnc stop && vtnc start`, which also closes the settings window. `vtnc get`, `set`, `reset`, `add` and `remove` use it right away. |
 | Added or removed a widget folder | Restart to be sure. |
 
 A running program may reload by itself when one of its files is saved, but don't
@@ -498,7 +503,8 @@ with `vtnc preview settings --page ...`, also in a narrow window
 | `../common/Store.qml` | Reads `vtnc.json`. For the commands, also writes one option. |
 | `../common/Values.js` | What a valid value is. |
 | `../common/Schema.qml` | Reads the `options.json` files. |
-| `KeybindStore.qml`, `Keybinds.js` | Keybinds and the file generated for Hyprland. |
+| `../common/Keybinds.js`, `../common/KeybindFile.qml` | Keybind rules, their files and the one generated for Hyprland, for the window and the commands. |
+| `KeybindStore.qml` | What the window adds: Hyprland's keybinds, "Undo all", the reload. |
 | `Inhibitor.qml` | Pauses Hyprland's keybinds during capture. |
 
 Keep `objectName: "scene"` in `SettingsWindow.qml` (the preview uses it), the

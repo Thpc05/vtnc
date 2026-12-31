@@ -1,6 +1,6 @@
 import QtQuick
 import Quickshell
-import "Keybinds.js" as Keybinds
+import "common/Keybinds.js" as Keybinds
 import "common/Theme.js" as Theme
 
 // The key field: click and press the combination. While capturing, Hyprland's

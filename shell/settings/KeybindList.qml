@@ -1,5 +1,5 @@
 import QtQuick
-import "Keybinds.js" as Keybinds
+import "common/Keybinds.js" as Keybinds
 import "common/Theme.js" as Theme
 
 // Without a group, the summary: one card per group. With one, its keybinds.

@@ -42,6 +42,44 @@ uses `vtnc set --restore <item> <option> <value>`, which puts back a value the
 file had even if it is beyond what can be typed, such as a corner radius of 500
 written by hand.
 
+## Keybinds from the command line
+
+The same verbs see and change keybinds, written `keybind/<name>`:
+
+```sh
+vtnc get keybind                                  # all of them
+vtnc get keybind/SUPER+T                          # the options of one
+vtnc add keybind/SUPER+T app kitty                # create
+vtnc set keybind/SUPER+T key SUPER+Return
+vtnc set keybind/SUPER+Return action "vtnc toggle launcher"
+vtnc add keybind/SUPER+N command 'notify-send "hello  there"'
+vtnc set keybind/launcher key SUPER+space
+vtnc reset keybind/launcher key                   # back to the default key
+vtnc remove keybind/SUPER+Return
+```
+
+The name is `launcher`, `settings` or the key; if two of yours use the same key,
+or the key is only a number, use the position that `vtnc get keybind` shows, from
+0. A key that one of yours shares with a keybind of your Hyprland config names
+yours; name the other by its position. The order of the
+modifiers and upper or lower case don't matter, and a tap on a modifier is
+written alone, such as `SUPER_L`. The options are `key`, `action`,
+`description`, `repeat` and `locked`, and what each keybind lets you change is
+the same as in the settings window.
+
+An action is `app <name>` (the name of the `.desktop` file, or the name the
+launcher shows), `vtnc open|close|toggle <group>` or `command <command>`. The
+command is one argument, so quote it: it is kept exactly as typed.
+
+A change works right away in Hyprland. Without Hyprland running, it is saved and
+works when it opens. If it is saved but Hyprland doesn't get it (its
+`keybinds.lua` can't be written, or it doesn't reread it), the command says so and
+exits with 1. A key already in use is taken, with a warning; the key of the
+settings keybind is refused. For a keybind of your Hyprland config, resetting the
+description goes back to the one Hyprland has.
+
+## How commands are answered
+
 So that commands stay light, a small process without a window answers them. vtnc
 opens it when needed, and opens it again if it crashes or hangs. It stays open
 after `vtnc start` until `vtnc stop`; opened by a command with the shell closed,
@@ -86,7 +124,8 @@ and `vtnc stop` closes both, saving what was still waiting.
 the applications you opened with the launcher. It relies on your systemd user
 session; without it, vtnc still works and warns that some programs may stay open.
 
-Keybinds are in the settings window (`vtnc open settings`), under Keybinds. The
+Keybinds are in the settings window (`vtnc open settings`), under Keybinds, and
+in [the command line](#keybinds-from-the-command-line). The
 ones you add can be changed freely; of the launcher one only the key; the
 settings one is fixed. Those of your Hyprland config show there too, where you
 can describe them. The window generates `~/.config/hypr/vtnc/keybinds.lua`: after

@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import "Keybinds.js" as Keybinds
+import "common/Keybinds.js" as Keybinds
 import "common/Theme.js" as Theme
 
 // The keybinds page: the summary, a group's list or one keybind, under the warnings

@@ -8,7 +8,7 @@ root=${root%/*/*}
 # The base, the settings window and the API: three Quickshell configs.
 base_dir="$root/shell/vtnc"
 settings_dir="$root/shell/settings"
-# The API answers get, set and reset; only this script talks to it.
+# The API answers get, set, reset, add and remove; only this script talks to it.
 api_dir="$root/shell/api"
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/vtnc"
 config_file="$config_dir/vtnc.json"
@@ -29,15 +29,29 @@ Verbs:
   preview draw a widget or the settings window into a PNG, without showing it:
           vtnc preview <widget|settings> [file.png]
   get     show the items, the options of one, or the value of one option:
-          vtnc get [item] [option]
+          vtnc get [item] [option]; "vtnc get keybind" lists the keybinds
   set     change an option: vtnc set <item> <option> <value>
           with --restore, put back a value the file had, even one beyond what
           can be typed: vtnc set --restore <item> <option> <value>
   reset   put an option back to its default: vtnc reset <item> <option>
+  add     create a keybind: vtnc add keybind/<key> <action>
+  remove  remove a keybind you added: vtnc remove keybind/<name>
   help    show this help
 
 open, close and toggle also accept "settings", the settings window, with or
 without the shell running: vtnc toggle settings
+
+A keybind is keybind/<name>: launcher, settings or its key, such as
+keybind/SUPER+T; if two of yours use the same key, or the key is only a number,
+its position in "vtnc get keybind", from 0. A key that one of yours shares with
+your Hyprland config names yours. Its options: key, action, description, repeat and locked. An action is
+app <name>, vtnc open|close|toggle <group> or command <command>, with the whole
+command in one argument, kept exactly as typed:
+  vtnc add keybind/SUPER+T app kitty
+  vtnc set keybind/SUPER+T action "vtnc toggle launcher"
+  vtnc set keybind/SUPER+T action command 'notify-send "hello  there"'
+They exit with 1 if the change was saved but Hyprland didn't get it; the message
+says what to do.
 
 preview doesn't need the shell running and only reads your files:
   --options <json>  widget options, over those in vtnc.json:
@@ -46,11 +60,11 @@ preview doesn't need the shell running and only reads your files:
                     group/clock/1 (the second widget of the group)
   --size <WxH>      size of the settings window (default 960x620)
 
-get, set and reset don't need the shell running. A small process without a window
-answers them; vtnc opens it when needed, and it closes by itself after a minute
-unused, unless the shell was started. An item is written island/<name>,
-group/<name> or group/<name>/<widget>, the widget by its position, from 0, or by
-its name if the group has only one of it:
+get, set, reset, add and remove don't need the shell running. A small process
+without a window answers them; vtnc opens it when needed, and it closes by
+itself after a minute unused, unless the shell was started. An item is written
+island/<name>, group/<name> or group/<name>/<widget>, the widget by its
+position, from 0, or by its name if the group has only one of it:
   vtnc set group/clock/vtnc.clock format HH:mm:ss
 
 Your own widgets go in $XDG_CONFIG_HOME/vtnc/widgets/<name>/Widget.qml
@@ -704,33 +718,10 @@ ask() {
     quote "$monitors"
     request+=",\"monitors\":$quoted}"
     api_request "$request" "$verb"
-    local pattern='"code":([0-9]+)'
-    [[ $reply =~ $pattern ]] && code=${BASH_REMATCH[1]} || code=""
-    pattern='"out":"([^"]*)"'
-    [[ $reply =~ $pattern ]] && out=${BASH_REMATCH[1]} || out=""
-    pattern='"err":"([^"]*)"'
-    [[ $reply =~ $pattern ]] && err=${BASH_REMATCH[1]} || err=""
-    if [[ $code != 0 && $code != 4 ]]; then
-        decode "$err" >&2
-        [[ -n $err ]] || printf '%s\nvtnc: couldn'\''t %s: see the messages above.\n' "$reply" "$verb" >&2
-        exit 1
-    fi
+    read_reply "$verb"
 }
 
-# get, set and reset.
-edit() {
-    local verb=$1 restore=""
-    shift
-    if [[ $verb == set && ${1:-} == --restore ]]; then
-        restore=1
-        shift
-    fi
-    if { [[ $verb == get ]] && (($# > 2)); } || { [[ $verb == set ]] && (($# != 3)); } ||
-        { [[ $verb == reset ]] && (($# != 2)); }; then
-        usage >&2
-        exit 2
-    fi
-    need_quickshell
+check_utf8() {
     local argument
     for argument in "$@"; do
         is_utf8 "$argument" || {
@@ -738,6 +729,134 @@ edit() {
             exit 1
         }
     done
+}
+
+# Takes "code", "out" and "err" from "reply"; a refused or failed request ($1 is
+# the verb) ends the command.
+read_reply() {
+    local pattern='"code":([0-9]+)'
+    [[ $reply =~ $pattern ]] && code=${BASH_REMATCH[1]} || code=""
+    pattern='"out":"([^"]*)"'
+    [[ $reply =~ $pattern ]] && out=${BASH_REMATCH[1]} || out=""
+    pattern='"err":"([^"]*)"'
+    [[ $reply =~ $pattern ]] && err=${BASH_REMATCH[1]} || err=""
+    if [[ $code != 0 && $code != 4 && $code != 5 ]]; then
+        decode "$err" >&2
+        [[ -n $err ]] || printf '%s\nvtnc: couldn'\''t %s: see the messages above.\n' "$reply" "$1" >&2
+        exit 1
+    fi
+}
+
+# get, set, reset, add and remove of keybinds. Hyprland is asked and told here:
+# only this command knows the session it runs in.
+keybinds() {
+    local verb=$1
+    shift
+    case $verb in
+        get) (($# <= 2)) ;;
+        set) (($# == 3)) || { (($# > 3)) && [[ $2 == action ]]; } ;;
+        reset) (($# == 2)) ;;
+        add) (($# >= 2)) ;;
+        remove) (($# == 1)) ;;
+    esac || {
+        usage >&2
+        exit 2
+    }
+    need_quickshell
+    check_utf8 "$@"
+    local directory file widgets_dir
+    absolute "$config_dir"
+    directory=$absolute_path
+    widgets_dir=$directory/widgets # for "api_outdated"
+    file=$directory/keybinds.json
+    # Before anything: a refused change leaves no copy of the old format either.
+    if [[ $verb != get && -e $file && ! -w $file ]]; then
+        echo "vtnc: couldn't save $file: check its permissions." >&2
+        exit 1
+    fi
+    api_setup || exit 1
+    work_folder
+
+    # What Hyprland has bound; without an answer it is taken as closed. The API
+    # reads it and says if it can't.
+    local binds=""
+    if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] &&
+        timeout -k 1 2 hyprctl binds -j >"$work/binds.json" 2>/dev/null; then
+        binds=$work/binds.json
+    fi
+
+    local arguments="" argument request
+    for argument in "$@"; do
+        quote "$argument"
+        arguments+=,$quoted
+    done
+    request="{\"verb\":\"$verb\",\"args\":[${arguments#,}]"
+    quote "$directory"
+    request+=",\"directory\":$quoted"
+    quote "$directory/vtnc.json"
+    request+=",\"file\":$quoted"
+    quote "$binds"
+    request+=",\"binds\":$quoted"
+
+    local tries=0 waited=false
+    # A change is sent only once: a request repeated after an API that crashed or
+    # hung could add or remove twice. So first make sure the API answers.
+    [[ $verb == get ]] || api_request '{"verb":"ping"}' "$verb"
+    while :; do
+        if [[ $verb == get ]]; then
+            api_request "$request,\"waited\":$waited}" "$verb"
+        elif ! api_talk "$request,\"waited\":$waited}"; then
+            [[ -z $binds ]] || reload_hyprland || true
+            echo "vtnc: no answer: the change may or may not have been made. See: vtnc get keybind" >&2
+            exit 1
+        fi
+        read_reply "$verb"
+        # 5: nothing done, the installed apps are still being read.
+        [[ $code == 5 ]] || break
+        ((++tries < 60)) || waited=true
+        sleep 0.05
+    done
+
+    [[ -z $err ]] || decode "$err" >&2
+    local hypr="" pattern='"hypr":"([a-z]+)"'
+    [[ ! $reply =~ $pattern ]] || hypr=${BASH_REMATCH[1]}
+    if [[ -n $hypr && -z $binds ]]; then
+        echo "vtnc: Hyprland isn't running (or didn't answer): the change is saved and works when it opens." >&2
+    elif [[ $hypr == reload ]] && ! reload_hyprland; then
+        printf 'vtnc: ' >&2
+        decode "$out" >&2
+        echo "vtnc: saved in keybinds.json and keybinds.lua, but Hyprland didn't reread them; run: hyprctl reload" >&2
+        exit 1
+    elif [[ $verb == get && $1 == keybind && -z $binds ]]; then
+        echo "vtnc: Hyprland isn't running (or didn't answer): the keybinds of its config aren't listed." >&2
+    fi
+    decode "$out"
+}
+
+reload_hyprland() {
+    timeout -k 1 5 hyprctl reload config-only >/dev/null 2>&1
+}
+
+# get, set and reset of options.
+edit() {
+    local verb=$1 restore=""
+    shift
+    if [[ $verb == set && ${1:-} == --restore ]]; then
+        restore=1
+        shift
+    fi
+    # A keybind has nothing to restore.
+    if [[ ${1:-} == keybind || ${1:-} == keybind/* ]]; then
+        usage >&2
+        exit 2
+    fi
+    if { [[ $verb == get ]] && (($# > 2)); } || { [[ $verb == set ]] && (($# != 3)); } ||
+        { [[ $verb == reset ]] && (($# != 2)); }; then
+        usage >&2
+        exit 2
+    fi
+    need_quickshell
+    check_utf8 "$@"
     local widgets_dir monitors=""
     absolute "$config_dir/widgets"
     widgets_dir=$absolute_path
@@ -971,7 +1090,27 @@ case "${1:-}" in
         shift
         preview "$@"
         ;;
-    get | set | reset) edit "$@" ;;
+    get | set | reset)
+        if [[ ${2:-} == keybind || ${2:-} == keybind/* ]]; then
+            keybinds "$@"
+        else
+            edit "$@"
+        fi
+        ;;
+    # General verbs: islands, groups and widgets will take them too.
+    add | remove)
+        case ${2:-} in
+            keybind/*) keybinds "$@" ;;
+            island/* | group/*)
+                echo "vtnc: it can't $1 islands, groups or widgets yet." >&2
+                exit 1
+                ;;
+            *)
+                usage >&2
+                exit 2
+                ;;
+        esac
+        ;;
     help) usage ;;
     *)
         usage >&2

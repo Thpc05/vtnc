@@ -1,5 +1,5 @@
 import QtQuick
-import "Keybinds.js" as Keybinds
+import "common/Keybinds.js" as Keybinds
 import "common/Theme.js" as Theme
 
 // One keybind. What can be changed depends on its level: "free", everything;

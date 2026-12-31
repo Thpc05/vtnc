@@ -1,5 +1,5 @@
 import QtQuick
-import "Keybinds.js" as Keybinds
+import "common/Keybinds.js" as Keybinds
 import "common/Theme.js" as Theme
 
 // The action editor of a "free" keybind: its type and what the type needs.
