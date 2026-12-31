@@ -15,6 +15,7 @@ usuário são em português.
   morrerem com a base que fecha, com Ctrl+C ou com o terminal fechado. Entre fechar uma base e ter
   outra aberta, nada (nem uma mensagem que não se consegue escrever) pode encerrar o comando. O nome
   do scope vem sempre da pasta `shell/vtnc`, seja qual for a base.
+- `VERSION`: o número da versão, que o `vtnc version` mostra. Só muda no fechamento de uma versão.
 - `shell/vtnc/`: a base (islands, groups e widgets), um programa do Quickshell.
   `shell.qml` é a entrada; `preview.qml` desenha um widget.
 - `shell/vtnc/core/`: regras de island, group, morph e `manager`. Não conhece widgets.
@@ -42,8 +43,10 @@ usuário são em português.
   que põe um programa em um scope próprio do systemd: a CLI abre a base por ele, e o launcher os
   aplicativos, para o `vtnc stop` não os fechar. Cada
   programa o alcança pelo link `common`: o Quickshell não importa de fora da pasta do programa.
-- `docs/`: guia e exemplo para quem cria widgets, e o `bases.md` para quem cria uma base. Mude
-  junto quando mudar o que o group oferece a um widget ou o que o vtnc espera de uma base.
+- `README.md`: curto, para quem chega: apresenta, instala, atualiza e desfaz.
+- `docs/`: `commands.md`, com tudo que a CLI faz; guia e exemplo para quem cria widgets; e o
+  `bases.md` para quem cria uma base. Mude junto quando mudar um comando, o que o group oferece
+  a um widget ou o que o vtnc espera de uma base.
 - `config/`: desenho inicial das islands, os keybinds do próprio vtnc, com o nível de cada um, e
   os conjuntos prontos (`ready-keybinds.json`; o `needs` de um conjunto fica em uma linha só, que
   a CLI lê).

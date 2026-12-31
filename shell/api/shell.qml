@@ -186,10 +186,8 @@ ShellRoot {
         case "number": {
             const low = option.typeMin ?? option.min;
             const high = option.typeMax ?? option.max;
-            if (low !== undefined && high !== undefined)
-                return "must be a number from " + Values.limits(option);
-            return "must be a " + (option.integer ? "whole number" : "number")
-                + (low !== undefined ? ", at least " + low : high !== undefined ? ", at most " + high : "");
+            const range = low !== undefined && high !== undefined;
+            return "must be " + (range ? "a number from " : "") + Values.limits(option);
         }
         case "color":
             return "must be a color: #rgb, #rrggbb, #aarrggbb or a name such as red";

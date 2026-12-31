@@ -65,6 +65,7 @@ Verbs:
           or a ready-made set of them: vtnc add ready-keybinds/<name>
   remove  remove a keybind you added: vtnc remove keybind/<name>
           or what is left of a set: vtnc remove ready-keybinds/<name>
+  version show the installed version, and the commit in a git clone
   help    show this help
 
 The base is what draws the desktop. "vtnc" is ours; others go in
@@ -114,6 +115,8 @@ position, from 0, or by its name if the group has only one of it:
 
 Your own widgets go in $XDG_CONFIG_HOME/vtnc/widgets/<name>/Widget.qml
 (usually ~/.config/vtnc/widgets/). See docs/widgets.md.
+
+Every command is described in docs/commands.md.
 HELP
 }
 
@@ -122,6 +125,23 @@ need_quickshell() {
         echo "vtnc: Quickshell wasn't found." >&2
         exit 1
     }
+}
+
+# The number in VERSION and, when vtnc's folder is itself a git clone, the
+# commit. Only the number if there is no git or it refuses the folder.
+version() {
+    local number
+    local -a found=()
+    number=$(<"$root/VERSION")
+    # The top folder is asked too: inside someone else's repository, its commit
+    # says nothing about vtnc. These variables would point git somewhere else.
+    mapfile -t found < <(unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR
+        git -C "$root" rev-parse --show-toplevel --short HEAD 2>/dev/null)
+    if ((${#found[@]} == 2)) && [[ ${found[0]} == "$root" ]]; then
+        echo "vtnc $number (${found[1]})"
+    else
+        echo "vtnc $number"
+    fi
 }
 
 # The pids of the running Quickshells of folder $1.
@@ -1622,6 +1642,13 @@ case "${1:-}" in
     # Only "detach" runs these.
     __switch) switch_base "$2" ;;
     __start) start detached ;;
+    version)
+        if (($# > 1)); then
+            usage >&2
+            exit 2
+        fi
+        version
+        ;;
     help) usage ;;
     *)
         usage >&2

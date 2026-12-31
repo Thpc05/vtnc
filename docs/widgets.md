@@ -333,7 +333,7 @@ While something is dragged or scrolled, send at most one command every 150 ms, a
 above: each one starts a program.
 
 Keybinds answer to the same commands, written `keybind/<name>`, plus `add` and
-`remove` (see [the README](../README.md#keybinds-from-the-command-line)). Create
+`remove` (see [Commands](commands.md#keybinds-from-the-command-line)). Create
 or change one only when the user asks for it on your widget. For them, exit code 1
 also means saved but not applied to Hyprland: stderr says which.
 
@@ -408,7 +408,7 @@ changes the project for everything.
 
 ## Preview
 
-```sh
+```text
 vtnc preview <widget>   [file.png] [--options '{"showPercent":true}']
 vtnc preview settings   [file.png] [--page island/bar/appearance] [--size 480x620]
 ```

@@ -57,10 +57,15 @@ function valid(option, value) {
     return false;
 }
 
-// The limits of a number that the window lets the person type.
+// What a person can type in a number option, in words: "0 to 200, no decimals",
+// "a number, at least 1" or "a whole number".
 function limits(option) {
-    return (option.typeMin ?? option.min) + " to " + (option.typeMax ?? option.max)
-        + (option.integer ? ", no decimals" : "");
+    const low = option.typeMin ?? option.min;
+    const high = option.typeMax ?? option.max;
+    if (low !== undefined && high !== undefined)
+        return low + " to " + high + (option.integer ? ", no decimals" : "");
+    return (option.integer ? "a whole number" : "a number")
+        + (low !== undefined ? ", at least " + low : high !== undefined ? ", at most " + high : "");
 }
 
 // Takes "a.b" out of an object, with the objects that are left empty; something
