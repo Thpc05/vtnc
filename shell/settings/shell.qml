@@ -5,12 +5,12 @@ import Quickshell.Io
 // The settings window, a Quickshell config of its own: it doesn't need the base.
 // bin/vtnc opens it and asks it to close. An error in the window stops the whole
 // config from loading, and the command shows it.
-// Closing hides the window at once; the program ends after the last "vtnc set".
+// Closing hides the window at once; the program ends after its last "vtnc" command.
 ShellRoot {
     id: root
 
     property bool closing: false
-    property bool saved: true // false: a keybind change was refused
+    property bool saved: true // false: a typed keybind change couldn't be sent
     property bool asked: false // a command is closing it and takes the result
     property bool answered: false // the result was given: the program is ending
 

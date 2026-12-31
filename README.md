@@ -56,6 +56,7 @@ vtnc add keybind/SUPER+N command 'notify-send "hello  there"'
 vtnc set keybind/launcher key SUPER+space
 vtnc reset keybind/launcher key                   # back to the default key
 vtnc remove keybind/SUPER+Return
+vtnc set --restore keybind "$(cat saved.json)"    # put back a saved keybinds.json
 ```
 
 The name is `launcher`, `settings` or the key; if two of yours use the same key,
@@ -65,7 +66,12 @@ yours; name the other by its position. The order of the
 modifiers and upper or lower case don't matter, and a tap on a modifier is
 written alone, such as `SUPER_L`. The options are `key`, `action`,
 `description`, `repeat` and `locked`, and what each keybind lets you change is
-the same as in the settings window.
+the same as in the settings window. An app that runs in a terminal also has
+`terminal`, the terminal it opens in (`kitty` by default).
+
+`set --restore keybind` takes the whole content of a `keybinds.json` as one
+argument, checks it and writes it as it is. Linux limits an argument to 128 KB.
+A file in the old format (without `"version": 2`) is refused and left as it is.
 
 An action is `app <name>` (the name of the `.desktop` file, or the name the
 launcher shows), `vtnc open|close|toggle <group>` or `command <command>`. The
@@ -128,8 +134,10 @@ Keybinds are in the settings window (`vtnc open settings`), under Keybinds, and
 in [the command line](#keybinds-from-the-command-line). The
 ones you add can be changed freely; of the launcher one only the key; the
 settings one is fixed. Those of your Hyprland config show there too, where you
-can describe them. The window generates `~/.config/hypr/vtnc/keybinds.lua`: after
-copying the templates again, open the page and use "Apply now" to get yours back.
+can describe them. The window makes its changes with the commands above, and a
+new keybind is saved only once it has a key and an action. The commands generate
+`~/.config/hypr/vtnc/keybinds.lua`: after copying the templates again, open the
+page and use "Apply now" to get yours back.
 What you write in `~/.config/hypr/vtnc/custom/` wins over everything.
 
 ### How to undo

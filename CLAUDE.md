@@ -18,7 +18,9 @@ usuário são em português.
   `preview.qml` próprios. Monta as opções a partir dos `options.json` de `core/` e de cada
   widget, sem conhecer nenhum pelo nome. Lê o `vtnc.json`, mas não o escreve: o `Editor.qml`
   mostra cada mudança na hora e a manda, uma por vez, ao `vtnc set` ou `reset`. Os keybinds
-  (`KeybindStore.qml`) a janela grava direto.
+  também vão por comandos (`KeybindStore.qml`: `add`, `set`, `reset` e `remove`), e a página só
+  muda quando o arquivo muda; um atalho novo fica só na janela até ter tecla e ação. O
+  `Command.qml` roda os comandos das duas partes.
 - `shell/api/`: a API, outro programa do Quickshell, sem janela, que faz o `vtnc get`, `set`,
   `reset`, `add` e `remove` com as mesmas regras dos settings (os de atalho, em
   `KeybindCommands.qml`). O Hyprland é com a CLI, que sabe em qual sessão está: ela lê o que
@@ -28,7 +30,7 @@ usuário são em português.
   isso, ela fecha após 1 minuto sem uso.
 - `shell/common/`: o que a base, os settings e a API usam. `Schema`, `Store` e `Values` (as
   regras das opções e do `vtnc.json`; o `Store` grava só para a API), `Keybinds.js` e
-  `KeybindFile.qml` (as regras e os arquivos dos atalhos, para a janela e a API),
+  `KeybindFile.qml` (as regras e os arquivos dos atalhos, para a janela e a API; só a API grava),
   `Theme.js` (cores, fontes, cantos e espaços), onde fica o arquivo de um widget, o fim da prévia (salvar a imagem) e o `open-app`,
   que põe um programa em um scope próprio do systemd: a CLI abre a base por ele, e o launcher os
   aplicativos, para o `vtnc stop` não os fechar. Cada

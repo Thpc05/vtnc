@@ -40,7 +40,7 @@ Column {
 
             page: root.page
             width: root.width
-            onClicked: root.page.picked(["keybinds", group.id])
+            onClicked: root.page.open(["keybinds", group.id])
 
             Text {
                 width: parent.width
@@ -96,7 +96,7 @@ Column {
 
             page: root.page
             width: root.width
-            onClicked: root.page.picked(["bind", bind.id])
+            onClicked: root.page.open(["bind", bind.id])
 
             Item {
                 width: parent.width

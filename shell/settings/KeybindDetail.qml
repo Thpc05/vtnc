@@ -21,41 +21,53 @@ Column {
     property var proposal: null // captured key awaiting confirmation
     property string refused: "" // why the captured key can't be used
     // Typed text not yet saved: { id, seen, changes }. "seen" is from when the typing started.
-    property var draft: null
-    // The type chosen on screen; only goes into the file along with the action.
-    property string chosen: ""
+    property var waiting: null
+    readonly property bool isDraft: entryId === "draft" // the new keybind
+    // What was chosen of the action and isn't in the file: it only takes it complete.
+    property var chosen: ({})
+    readonly property string actionText: JSON.stringify(entry?.action ?? null)
     // Only from "entryText" and "chosen": a passing type would rebuild the field in use.
-    readonly property string type: chosen !== "" ? chosen
-        : (entryText !== "" ? JSON.parse(entryText)?.action?.type : undefined) ?? "app"
+    readonly property string type: chosen.type
+        ?? (entryText !== "" ? JSON.parse(entryText)?.action?.type : undefined) ?? "app"
     property var before: null // { text, busy }: from before an outside edit
 
     spacing: Theme.spacing
 
     onEntryIdChanged: {
-        chosen = "";
+        chosen = ({});
         refused = "";
     }
+    onActionTextChanged: chosen = ({})
     onEntryTextChanged: proposal = null
     // Gone along with its keybind, removed outside.
     Component.onDestruction: {
-        if (draft !== null || keyField.item?.capturing)
+        if (waiting !== null || keyField.item?.capturing)
             store.drop();
     }
 
     Connections {
         target: root.store
-        function onReplacing() {
+        // What was typed still goes to the same keybind after a change of ours.
+        function onFollowed(from, to) {
+            if (root.waiting?.id === from)
+                root.waiting = { id: to, seen: JSON.stringify(root.store.entry(to)), changes: root.waiting.changes };
+        }
+        function onRefused() {
+            if (root.waiting === null && keyField.item?.capturing !== true)
+                Qt.callLater(root.page.reload);
+        }
+        function onOutsideBefore() {
             root.before = {
                 text: root.entryText,
-                busy: root.draft !== null || root.proposal !== null || keyField.item?.capturing === true
+                busy: root.waiting !== null || root.proposal !== null || keyField.item?.capturing === true
                     || root.Window.activeFocusItem?.dirty === true
             };
         }
         // Another keybind, or a changed one, is under this id now: nothing in progress goes to it.
-        function onReplaced() {
+        function onOutsideAfter() {
             if (root.entryText === root.before.text)
                 return;
-            root.draft = null;
+            root.waiting = null;
             if (root.before.busy)
                 root.store.drop();
             Qt.callLater(root.page.reload);
@@ -63,16 +75,25 @@ Column {
     }
 
     // The only way to change the keybind: what was typed is saved first, so the
-    // other change doesn't leave it behind. "changes" may be a function, to read
-    // the keybind with the text already in it.
+    // other change doesn't leave it behind.
     function change(changes) {
         if (commit())
-            store.change(entryId, entryText, typeof changes === "function" ? changes() : changes);
+            store.change(entryId, entryText, changes);
     }
 
-    // Changes the action; whatever unknown it has stays.
+    // Changes the action; whatever unknown it has stays. Incomplete, it waits on
+    // screen for the rest.
     function setAction(changes) {
-        change(() => ({ action: Object.assign({}, action, typeof changes === "function" ? changes(action) : changes) }));
+        if (!commit())
+            return;
+        const current = Object.assign({}, action, chosen);
+        const next = Object.assign(current, typeof changes === "function" ? changes(current) : changes);
+        if (!isDraft) {
+            chosen = next;
+            if (!Keybinds.run(next))
+                return;
+        }
+        store.change(entryId, entryText, { action: next });
     }
 
     function setKey(mods, key) {
@@ -87,6 +108,9 @@ Column {
         const found = Keybinds.combo(next);
         proposal = null;
         refused = "";
+        // A captured key counts for the discard warning, even one not used.
+        if (isDraft)
+            store.draft.touched = true;
         if (!found)
             return;
         const needed = store.reserved(next, entryId);
@@ -122,13 +146,13 @@ Column {
 
     // Saves what was typed and still waits for Enter. false if it was refused.
     function commit() {
-        const waiting = draft;
-        draft = null;
-        return !waiting || store.change(waiting.id, waiting.seen, waiting.changes);
+        const typedText = waiting;
+        waiting = null;
+        return !typedText || store.change(typedText.id, typedText.seen, typedText.changes);
     }
 
     function typed(changes) {
-        draft = { id: entryId, seen: draft ? draft.seen : entryText, changes: changes };
+        waiting = { id: entryId, seen: waiting ? waiting.seen : entryText, changes: changes };
     }
 
     Row {
@@ -154,6 +178,15 @@ Column {
 
     Text {
         width: parent.width
+        visible: root.isDraft
+        text: "Not saved yet: choose a key and an action. Leaving this page or closing the window discards it."
+        wrapMode: Text.Wrap
+        color: Theme.accent
+        font.pixelSize: Theme.noteSize
+    }
+
+    Text {
+        width: parent.width
         visible: text !== ""
         text: root.store.problems(root.entry).join("\n")
         textFormat: Text.PlainText
@@ -169,7 +202,7 @@ Column {
         option: ({ name: "Description", type: "text", default: "", optional: true, help: "Optional. Enter saves." })
         stored: root.entry?.description
         onEdited: value => root.typed({ description: value })
-        onDropped: root.draft = null
+        onDropped: root.waiting = null
         onCommitted: root.commit()
     }
 
@@ -371,16 +404,20 @@ Column {
                     active: root.level === "free"
                     sourceComponent: KeybindAction {
                         type: root.type
-                        action: root.action
+                        action: Object.assign({}, root.action, root.chosen)
                         openable: root.page.openable
                         onTypeChosen: value => {
-                            root.draft = null;
-                            root.chosen = value;
+                            root.waiting = null;
+                            if (root.isDraft)
+                                root.setAction({ type: value });
+                            else
+                                root.chosen = Object.assign({}, root.chosen, { type: value });
                         }
                         onChanged: changes => root.setAction(changes)
                         // With the type on screen, which may not be in the file yet.
-                        onTyped: (key, value) => root.typed({ action: Object.assign({}, root.action, { type: root.type, [key]: value }) })
-                        onDropped: root.draft = null
+                        onTyped: (key, value) => root.typed(key === "terminal" && !root.isDraft ? { terminal: value }
+                            : { action: Object.assign({}, root.action, root.chosen, { type: root.type, [key]: value }) })
+                        onDropped: root.waiting = null
                         onCommitted: root.commit()
                     }
                 }
@@ -393,7 +430,7 @@ Column {
         enabled: root.store.error === ""
         text: "Remove keybind"
         onClicked: {
-            root.draft = null;
+            root.waiting = null;
             root.page.remove(root.entryId, root.entryText);
         }
     }

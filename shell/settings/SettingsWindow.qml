@@ -1,12 +1,13 @@
 import QtQuick
 import Quickshell
+import "common/Keybinds.js" as Keybinds
 import "common/Values.js" as Values
 import "common/Theme.js" as Theme
 import "common"
 
 // The settings window: the tree of what exists in the description and the options
 // of the chosen item. It knows no widget: everything comes from the options.json
-// files. It changes the screen only through vtnc.json, with "vtnc set" and "reset".
+// files. It changes the screen only through vtnc's files, with the "vtnc" commands.
 FloatingWindow {
     id: window
 
@@ -37,7 +38,7 @@ FloatingWindow {
     // away the island options.
     readonly property var keys: keyStore.item
 
-    readonly property bool saving: editor.busy
+    readonly property bool saving: editor.busy || keys?.busy === true
 
     // Saves what is still waiting. Returns false if a keybind change was refused.
     function save() {
@@ -49,7 +50,13 @@ FloatingWindow {
     // Before closing: saves, and from then on no failure is forgotten.
     function finish() {
         editor.closing = true;
-        return save();
+        const saved = save();
+        // Only a new keybind given up now counts.
+        if (keys) {
+            keys.discarded = "";
+            keys.leave();
+        }
+        return saved;
     }
 
     // What couldn't be saved, or "". Only final when "saving" is over.
@@ -59,8 +66,9 @@ FloatingWindow {
         if (editor.saveError !== "")
             lost.push("vtnc.json: " + [editor.saveError, editor.error].filter(text => text !== "").join(" "));
         if (keys) {
-            // With a broken file a refused commit doesn't set "saveError".
-            const failure = keys.saveError || (!saved ? "The last change wasn't saved. " + keys.error : "") || keys.applyError;
+            // With a broken file a refused commit doesn't set "failure".
+            const failure = [keys.failure || (!saved ? "The last change wasn't saved. " + keys.error : ""), keys.discarded]
+                .filter(text => text !== "").join(" ");
             if (failure !== "")
                 lost.push("keybinds.json: " + failure);
         }
@@ -76,6 +84,19 @@ FloatingWindow {
         function onGroupsChanged() {
             window.rebuild();
         }
+        function onDraftChanged() {
+            window.rebuild();
+        }
+        function onAdded(id) {
+            if (window.current === JSON.stringify(["bind", "draft"]))
+                window.pick(JSON.stringify(["bind", id]));
+        }
+    }
+
+    // Leaving the page of the new keybind.
+    onCurrentChanged: {
+        if (current !== JSON.stringify(["bind", "draft"]))
+            keys?.leave();
     }
 
     // The groups that commands open.
@@ -175,8 +196,10 @@ FloatingWindow {
     // changes group.
     function keybindsRoot() {
         const page = (group, entry) => ({ options: [], note: "", bind: { group: group, entry: entry } });
+        // The new keybind has a page, but isn't in the list.
+        const inside = group => group.entries.concat(keys.draft && Keybinds.group(keys.draft) === group.id ? [keys.draft] : []);
         return node(["keybinds"], "Keybinds", (keys.groups ?? []).map(group => Object.assign(node(["keybinds", group.id], group.name, [], page(group.id, "")), {
-            inside: group.entries.map(entry => node(["bind", entry.id], keys.label(entry), [], page(group.id, entry.id)))
+            inside: inside(group).map(entry => node(["bind", entry.id], Keybinds.label(entry), [], page(group.id, entry.id)))
         })), page("", ""));
     }
 
@@ -247,6 +270,12 @@ FloatingWindow {
     function pick(id) {
         touched = true;
         window.save(); // what was typed on this page goes before leaving it
+        if (keys) {
+            keys.discarded = "";
+            // Off the keybinds pages it was in the banner: seen.
+            if (!keyPage.active)
+                keys.failure = "";
+        }
         if (index[id])
             select(index[id].ids);
     }
@@ -280,7 +309,7 @@ FloatingWindow {
             anchors.left: side.right
             anchors.right: parent.right
             height: visible ? message.implicitHeight + 16 : 0
-            visible: editor.error !== "" || editor.saveError !== ""
+            visible: message.text !== ""
             color: Theme.field
 
             Text {
@@ -288,8 +317,10 @@ FloatingWindow {
                 x: 14
                 y: 8
                 width: parent.width - 28
-                text: (editor.error !== "" ? "The file has a problem, nothing is saved until it is fixed. " + editor.error : "")
-                    + (editor.error !== "" && editor.saveError !== "" ? "\n" : "") + editor.saveError
+                text: [editor.error !== "" ? "The file has a problem, nothing is saved until it is fixed. " + editor.error : "",
+                    // Why a keybind change wasn't made shows on its page, when open.
+                    editor.saveError, keyPage.active ? "" : window.keys?.failure ?? "", window.keys?.discarded ?? ""]
+                    .filter(line => line !== "").join("\n")
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: Theme.error

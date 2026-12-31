@@ -4,7 +4,7 @@ import "common/Keybinds.js" as Keybinds
 import "common/Theme.js" as Theme
 
 // The keybinds page: the summary, a group's list or one keybind, under the warnings
-// that concern all of them. Only shows and asks: the one that writes is KeybindStore.
+// that concern all of them. Only shows and asks: the changes go through KeybindStore.
 Flickable {
     id: root
 
@@ -16,6 +16,7 @@ Flickable {
 
     readonly property int margin: width < 500 ? Theme.narrowPageMargin : Theme.pageMargin
     readonly property var entry: entryId !== "" ? store.entry(entryId) : null
+    property string lastId: "" // the entryId before
     readonly property string groupName: {
         const id = entry ? Keybinds.group(entry) : group;
         return Keybinds.GROUPS.find(found => found.id === id)?.name ?? "";
@@ -32,7 +33,15 @@ Flickable {
         view.setSource(view.file, { page: root });
     }
 
+    // A card or the way back.
+    function open(path) {
+        if (!store.locked)
+            picked(path);
+    }
+
     function add(type) {
+        if (store.locked)
+            return;
         const id = store.add(type);
         if (id !== "")
             picked(["bind", id]);
@@ -40,9 +49,15 @@ Flickable {
 
     // Here and not in the keybind's view, which goes away along with it.
     function remove(id, seen) {
+        if (store.locked)
+            return;
         const path = ["keybinds", Keybinds.group(JSON.parse(seen))];
-        if (store.change(id, seen, null))
-            picked(path);
+        // The new one only has to be forgotten.
+        if (id === "draft")
+            store.draft = null;
+        else if (!store.change(id, seen, null))
+            return;
+        picked(path);
     }
 
     function reveal(item) {
@@ -51,6 +66,16 @@ Flickable {
             contentY = Math.max(0, top - 8);
         else if (top + item.height + 8 > contentY + height)
             contentY = Math.min(top - 8, top + item.height + 8 - height);
+    }
+
+    // Over the page while locked: takes the clicks and shows nothing. The keys can
+    // still get to it, so what moves or changes the list checks "locked" too.
+    MouseArea {
+        parent: root
+        anchors.fill: parent
+        z: 1
+        visible: root.store.locked
+        acceptedButtons: Qt.AllButtons
     }
 
     // The integration may have been copied after the window opened.
@@ -68,7 +93,10 @@ Flickable {
             contentY = 0;
     }
     onEntryIdChanged: {
-        contentY = 0;
+        // A new keybind that was saved is the same page.
+        if (lastId !== "draft" || entryId === "")
+            contentY = 0;
+        lastId = entryId;
         store.check();
     }
 
@@ -84,7 +112,7 @@ Flickable {
         ActionButton {
             visible: root.entry !== null
             text: "‹ " + root.groupName
-            onClicked: root.picked(["keybinds", Keybinds.group(root.entry)])
+            onClicked: root.open(["keybinds", Keybinds.group(root.entry)])
         }
 
         Column {
@@ -117,12 +145,10 @@ Flickable {
                 const lines = [];
                 if (root.store.error !== "")
                     lines.push("keybinds.json has a problem, nothing is saved until it is fixed. " + root.store.error);
-                if (root.store.saveError !== "")
-                    lines.push(root.store.saveError);
-                if (root.store.applyError !== "")
-                    lines.push(root.store.applyError);
-                if (root.store.copyNotice !== "")
-                    lines.push(root.store.copyNotice);
+                if (root.store.failure !== "")
+                    lines.push(root.store.failure);
+                if (root.store.warning !== "")
+                    lines.push(root.store.warning);
                 if (root.store.outdated)
                     lines.push("The integration is outdated (~/.config/hypr/vtnc/hyprland.lua): your custom doesn't win yet, and a keybind of yours on the same key fires too. Copy vtnc's hypr/hyprland.lua again.");
                 if (!root.store.installed)
@@ -139,7 +165,7 @@ Flickable {
 
         Column {
             width: parent.width
-            visible: root.store.installed && root.store.error === "" && !root.store.applied
+            visible: root.store.installed && root.store.error === "" && !root.store.applied && !root.store.busy
             spacing: 8
 
             Text {

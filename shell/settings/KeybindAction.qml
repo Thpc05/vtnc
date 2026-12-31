@@ -113,7 +113,8 @@ Column {
 
         Option {
             option: ({ name: "Command", type: "text", default: "", help: "Runs as in a terminal. Enter saves." })
-            stored: root.action.type === "command" ? root.action.command : undefined
+            // An app's command, a list, stays until the new one is typed.
+            stored: root.action.type === "command" && typeof root.action.command === "string" ? root.action.command : undefined
             onEdited: value => root.typed("command", value)
             onDropped: root.dropped()
             onCommitted: root.committed()

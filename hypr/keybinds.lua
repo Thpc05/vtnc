@@ -1,5 +1,5 @@
 -- vtnc keybinds. Each one replaces what already exists on the same key.
--- GENERATED FILE, written by the settings window from ~/.config/vtnc/keybinds.json:
+-- GENERATED FILE, written by vtnc from ~/.config/vtnc/keybinds.json:
 -- don't edit here, the next change erases it. Your handwritten keybinds go in "custom".
 
 -- Hyprland doesn't necessarily inherit the terminal's PATH; the shell expands HOME.

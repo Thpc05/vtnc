@@ -33,6 +33,7 @@ Verbs:
   set     change an option: vtnc set <item> <option> <value>
           with --restore, put back a value the file had, even one beyond what
           can be typed: vtnc set --restore <item> <option> <value>
+          or a whole keybinds.json: vtnc set --restore keybind "$(cat file)"
   reset   put an option back to its default: vtnc reset <item> <option>
   add     create a keybind: vtnc add keybind/<key> <action>
   remove  remove a keybind you added: vtnc remove keybind/<name>
@@ -44,7 +45,8 @@ without the shell running: vtnc toggle settings
 A keybind is keybind/<name>: launcher, settings or its key, such as
 keybind/SUPER+T; if two of yours use the same key, or the key is only a number,
 its position in "vtnc get keybind", from 0. A key that one of yours shares with
-your Hyprland config names yours. Its options: key, action, description, repeat and locked. An action is
+your Hyprland config names yours. Its options: key, action, description, repeat,
+locked and, for an app that runs in a terminal, terminal. An action is
 app <name>, vtnc open|close|toggle <group> or command <command>, with the whole
 command in one argument, kept exactly as typed:
   vtnc add keybind/SUPER+T app kitty
@@ -748,13 +750,19 @@ read_reply() {
 }
 
 # get, set, reset, add and remove of keybinds. Hyprland is asked and told here:
-# only this command knows the session it runs in.
+# only this command knows the session it runs in. The settings window sets
+# VTNC_FROM_SETTINGS, so it isn't told what it already asks about or shows.
 keybinds() {
-    local verb=$1
+    local verb=$1 restore=""
     shift
+    if [[ $verb == set && ${1:-} == --restore ]]; then
+        restore=1
+        shift
+    fi
     case $verb in
         get) (($# <= 2)) ;;
-        set) (($# == 3)) || { (($# > 3)) && [[ $2 == action ]]; } ;;
+        set) { [[ -n $restore ]] && (($# == 2)) && [[ $1 == keybind ]]; } || { [[ -z $restore ]] &&
+            { (($# == 3)) || { (($# > 3)) && [[ $2 == action ]]; }; }; } ;;
         reset) (($# == 2)) ;;
         add) (($# >= 2)) ;;
         remove) (($# == 1)) ;;
@@ -769,7 +777,6 @@ keybinds() {
     directory=$absolute_path
     widgets_dir=$directory/widgets # for "api_outdated"
     file=$directory/keybinds.json
-    # Before anything: a refused change leaves no copy of the old format either.
     if [[ $verb != get && -e $file && ! -w $file ]]; then
         echo "vtnc: couldn't save $file: check its permissions." >&2
         exit 1
@@ -785,12 +792,24 @@ keybinds() {
         binds=$work/binds.json
     fi
 
+    # A whole list goes by a file: a request has to fit in one argument of
+    # "varlinkctl", with all its escapes.
+    local list=""
+    if [[ -n $restore ]]; then
+        list=$work/list.json
+        printf '%s' "$2" >"$list"
+        set -- keybind
+    fi
+
     local arguments="" argument request
     for argument in "$@"; do
         quote "$argument"
         arguments+=,$quoted
     done
     request="{\"verb\":\"$verb\",\"args\":[${arguments#,}]"
+    quote "$list"
+    request+=",\"list\":$quoted"
+    [[ -z ${VTNC_FROM_SETTINGS:-} ]] || request+=",\"window\":true"
     quote "$directory"
     request+=",\"directory\":$quoted"
     quote "$directory/vtnc.json"
@@ -807,6 +826,7 @@ keybinds() {
             api_request "$request,\"waited\":$waited}" "$verb"
         elif ! api_talk "$request,\"waited\":$waited}"; then
             [[ -z $binds ]] || reload_hyprland || true
+            # The settings window looks for "no answer:".
             echo "vtnc: no answer: the change may or may not have been made. See: vtnc get keybind" >&2
             exit 1
         fi
@@ -821,10 +841,10 @@ keybinds() {
     local hypr="" pattern='"hypr":"([a-z]+)"'
     [[ ! $reply =~ $pattern ]] || hypr=${BASH_REMATCH[1]}
     if [[ -n $hypr && -z $binds ]]; then
+        [[ -n ${VTNC_FROM_SETTINGS:-} ]] ||
         echo "vtnc: Hyprland isn't running (or didn't answer): the change is saved and works when it opens." >&2
     elif [[ $hypr == reload ]] && ! reload_hyprland; then
-        printf 'vtnc: ' >&2
-        decode "$out" >&2
+        [[ -n ${VTNC_FROM_SETTINGS:-} ]] || { printf 'vtnc: ' && decode "$out"; } >&2
         echo "vtnc: saved in keybinds.json and keybinds.lua, but Hyprland didn't reread them; run: hyprctl reload" >&2
         exit 1
     elif [[ $verb == get && $1 == keybind && -z $binds ]]; then
@@ -845,7 +865,7 @@ edit() {
         restore=1
         shift
     fi
-    # A keybind has nothing to restore.
+    # Keybinds are restored as a whole list, by "keybinds".
     if [[ ${1:-} == keybind || ${1:-} == keybind/* ]]; then
         usage >&2
         exit 2
@@ -1091,7 +1111,8 @@ case "${1:-}" in
         preview "$@"
         ;;
     get | set | reset)
-        if [[ ${2:-} == keybind || ${2:-} == keybind/* ]]; then
+        if [[ ${2:-} == keybind || ${2:-} == keybind/* ]] ||
+            [[ $1 == set && ${2:-} == --restore && ${3:-} == keybind ]]; then
             keybinds "$@"
         else
             edit "$@"

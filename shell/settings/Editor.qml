@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import "common"
 import "common/Values.js" as Values
 
@@ -51,14 +50,9 @@ Scope {
         onTriggered: root.flush()
     }
 
-    Process {
+    Command {
         id: command
-        // Both are read: the command writes its answer to them.
-        stdout: StdioCollector {}
-        stderr: StdioCollector {
-            id: errors
-        }
-        onExited: code => root.finished(code, errors.text)
+        onDone: (code, message) => root.finished(code, message)
     }
 
     function copy(object) {
@@ -223,9 +217,7 @@ Scope {
             pending = rest;
             const words = change.value === undefined ? ["reset", target, change.key]
                 : ["set"].concat(change.restore ? ["--restore"] : [], [target, change.key, Values.format(change.value)]);
-            // Through bash: a script that can't run still ends with "exited".
-            command.command = ["bash", Quickshell.shellPath("../../bin/vtnc")].concat(words);
-            command.running = true;
+            command.run(words);
         }
         refresh();
     }
@@ -235,7 +227,7 @@ Scope {
         store.sync(); // before letting go of the change: the screen never goes back
         change.landed = true;
         if (code !== 0) {
-            saveError = message.replace(/^vtnc: /gm, "").trim() || "The last change wasn't saved.";
+            saveError = message || "The last change wasn't saved.";
             failed = change.id;
         } else {
             if (change.id === failed)

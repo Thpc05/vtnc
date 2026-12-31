@@ -503,8 +503,9 @@ with `vtnc preview settings --page ...`, also in a narrow window
 | `../common/Store.qml` | Reads `vtnc.json`. For the commands, also writes one option. |
 | `../common/Values.js` | What a valid value is. |
 | `../common/Schema.qml` | Reads the `options.json` files. |
-| `../common/Keybinds.js`, `../common/KeybindFile.qml` | Keybind rules, their files and the one generated for Hyprland, for the window and the commands. |
-| `KeybindStore.qml` | What the window adds: Hyprland's keybinds, "Undo all", the reload. |
+| `../common/Keybinds.js`, `../common/KeybindFile.qml` | Keybind rules and their files, for the window and the commands. Only the commands write. |
+| `KeybindStore.qml` | What the window adds: Hyprland's keybinds, the new keybind not yet saved, the changes sent with `vtnc add`, `set`, `reset` and `remove`, "Undo all". |
+| `Command.qml` | Runs one `vtnc` command of the window. |
 | `Inhibitor.qml` | Pauses Hyprland's keybinds during capture. |
 
 Keep `objectName: "scene"` in `SettingsWindow.qml` (the preview uses it), the

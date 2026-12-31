@@ -1,7 +1,7 @@
 .pragma library
 // Keybind rules, without screen or file: what a keybind means, its group and level,
-// what the captured key is called in Hyprland and the keybinds.lua generated from
-// the list.
+// the name the commands take, what the captured key is called in Hyprland and the
+// keybinds.lua generated from the list.
 
 // In the order they show up; "bit" is the one in hyprctl's "modmask".
 var MODS = [
@@ -141,6 +141,139 @@ function owner(list, found, id) {
     }) ?? null;
 }
 
+// What is wrong with the content of the user's keybinds.json, or "".
+function problem(data) {
+    if (!isObject(data) || !Array.isArray(data.binds))
+        return "The file needs the \"binds\" list.";
+    if (data.version !== 2)
+        return "The file needs \"version\": 2. Without it, it is in an old format, which vtnc no longer reads: move it away to start a new list.";
+    if ((data.keys !== undefined && !isObject(data.keys)) || (data.notes !== undefined && !Array.isArray(data.notes)))
+        return "In the file, \"keys\" must be an object and \"notes\" a list.";
+    return "";
+}
+
+// The key as the commands write it: "SUPER+W". A lone modifier alone: "SUPER_L".
+function keyText(entry) {
+    const found = entry.level === "config" ? entry : combo(entry);
+    if (!found)
+        return "";
+    const mods = entry.level === "config"
+        ? MODS.filter(mod => entry.modmask & mod.bit).map(mod => mod.name) : found.mods;
+    const family = LONE.test(found.key) ? modifier(found.key.split("_")[0]).name : "";
+    return mods.filter(name => name !== family).concat([found.key]).join("+");
+}
+
+// A typed key as "combo" gives it, or null.
+function parseKey(text) {
+    const mods = text.split("+").map(part => part.trim());
+    let key = mods.pop();
+    if (key === "" || !mods.every(name => modifier(name)))
+        return null;
+    if (LONE.test(key)) {
+        // Its own modifier goes along, as the window captures it.
+        const family = modifier(key.split("_")[0]).name;
+        mods.push(family);
+        key = { SUPER: "SUPER", CTRL: "Control", ALT: "Alt", SHIFT: "Shift" }[family] + key.slice(-2).toUpperCase();
+    }
+    return combo({ mods: mods, key: key });
+}
+
+// For "preferred": the answers already found.
+var preferredNames = new Map();
+
+// The one name of a key that has several, such as "grave" for "quoteleft": the
+// first in xkbcommon's header ("header"), but for the two the window captures by
+// the second. undefined if xkbcommon doesn't know the name, or without its header.
+function preferred(key, header) {
+    if (!preferredNames.has(key) && /^\w+$/.test(key) && header !== "") {
+        const define = (name, code, flags) =>
+            new RegExp("^#define XKB_KEY_(" + name + ")\\s+(" + code + ")\\b", flags).exec(header);
+        const any = "0x[0-9a-fA-F]+";
+        const known = define(key, any, "m") ?? define(key, any, "mi");
+        // The same code may be written with more zeros.
+        const first = known ? define("\\w+", "0x0*" + Number(known[2]).toString(16), "mi")[1] : undefined;
+        preferredNames.set(key, { Prior: "Page_Up", Next: "Page_Down" }[first] ?? first);
+    }
+    return preferredNames.get(key);
+}
+
+// { mask, key } of an entry, or null.
+function comboOf(entry) {
+    return entry.level === "config" ? { mask: entry.modmask, key: entry.key } : combo(entry);
+}
+
+// The keybinds of "entries" on a key, under any of its names.
+function matches(found, entries, header) {
+    const named = bind => ({ mask: bind.mask, key: preferred(bind.key, header) ?? bind.key });
+    const wanted = named(found);
+    return entries.filter(entry => {
+        const theirs = comboOf(entry);
+        // Looking up names takes a while: not for other modifiers, which "same"
+        // only accepts in a tap on one.
+        return theirs !== null && (theirs.mask === wanted.mask || LONE.test(wanted.key)) && same(wanted, named(theirs));
+    });
+}
+
+// The keybind a key names, or null: vtnc's or the user's, if only one of those
+// is on it; one of the Hyprland config only if it is alone.
+function byKey(found, entries, header) {
+    const all = matches(found, entries, header);
+    const own = all.filter(entry => entry.level !== "config");
+    return own.length === 1 ? own[0] : all.length === 1 ? all[0] : null;
+}
+
+// The name a command takes: vtnc's id, the key if it leads to this keybind or
+// the position in "entries" (vtnc's, the user's, then Hyprland's).
+function nameOf(entry, entries, header) {
+    if (entry.level !== "free" && entry.level !== "config")
+        return "keybind/" + entry.id;
+    const key = keyText(entry);
+    const found = /^\d*$/.test(key) ? null : parseKey(key);
+    return "keybind/" + (found && byKey(found, entries, header) === entry ? key
+        : entries.findIndex(other => other.id === entry.id));
+}
+
+// The words of an action, as "vtnc set" and "add" take them.
+function actionWords(action) {
+    if (action.type === "app")
+        return ["app", action.id];
+    if (action.type === "vtnc")
+        return ["vtnc", action.verb, action.group];
+    return ["command", action.command];
+}
+
+// Whether "after" is "before" with only the keybind of one command changed, so the
+// window can tell its own changes from outside ones. "item" is the command's.
+function ownChange(before, after, item) {
+    if (item.apply)
+        return false;
+    if (item.restore)
+        return JSON.stringify(after) === JSON.stringify(JSON.parse(item.text));
+    // The position of a "free" one that changes; -1: none.
+    const at = item.id?.indexOf("free:") === 0 ? Number(item.id.substring(5)) : -1;
+    // Without what the command may change, the same way on both sides.
+    const rest = (data, position) => {
+        const next = JSON.parse(JSON.stringify(data));
+        if (position >= 0)
+            next.binds.splice(position, 1);
+        if (item.id?.indexOf("config:") === 0)
+            delete next.notes;
+        else if (next.keys !== undefined)
+            delete next.keys[item.id];
+        // An empty one is the same as none.
+        for (const field of ["keys", "notes"]) {
+            if (next[field] !== undefined && Object.keys(next[field]).length === 0)
+                delete next[field];
+        }
+        return JSON.stringify(next);
+    };
+    if (item.bind)
+        return after.binds.length === before.binds.length + 1 && rest(after, before.binds.length) === rest(before, -1);
+    if (item.changes === null)
+        return rest(before, at) === rest(after, -1);
+    return before.binds.length === after.binds.length && rest(before, at) === rest(after, at);
+}
+
 // vtnc's keybinds ("project", from config/keybinds.json) with the user's keys, then
 // the user's own ("free"). "data" is the user's file. vtnc's are always there.
 function merge(project, data) {
@@ -183,44 +316,6 @@ function external(binds, notes) {
             description: typeof note?.description === "string" ? note.description : String(bind.description ?? "")
         };
     });
-}
-
-// The first format listed every keybind in "binds". One that does what a vtnc
-// keybind does becomes it: its key is kept and unknown fields go along.
-function upgrade(data, project) {
-    if (data.version >= 2)
-        return data;
-    const binds = data.binds.slice();
-    const keys = Object.assign({}, data.keys);
-    for (const own of project) {
-        const does = raw => combo(raw) !== null && JSON.stringify(run(raw.action)) === JSON.stringify(run(own.action));
-        const onDefault = raw => does(raw) && same(combo(raw), combo(own));
-        let at = binds.findIndex(onDefault);
-        // In another key: a "recommended" takes it; next to a "needed" it stays free.
-        if (at < 0 && own.level === "recommended")
-            at = binds.findIndex(does);
-        if (at < 0)
-            continue;
-        const rest = Object.assign({}, binds[at]);
-        // Of the action too, only what vtnc doesn't know.
-        const unknown = Object.assign({}, rest.action);
-        for (const field in own.action)
-            delete unknown[field];
-        delete rest.action;
-        if (Object.keys(unknown).length > 0)
-            rest.action = unknown;
-        if (onDefault(binds[at])) {
-            delete rest.mods;
-            delete rest.key;
-        }
-        if (Object.keys(rest).length > 0)
-            keys[own.id] = rest;
-        binds.splice(at, 1);
-    }
-    const next = Object.assign({ version: 2 }, data, { version: 2, binds: binds });
-    if (Object.keys(keys).length > 0)
-        next.keys = keys;
-    return next;
 }
 
 // The user's file after changing "entry" (one of merge() or external()): "changes"
@@ -312,7 +407,7 @@ function generate(list) {
 }
 
 var HEAD = `-- vtnc keybinds. Each one replaces what already exists on the same key.
--- GENERATED FILE, written by the settings window from ~/.config/vtnc/keybinds.json:
+-- GENERATED FILE, written by vtnc from ~/.config/vtnc/keybinds.json:
 -- don't edit here, the next change erases it. Your handwritten keybinds go in "custom".
 
 -- Hyprland doesn't necessarily inherit the terminal's PATH; the shell expands HOME.

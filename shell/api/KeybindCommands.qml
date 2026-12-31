@@ -14,6 +14,7 @@ Scope {
     readonly property var options: [
         { key: "key", help: "The key, such as SUPER+W." },
         { key: "action", help: "app <name>, vtnc open|close|toggle <group> or command <command>." },
+        { key: "terminal", help: "The terminal the app runs in, such as kitty or foot." },
         { key: "description", help: "Your note about it." },
         { key: "repeat", field: "repeating", help: "Repeat while held: true or false." },
         { key: "locked", field: "locked", help: "Works when locked: true or false." }
@@ -24,9 +25,6 @@ Scope {
     property var binds: null // what "hyprctl binds -j" answered, or null
     property var entries: [] // vtnc's, the user's and Hyprland's, as "get keybind" lists them
     property var notes: [] // for stderr
-    // For "preferred": xkbcommon's header, and the answers already found in it.
-    readonly property string keysymsFile: "/usr/include/xkbcommon/xkbcommon-keysyms.h"
-    property var preferredNames: new Map()
     property string hypr: "" // "saved": a change was; "reload": also keybinds.lua
 
     Component {
@@ -63,65 +61,17 @@ Scope {
         return rows.map(row => row.map((cell, i) => i === row.length - 1 ? cell : cell.padEnd(widths[i])).join("  ")).join("\n");
     }
 
-    // The one name of a key that has several, such as "grave" for "quoteleft": the
-    // first in xkbcommon's header, but for the two the window captures by the
-    // second. undefined if xkbcommon doesn't know the name, or without its header.
-    function preferred(key) {
-        if (!preferredNames.has(key) && /^\w+$/.test(key)) {
-            const text = read(keysymsFile);
-            const define = (name, code, flags) =>
-                new RegExp("^#define XKB_KEY_(" + name + ")\\s+(" + code + ")\\b", flags).exec(text);
-            const any = "0x[0-9a-fA-F]+";
-            const known = define(key, any, "m") ?? define(key, any, "mi");
-            // The same code may be written with more zeros.
-            const first = known ? define("\\w+", "0x0*" + Number(known[2]).toString(16), "mi")[1] : undefined;
-            preferredNames.set(key, { Prior: "Page_Up", Next: "Page_Down" }[first] ?? first);
-        }
-        return preferredNames.get(key);
-    }
-
-    // { mask, key } of an entry, or null.
-    function comboOf(entry) {
-        return entry.level === "config" ? { mask: entry.modmask, key: entry.key } : Keybinds.combo(entry);
-    }
-
-    // The key as the commands write it: "SUPER+W". A lone modifier alone: "SUPER_L".
-    function keyText(entry) {
-        const found = entry.level === "config" ? entry : Keybinds.combo(entry);
-        if (!found)
-            return "";
-        const mods = entry.level === "config"
-            ? Keybinds.MODS.filter(mod => entry.modmask & mod.bit).map(mod => mod.name) : found.mods;
-        const family = Keybinds.LONE.test(found.key) ? Keybinds.modifier(found.key.split("_")[0]).name : "";
-        return mods.filter(name => name !== family).concat([found.key]).join("+");
-    }
-
-    // A typed key as Keybinds.combo gives it, or null.
-    function parseKey(text) {
-        const mods = text.split("+").map(part => part.trim());
-        let key = mods.pop();
-        if (key === "" || !mods.every(name => Keybinds.modifier(name)))
-            return null;
-        if (Keybinds.LONE.test(key)) {
-            // Its own modifier goes along, as the window captures it.
-            const family = Keybinds.modifier(key.split("_")[0]).name;
-            mods.push(family);
-            key = { SUPER: "SUPER", CTRL: "Control", ALT: "Alt", SHIFT: "Shift" }[family] + key.slice(-2).toUpperCase();
-        }
-        return Keybinds.combo({ mods: mods, key: key });
-    }
-
     // A key to be written: by the preferred name of xkbcommon. Refused if
     // xkbcommon doesn't know it (not checked without its list of names).
     function newKey(text) {
-        const found = parseKey(text);
+        const found = Keybinds.parseKey(text);
         if (!found)
             refuse("\"" + text + "\" isn't a key. Write it as SUPER+SHIFT+W; modifiers: SUPER, CTRL, ALT and SHIFT; \"+\" is \"plus\".");
         if (/^[a-z]$/i.test(found.key)) {
             found.key = found.key.toUpperCase();
         } else if (!Keybinds.LONE.test(found.key) && !/^(code:\d+|mouse_(up|down|left|right))$/.test(found.key)) {
-            const known = preferred(found.key);
-            if (known === undefined && read(keysymsFile) !== "")
+            const known = Keybinds.preferred(found.key, store.keysyms());
+            if (known === undefined && store.keysyms() !== "")
                 refuse("there is no key \"" + found.key + "\"." + (Keybinds.modifier(found.key)
                     ? " For a tap on a modifier write SUPER_L, Control_L, Alt_L or Shift_L." : ""));
             found.key = known ?? found.key;
@@ -129,32 +79,12 @@ Scope {
         return found;
     }
 
-    // The keybinds on a key, under any of its names.
     function matches(found) {
-        const named = bind => ({ mask: bind.mask, key: preferred(bind.key) ?? bind.key });
-        const wanted = named(found);
-        return entries.filter(entry => {
-            const theirs = comboOf(entry);
-            return theirs !== null && Keybinds.same(wanted, named(theirs));
-        });
+        return Keybinds.matches(found, entries, store.keysyms());
     }
 
-    // The keybind a key names, or null: vtnc's or the user's, if only one of those
-    // is on it; one of the Hyprland config only if it is alone.
-    function byKey(found) {
-        const all = matches(found);
-        const own = all.filter(entry => entry.level !== "config");
-        return own.length === 1 ? own[0] : all.length === 1 ? all[0] : null;
-    }
-
-    // The name a command takes: vtnc's id, the key if it leads to this keybind or
-    // the position in the list.
     function nameOf(entry) {
-        if (entry.level !== "free" && entry.level !== "config")
-            return "keybind/" + entry.id;
-        const key = keyText(entry);
-        const found = /^\d*$/.test(key) ? null : parseKey(key);
-        return "keybind/" + (found && byKey(found) === entry ? key : entries.indexOf(entry));
+        return Keybinds.nameOf(entry, entries, store.keysyms());
     }
 
     function find(item) {
@@ -168,8 +98,8 @@ Scope {
                 refuse("there is no keybind at position " + which + "." + see);
             return entries[Number(which)];
         }
-        const wanted = parseKey(which);
-        const found = wanted ? byKey(wanted) : null;
+        const wanted = Keybinds.parseKey(which);
+        const found = wanted ? Keybinds.byKey(wanted, entries, store.keysyms()) : null;
         if (found)
             return found;
         const all = wanted ? matches(wanted) : [];
@@ -177,6 +107,12 @@ Scope {
             refuse("there is no keybind \"" + item + "\"." + see);
         refuse(all.length + " keybinds use " + which + "; use the id or the position: "
             + all.map(entry => nameOf(entry) + " (" + title(entry) + ")").join(", "));
+    }
+
+    // A note about something the settings window already asked about or shows.
+    function remark(text) {
+        if (!request.window)
+            notes.push(text);
     }
 
     function title(entry) {
@@ -196,9 +132,11 @@ Scope {
 
     function valueOf(entry, option) {
         if (option === "key")
-            return keyText(entry);
+            return Keybinds.keyText(entry);
         if (option === "action")
             return entry.level === "config" ? entry.what : actionText(entry.action);
+        if (option === "terminal")
+            return entry.action.terminal;
         if (option === "description")
             return String(entry.description ?? "");
         return String(entry[options.find(found => found.key === option).field] === true);
@@ -206,7 +144,19 @@ Scope {
 
     // Of the Hyprland config, only what Hyprland tells.
     function optionsOf(entry) {
-        return entry.level === "config" ? options.slice(0, 3) : options;
+        const offered = hasTerminal(entry) ? options : options.filter(option => option.key !== "terminal");
+        return entry.level === "config" ? offered.slice(0, 3) : offered;
+    }
+
+    // Whether the keybind opens an app in a terminal, as the window shows it.
+    function hasTerminal(entry) {
+        return entry.level !== "config" && entry.action?.type === "app"
+            && typeof entry.action.terminal === "string" && entry.action.terminal !== "";
+    }
+
+    function needsTerminal(entry, name) {
+        if (!hasTerminal(entry))
+            refuse("\"terminal\" doesn't apply to " + name + ": its action isn't an app that runs in a terminal.");
     }
 
     function list() {
@@ -214,7 +164,7 @@ Scope {
             const action = entry.level === "config"
                 ? entry.what + (entry.description === "" ? "" : " (" + entry.description + ")")
                 : actionText(entry.action) || "no action";
-            return [nameOf(entry), keyText(entry) || "no key", entry.level === "config" ? "hyprland config" : entry.level,
+            return [nameOf(entry), Keybinds.keyText(entry) || "no key", entry.level === "config" ? "hyprland config" : entry.level,
                 show(action)];
         }));
     }
@@ -298,7 +248,7 @@ Scope {
 
     // Refuses the key of a "needed" keybind and says what else uses it.
     function checkKey(found, id) {
-        const text = keyText(found);
+        const text = Keybinds.keyText(found);
         const needed = Keybinds.owner(store.managed, found, id);
         if (needed)
             refuse(text + " is reserved for \"" + Keybinds.describe(needed.action) + "\" (keybind/" + needed.id + "). Choose another key.");
@@ -306,12 +256,12 @@ Scope {
             if (other.id === id)
                 continue;
             if (other.level === "config") {
-                notes.push(text + " is already used in your Hyprland config (" + other.what
+                remark(text + " is already used in your Hyprland config (" + other.what
                     + (other.description === "" ? "" : ", " + show(other.description)) + "): vtnc takes its place. " + (store.outdated
                     ? "If that keybind is from your custom folder, both fire, because the integration is outdated."
                     : "If that keybind is from your custom folder, it is the one that stays."));
             } else if (!(other.level === "free" && Keybinds.owner(store.managed, Keybinds.combo(other), other.id))) {
-                notes.push(text + " is also used by " + nameOf(other) + " (" + title(other) + "): both will fire.");
+                remark(text + " is also used by " + nameOf(other) + " (" + title(other) + "): both will fire.");
             }
         }
     }
@@ -326,16 +276,14 @@ Scope {
             notes.push("the keybinds.lua that was there hadn't been generated by vtnc: a copy was kept next to it, as " + store.luaCopy + ".");
     }
 
-    function save(next) {
-        const saved = store.write(JSON.stringify(next, null, 2) + "\n", next);
+    function save(next, text) {
+        const saved = store.write(text ?? JSON.stringify(next, null, 2) + "\n", next);
         if (!saved)
             refuse("couldn't save " + store.path + ". " + store.saveError);
         hypr = hypr || (store.installed ? "saved" : "");
-        if (store.oldCopy !== "")
-            notes.push("keybinds.json was in an old format; the old file is kept as " + store.oldCopy + ".");
         applyNotes();
         if (!store.installed)
-            notes.push("the Hyprland integration isn't installed (" + store.hyprDirectory + "): saved, but the keybinds don't work.");
+            remark("the Hyprland integration isn't installed (" + store.hyprDirectory + "): saved, but the keybinds don't work.");
     }
 
     function edit(entry, changes) {
@@ -365,29 +313,49 @@ Scope {
 
     function set(entry, name, option, words) {
         fixed(entry, name, option);
+        if (option === "terminal")
+            needsTerminal(entry, name);
         const text = words.join(" ");
         const before = valueOf(entry, option);
         const already = name + " " + option + ": already " + show(before);
         const done = after => name + " " + option + ": " + show(before) + " -> " + show(after);
         if (option === "key") {
             const found = newKey(text);
-            const now = comboOf(entry);
+            const now = Keybinds.comboOf(entry);
             if (!entry.ignored && now && now.mask === found.mask && now.key.toLowerCase() === found.key.toLowerCase())
                 return already;
             checkKey(found, entry.id);
             edit(entry, { mods: found.mods, key: found.key });
-            return done(keyText(found));
+            return done(Keybinds.keyText(found));
+        }
+        if (option === "terminal") {
+            if (text.trim() === "" || /[\r\n]/.test(text))
+                refuse("write the terminal, such as kitty, in one line.");
+            if (text === before)
+                return already;
+            edit(entry, { action: Object.assign({}, entry.action, { terminal: text }) });
+            return done(text);
         }
         if (option === "action") {
             const wanted = splitAction(words);
             // What "get" answers is taken back.
-            if (wanted.type + " " + wanted.text === before)
+            const same = wanted.type + " " + wanted.text === before;
+            if (same && wanted.type !== "app")
                 return already;
-            const next = action(wanted, entry.action);
+            let next;
+            try {
+                // The same app again takes what its .desktop file has now.
+                next = action(wanted, entry.action);
+            } catch (error) {
+                // One that isn't installed any more, or without an id, stays.
+                if (same && !error.wait)
+                    return already;
+                throw error;
+            }
             if (JSON.stringify(next) === JSON.stringify(entry.action))
                 return already;
             edit(entry, { action: next });
-            return done(actionText(next));
+            return same ? name + " action: " + before + " (updated from its .desktop file)" : done(actionText(next));
         }
         if (option === "description") {
             if (/[\r\n]/.test(text))
@@ -420,15 +388,20 @@ Scope {
         if (option === "key" && entry.level === "recommended") {
             const own = store.project.find(found => found.id === entry.id);
             if (!entry.changed && !entry.ignored)
-                return already + " (" + keyText(entry) + ")";
+                return already + " (" + Keybinds.keyText(entry) + ")";
             checkKey(Keybinds.combo(own), entry.id);
             edit(entry, { mods: own.mods, key: own.key });
-            return name + " key: " + show(keyText(entry)) + " -> " + keyText(own);
+            return name + " key: " + show(Keybinds.keyText(entry)) + " -> " + Keybinds.keyText(own);
         }
         // What vtnc's keybinds don't let change is at its default.
         if (entry.level === "needed" || entry.level === "recommended")
             return already;
         fixed(entry, name, option);
+        if (option === "terminal") {
+            needsTerminal(entry, name);
+            // The same default as when the app is chosen.
+            return entry.action.terminal === "kitty" ? already + " (kitty)" : set(entry, name, option, ["kitty"]);
+        }
         if (option === "key" || option === "action")
             refuse("\"" + option + "\" of " + name + " has no default: change it with set, or remove the keybind.");
         const before = valueOf(entry, option);
@@ -448,7 +421,7 @@ Scope {
         const equal = store.managed.find(entry => {
             const theirs = Keybinds.combo(entry);
             return theirs !== null && theirs.mask === found.mask
-                && (preferred(theirs.key) ?? theirs.key).toLowerCase() === found.key.toLowerCase()
+                && (Keybinds.preferred(theirs.key, store.keysyms()) ?? theirs.key).toLowerCase() === found.key.toLowerCase()
                 && JSON.stringify(Keybinds.run(entry.action)) === does;
         });
         if (equal) {
@@ -466,9 +439,9 @@ Scope {
     // The name of an added keybind. A key that is a number doesn't name it.
     function addedName(entry) {
         const name = nameOf(entry);
-        if (/^\d+$/.test(keyText(entry)) && entry.level === "free")
-            notes.push("a number after \"keybind/\" is a position in \"vtnc get keybind\", not the key "
-                + keyText(entry) + ": this keybind is " + name + ".");
+        if (/^\d+$/.test(Keybinds.keyText(entry)) && entry.level === "free")
+            remark("a number after \"keybind/\" is a position in \"vtnc get keybind\", not the key "
+                + Keybinds.keyText(entry) + ": this keybind is " + name + ".");
         return name;
     }
 
@@ -482,7 +455,28 @@ Scope {
         return name + ": removed (" + what + ")";
     }
 
+    // "set --restore keybind": the whole keybinds.json, as it is.
+    function restore() {
+        const text = read(request.list);
+        let next = null;
+        try {
+            next = JSON.parse(text);
+        } catch (failure) {
+            refuse("that isn't a keybind list, nothing was changed. Invalid JSON: " + failure.message);
+        }
+        const problem = Keybinds.problem(next);
+        if (problem !== "")
+            refuse("that isn't a keybind list, nothing was changed. " + problem);
+        // keybinds.lua may still be behind: "run" applies it.
+        if (text === store.goodText)
+            return "keybind: already that list";
+        save(next, text);
+        return "keybind: the list was put back";
+    }
+
     function answer() {
+        if (request.list !== undefined && request.list !== "")
+            return restore();
         const args = request.args;
         const item = args[0];
         if (request.verb === "get") {
@@ -507,6 +501,8 @@ Scope {
         if (!options.some(found => found.key === option))
             refuse(item + " has no option \"" + option + "\". Options: " + offered.join(", "));
         if (request.verb === "get") {
+            if (option === "terminal")
+                needsTerminal(entry, item);
             if (!offered.includes(option))
                 refuse("Hyprland doesn't tell \"" + option + "\" of its keybinds. Options: " + offered.join(", "));
             return valueOf(entry, option);
@@ -546,7 +542,7 @@ Scope {
                 applyNotes();
             }
             if (unreadable !== "")
-                notes.push(unreadable);
+                remark(unreadable);
             const failed = request.verb !== "get" && store.applyError !== "";
             return { out: out, notes: notes, hypr: hypr, failed: failed ? notApplied(out) : "" };
         } catch (error) {
@@ -561,6 +557,9 @@ Scope {
     }
 
     function notApplied(out) {
+        // The window shows what is wrong and has "Apply now".
+        if (request.window)
+            return store.applyError;
         return out + "\nvtnc: that is what keybinds.json has, but Hyprland doesn't have it. " + store.applyError + "\nvtnc: fix that, then "
             + (request.verb === "remove"
                 // Repeated, a "remove" by position would take another one.
