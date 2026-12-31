@@ -19,7 +19,7 @@ Column {
         width: parent.width
         text: root.current === null ? "Each vtnc keybind takes the place of what already exists on the same key"
                 + (root.store.outdated ? "." : "; those in your custom win over these.")
-            : root.current.id === "hyprland" ? "Actions of Hyprland itself. These come from your Hyprland config; adding them here isn't possible yet."
+            : root.current.id === "hyprland" ? "Actions of Hyprland itself. The common ones are also in Ready-made, under Keybinds."
             : root.current.entries.length === 0 ? "No keybinds here yet." : ""
         visible: text !== ""
         wrapMode: Text.Wrap

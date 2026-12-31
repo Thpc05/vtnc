@@ -200,7 +200,7 @@ FloatingWindow {
         const inside = group => group.entries.concat(keys.draft && Keybinds.group(keys.draft) === group.id ? [keys.draft] : []);
         return node(["keybinds"], "Keybinds", (keys.groups ?? []).map(group => Object.assign(node(["keybinds", group.id], group.name, [], page(group.id, "")), {
             inside: inside(group).map(entry => node(["bind", entry.id], Keybinds.label(entry), [], page(group.id, entry.id)))
-        })), page("", ""));
+        })).concat([node(["keybinds", "ready"], "Ready-made", [], page("ready", ""))]), page("", ""));
     }
 
     // The branches that come from vtnc.json.

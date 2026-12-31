@@ -4,16 +4,17 @@ import Quickshell.Io
 import "common"
 import "common/Keybinds.js" as Keybinds
 
-// get, set, reset, add and remove of keybinds, written "keybind/<name>". What a
-// keybind may do is decided by Keybinds.js, and the files by KeybindFile, as in
-// the settings window. Hyprland is bin/vtnc's: it says what is bound there
-// ("binds", a file) and, after a change, is told what to do by "hypr".
+// get, set, reset, add and remove of keybinds, written "keybind/<name>", and of
+// the ready-made sets of them, "ready-keybinds/<name>". What a keybind may do is
+// decided by Keybinds.js, and the files by KeybindFile, as in the settings window.
+// Hyprland is bin/vtnc's: it says what is bound there ("binds", a file) and, after
+// a change, is told what to do by "hypr".
 Scope {
     id: root
 
     readonly property var options: [
         { key: "key", help: "The key, such as SUPER+W." },
-        { key: "action", help: "app <name>, vtnc open|close|toggle <group> or command <command>." },
+        { key: "action", help: "app <name>, vtnc open|close|toggle <group>, hyprland <action> [value] or command <command>." },
         { key: "terminal", help: "The terminal the app runs in, such as kitty or foot." },
         { key: "description", help: "Your note about it." },
         { key: "repeat", field: "repeating", help: "Repeat while held: true or false." },
@@ -125,8 +126,8 @@ Scope {
             return "";
         if (action.type === "app")
             return "app " + (action.id || action.command.join(" "));
-        if (action.type === "vtnc")
-            return "vtnc " + action.verb + " " + action.group;
+        if (action.type === "vtnc" || action.type === "hyprland")
+            return Keybinds.actionWords(action).join(" ");
         return "command " + action.command;
     }
 
@@ -215,8 +216,8 @@ Scope {
                 refuse("put the whole command in quotes: command 'notify-send \"hello there\"'.");
             return { type: type, text: rest[0] ?? "" };
         }
-        if (type !== "app" && type !== "vtnc")
-            refuse("an action is \"app <name>\", \"vtnc open|close|toggle <group>\" or \"command <command>\".");
+        if (type !== "app" && type !== "vtnc" && type !== "hyprland")
+            refuse("an action is \"app <name>\", \"vtnc open|close|toggle <group>\", \"hyprland <action> [value]\" or \"command <command>\".");
         return { type: type, text: rest.join(" ").trim() };
     }
 
@@ -230,6 +231,12 @@ Scope {
             if (/[\r\n]/.test(wanted.text))
                 refuse("a command must be in one line.");
             next.command = wanted.text;
+        } else if (wanted.type === "hyprland") {
+            const parsed = Keybinds.parseDispatch(wanted.text);
+            if (parsed.error)
+                refuse(parsed.error);
+            delete next.value;
+            Object.assign(next, parsed);
         } else if (wanted.type === "vtnc") {
             const parts = /^(open|close|toggle)\s+([\s\S]+)$/.exec(wanted.text);
             const openable = ["settings"].concat(groups());
@@ -455,6 +462,84 @@ Scope {
         return name + ": removed (" + what + ")";
     }
 
+    function stateOf(states) {
+        const there = states.filter(found => found.present.length > 0).length;
+        return there === 0 ? "not added" : there === states.length ? "added" : "partly added (" + there + " of " + states.length + ")";
+    }
+
+    // Who has the key of a keybind of a set that isn't there yet.
+    function takenBy(found) {
+        return found.taken.map(entry => nameOf(entry) + " (" + title(entry) + ")").join(", ");
+    }
+
+    function theirs(found) {
+        return found.config.map(entry => entry.what + (entry.description === "" ? "" : ", " + show(entry.description))).join("; ");
+    }
+
+    function missing(set) {
+        const absent = String(request.missing ?? "").split(" ");
+        return (set.needs ?? []).filter(program => absent.includes(program));
+    }
+
+    // "ready-keybinds": the sets, one of them, or adding and removing one, saved at once.
+    function ready(item) {
+        const see = " See them with: vtnc get ready-keybinds";
+        if (store.setsError !== "")
+            refuse(store.setsError + " Your keybinds keep working.");
+        if (request.verb === "get" && request.args.length > 1)
+            refuse(item === "ready-keybinds" ? "name a set, as ready-keybinds/<name>." + see
+                : "a set has no options: run vtnc get " + item);
+        if (item === "ready-keybinds") {
+            if (request.verb !== "get")
+                refuse("name a set, as ready-keybinds/<name>." + see);
+            return table(store.sets.map(set => [set.name, stateOf(Keybinds.readyState(set, entries, store.keysyms())), set.description]));
+        }
+        const set = store.sets.find(found => "ready-keybinds/" + found.name === item);
+        if (!set)
+            refuse("there is no set \"" + item + "\"." + see);
+        const states = Keybinds.readyState(set, entries, store.keysyms());
+        const absent = missing(set);
+        // Said once: a keybind of "custom" looks like the rest of the config.
+        const custom = store.outdated
+            ? " Those from your custom folder fire too, because the integration is outdated."
+            : " Those from your custom folder stay.";
+        const warning = absent.join(", ") + " wasn't found: keybinds that need it won't work until it is installed.";
+        if (request.verb === "get") {
+            if (absent.length > 0)
+                notes.push(warning);
+            if (states.some(found => found.present.length === 0 && found.taken.length === 0 && found.config.length > 0))
+                notes.push("vtnc takes the place of the keys of your Hyprland config." + custom);
+            return item + ": " + set.description + " (" + stateOf(states) + ")\n" + table(states.map(found => {
+                const status = found.exact.length > 0 ? "added"
+                    : found.present.length > 0 ? "there, as you have it"
+                    : found.taken.length > 0 ? "key used by " + takenBy(found) + ": skipped when adding"
+                    : found.config.length > 0 ? "key used in your Hyprland config (" + theirs(found) + "): vtnc takes its place"
+                    : "not added";
+                return [Keybinds.keyText(found.bind), Keybinds.describe(found.bind.action), status];
+            }));
+        }
+        const remove = request.verb === "remove";
+        const change = Keybinds.readyChange(store.data, store.project, set, remove, store.keysyms());
+        const amount = change.count + (change.count === 1 ? " keybind" : " keybinds");
+        if (!remove) {
+            const free = states.filter(found => found.present.length === 0);
+            for (const found of free.filter(one => one.taken.length > 0))
+                remark(Keybinds.keyText(found.bind) + " is used by " + takenBy(found) + ": skipped.");
+            const used = free.filter(found => found.taken.length === 0 && found.config.length > 0).length;
+            if (used > 0)
+                remark((used === 1 ? "1 of its keys was used in your Hyprland config: vtnc takes its place."
+                    : used + " of its keys were used in your Hyprland config: vtnc takes their place.") + custom);
+            if (absent.length > 0)
+                remark(warning);
+        }
+        if (change.count === 0)
+            return item + ": " + (remove ? "nothing to remove"
+                : states.every(found => found.present.length > 0) ? "nothing to add, already added"
+                : "nothing to add, the missing keys are used by other keybinds");
+        save(change.data);
+        return item + ": " + (remove ? "removed " : "added ") + amount;
+    }
+
     // "set --restore keybind": the whole keybinds.json, as it is.
     function restore() {
         const text = read(request.list);
@@ -479,6 +564,8 @@ Scope {
             return restore();
         const args = request.args;
         const item = args[0];
+        if (/^ready-keybinds(\/|$)/.test(item))
+            return ready(item);
         if (request.verb === "get") {
             if (item === "keybind") {
                 if (args.length > 1)
@@ -561,7 +648,7 @@ Scope {
         if (request.window)
             return store.applyError;
         return out + "\nvtnc: that is what keybinds.json has, but Hyprland doesn't have it. " + store.applyError + "\nvtnc: fix that, then "
-            + (request.verb === "remove"
+            + (request.verb === "remove" && /^keybind\//.test(request.args[0])
                 // Repeated, a "remove" by position would take another one.
                 ? "don't repeat the remove: run \"vtnc reset keybind/settings key\", which changes nothing and applies the list."
                 : "run the same command again.");

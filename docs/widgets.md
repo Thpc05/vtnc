@@ -421,7 +421,7 @@ folder in `$TMPDIR` if there is no runtime folder). A link is never written
 through. It exits with an error and the QML message if the widget doesn't load; warnings
 (such as a binding that fails) are printed too, so read them.
 
-`--page` takes `keybinds`, `keybinds/apps`, `island/<name>/appearance`,
+`--page` takes `keybinds`, `keybinds/apps`, `keybinds/ready`, `island/<name>/appearance`,
 `group/<name>`, `group/<name>/<position from 0>`; a wrong one lists them all.
 `--size` is the size of the settings window.
 
@@ -494,7 +494,7 @@ with `vtnc preview settings --page ...`, also in a narrow window
 | `SettingsWindow.qml` | Layout: tree, page, warning, footer. Its functions build the tree: leave them. |
 | `Tree.qml` | The tree, with its keyboard navigation. |
 | `Page.qml`, `Option.qml`, `ValueField.qml`, `ActionButton.qml` | Option pages and controls. |
-| `KeybindPage.qml`, `KeybindList.qml`, `KeybindCard.qml`, `LevelTag.qml` | Keybind pages. |
+| `KeybindPage.qml`, `KeybindList.qml`, `KeybindReady.qml`, `KeybindCard.qml`, `LevelTag.qml` | Keybind pages. |
 | `KeybindDetail.qml`, `KeybindAction.qml`, `KeyCapture.qml`, `AppPicker.qml` | One keybind. They mix looks with rules (what each level may change, key capture): change the looks only. |
 
 | Logic (don't touch to restyle) | |
@@ -504,7 +504,7 @@ with `vtnc preview settings --page ...`, also in a narrow window
 | `../common/Values.js` | What a valid value is. |
 | `../common/Schema.qml` | Reads the `options.json` files. |
 | `../common/Keybinds.js`, `../common/KeybindFile.qml` | Keybind rules and their files, for the window and the commands. Only the commands write. |
-| `KeybindStore.qml` | What the window adds: Hyprland's keybinds, the new keybind not yet saved, the changes sent with `vtnc add`, `set`, `reset` and `remove`, "Undo all". |
+| `KeybindStore.qml` | What the window adds: Hyprland's keybinds, the new keybind not yet saved, the changes (ready-made sets too) sent with `vtnc add`, `set`, `reset` and `remove`, "Undo all". |
 | `Command.qml` | Runs one `vtnc` command of the window. |
 | `Inhibitor.qml` | Pauses Hyprland's keybinds during capture. |
 

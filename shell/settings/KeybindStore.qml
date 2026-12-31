@@ -7,8 +7,8 @@ import "common/Keybinds.js" as Keybinds
 
 // The keybinds as the window sees them: the files (KeybindFile), what Hyprland
 // has bound, the new keybind not yet saved and what "Undo all" goes back to. The
-// window never writes them: each change goes, one at a time, to "vtnc add", "set",
-// "reset" or "remove", and the page shows what the file then has.
+// window never writes them: each change (a ready-made set too) goes, one at a time,
+// to "vtnc add", "set", "reset" or "remove", and the page shows what the file then has.
 KeybindFile {
     id: root
 
@@ -25,7 +25,8 @@ KeybindFile {
     property var draft: null
     // Changes not sent yet, and the one whose command is running. A change is
     // { id, seen, changes } (the fields of Keybinds.edit, or "terminal"; null
-    // removes), { bind } (the new keybind), { restore } ("Undo all") or { apply }.
+    // removes), { bind } (the new keybind), { set, remove } (a ready-made set),
+    // { restore } ("Undo all") or { apply }.
     property var queue: []
     property var current: null
 
@@ -38,7 +39,7 @@ KeybindFile {
     readonly property bool busy: unfinished.length > 0
     // While keybinds are added, removed or put back, the positions that name them
     // change: the page takes no clicks or keys.
-    readonly property bool locked: unfinished.some(item => item.bind || item.restore || item.changes === null)
+    readonly property bool locked: unfinished.some(item => item.bind || item.set || item.restore || item.changes === null)
     readonly property bool canUndo: error === "" && original !== ""
         && (goodText !== original || unfinished.some(item => !item.restore && !item.apply))
 
@@ -162,6 +163,14 @@ KeybindFile {
         enqueue({ apply: true });
     }
 
+    // Adds or removes a ready-made set.
+    function changeSet(set, remove) {
+        clear();
+        sync();
+        if (error === "")
+            enqueue({ set: set, remove: remove });
+    }
+
     function undo() {
         clear();
         draft = null;
@@ -225,6 +234,12 @@ KeybindFile {
                 return null;
             }
             return ["set", "--restore", "keybind", original];
+        }
+        if (item.set) {
+            // What "ownChange" needs to know the command's edit.
+            item.project = project;
+            item.header = keysyms();
+            return [item.remove ? "remove" : "add", "ready-keybinds/" + item.set.name];
         }
         if (item.bind)
             return ["add", "keybind/" + Keybinds.keyText(item.bind)].concat(Keybinds.actionWords(item.bind.action));
@@ -413,7 +428,9 @@ KeybindFile {
         if (applied && !busy && binds !== null && !reloaded.running && !query.running
                 && !matching(found).some(bind => String(bind.description).startsWith("vtnc: "))) {
             out.push(others(found).length > 0 ? "Replaced by custom: a keybind of yours on this key works instead of this one."
-                : "Hyprland doesn't have this keybind bound: it may not accept the key or may not have reread the file yet.");
+                    + (entry.action.type === "hyprland" ? " Or this Hyprland doesn't have the action." : "")
+                : "Hyprland doesn't have this keybind bound: it may not accept the key"
+                    + (entry.action.type === "hyprland" ? " or the action" : "") + " or may not have reread the file yet.");
         }
         return out;
     }

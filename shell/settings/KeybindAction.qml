@@ -6,7 +6,7 @@ import "common/Theme.js" as Theme
 Column {
     id: root
 
-    required property string type // "app", "vtnc" or "command"
+    required property string type // "app", "vtnc", "hyprland" or "command"
     required property var action
     required property var openable // names of the groups that commands open
     signal typeChosen(string type)
@@ -30,6 +30,7 @@ Column {
             name: "Type", type: "choice", default: "app", choices: [
                 { value: "app", name: "Open an app" },
                 { value: "vtnc", name: "vtnc command" },
+                { value: "hyprland", name: "Hyprland action" },
                 { value: "command", name: "Custom command" }
             ]
         })
@@ -40,7 +41,7 @@ Column {
     Loader {
         width: parent.width
         sourceComponent: root.type === "app" ? appAction : root.type === "vtnc" ? vtncAction
-            : root.type === "command" ? commandAction : null
+            : root.type === "hyprland" ? hyprlandAction : root.type === "command" ? commandAction : null
     }
 
     Component {
@@ -104,6 +105,63 @@ Column {
                 })
                 stored: root.action.group
                 onEdited: value => root.changed({ type: "vtnc", verb: root.action.verb ?? "toggle", group: value })
+            }
+        }
+    }
+
+    Component {
+        id: hyprlandAction
+
+        Column {
+            id: chooser
+
+            readonly property var found: root.action.type === "hyprland" ? Keybinds.dispatch(root.action.dispatch) : null
+            readonly property string takes: found?.takes ?? ""
+
+            // 1 to 10, and whatever other number the file has.
+            function values(kind) {
+                const named = value => ({ value: value, name: value.charAt(0).toUpperCase() + value.slice(1) });
+                const list = [{ value: "", name: "Choose…" }];
+                if (kind === "direction")
+                    return list.concat(Keybinds.DIRECTIONS.map(named));
+                const numbers = Array.from({ length: 10 }, (unused, i) => i + 1);
+                const other = root.action.value;
+                if (Keybinds.takes(kind, other) && typeof other === "number" && other > 10)
+                    numbers.push(other);
+                return list.concat([named("next"), named("previous")], numbers.map(n => ({ value: n, name: "Workspace " + n })));
+            }
+
+            spacing: Theme.gap
+
+            Option {
+                width: parent.width
+                option: ({
+                    name: "What to do", type: "choice", default: "", help: chooser.found?.help ?? "",
+                    choices: [{ value: "", name: "Choose…" }]
+                        .concat(Keybinds.DISPATCHES.map(one => ({ value: one.id, name: one.name })))
+                })
+                stored: root.action.type === "hyprland" ? root.action.dispatch : undefined
+                // The value stays if the new action takes the same kind.
+                onEdited: value => root.changed(current => ({
+                    type: "hyprland", dispatch: value,
+                    value: Keybinds.dispatch(value)?.takes === chooser.takes && chooser.takes !== "" ? current.value : undefined
+                }))
+            }
+
+            // Kept apart: a new list of choices needs a new control.
+            Loader {
+                width: parent.width
+                visible: active
+                active: chooser.takes !== ""
+                sourceComponent: Option {
+                    option: ({
+                        name: chooser.takes === "direction" ? "Direction" : "Workspace", type: "choice", default: "",
+                        help: chooser.takes === "workspace" ? "Next and previous are among the workspaces that already exist." : "",
+                        choices: chooser.values(chooser.takes)
+                    })
+                    stored: root.action.value
+                    onEdited: value => root.changed({ type: "hyprland", value: value })
+                }
             }
         }
     }

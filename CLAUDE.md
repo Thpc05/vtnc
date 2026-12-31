@@ -22,8 +22,8 @@ usuário são em português.
   muda quando o arquivo muda; um atalho novo fica só na janela até ter tecla e ação. O
   `Command.qml` roda os comandos das duas partes.
 - `shell/api/`: a API, outro programa do Quickshell, sem janela, que faz o `vtnc get`, `set`,
-  `reset`, `add` e `remove` com as mesmas regras dos settings (os de atalho, em
-  `KeybindCommands.qml`). O Hyprland é com a CLI, que sabe em qual sessão está: ela lê o que
+  `reset`, `add` e `remove` com as mesmas regras dos settings (os de atalho e os de
+  `ready-keybinds`, em `KeybindCommands.qml`). O Hyprland é com a CLI, que sabe em qual sessão está: ela lê o que
   está em uso e pede para reler. Uma mudança de atalho é enviada uma só vez, para um pedido
   repetido não criar nem excluir duas vezes. Só a CLI fala com ela: abre quando precisa, recupera
   e, com o código alterado, abre de novo. O `start` a mantém aberta, o `stop` a fecha e, sem
@@ -37,7 +37,12 @@ usuário são em português.
   programa o alcança pelo link `common`: o Quickshell não importa de fora da pasta do programa.
 - `docs/`: guia e exemplo para quem cria widgets. Mude junto quando mudar o que o group
   oferece a um widget.
-- `config/`: desenho inicial das islands e os keybinds do próprio vtnc, com o nível de cada um.
+- `config/`: desenho inicial das islands, os keybinds do próprio vtnc, com o nível de cada um, e
+  os conjuntos prontos (`ready-keybinds.json`; o `needs` de um conjunto fica em uma linha só, que
+  a CLI lê).
+- As ações do Hyprland que um atalho aceita estão só na tabela `DISPATCHES` de
+  `shell/common/Keybinds.js`; a CLI, a janela e o gerador usam ela. Confira uma nova na versão
+  instalada e valide o `keybinds.lua` com `Hyprland --verify-config`.
 - `hypr/`: modelos copiados para `~/.config/hypr/vtnc/`. O `keybinds.lua` é a saída do
   gerador de `shell/common/Keybinds.js` para `config/keybinds.json`: mude os dois juntos.
 

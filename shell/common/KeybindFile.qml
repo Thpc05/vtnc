@@ -18,6 +18,9 @@ Scope {
     readonly property string hyprDirectory: directory.substring(0, directory.lastIndexOf("/")) + "/hypr/vtnc"
 
     property var project: [] // vtnc's keybinds
+    property var sets: [] // the ready-made ones: { name, title, description, needs?, binds }
+    property string setsError: ""
+    property bool setsRead: false
     property var data: ({ binds: [] }) // the last good version of the user's file
     readonly property var managed: Keybinds.merge(project, data) // what goes into keybinds.lua
     property string error: "" // broken file: nothing is written
@@ -64,6 +67,13 @@ Scope {
     FileView {
         id: initial
         path: Quickshell.shellPath("../../config/keybinds.json")
+        blockAllReads: true
+        printErrors: false
+    }
+
+    FileView {
+        id: ready
+        path: Quickshell.shellPath("../../config/ready-keybinds.json")
         blockAllReads: true
         printErrors: false
     }
@@ -128,6 +138,13 @@ Scope {
         }
         if (JSON.stringify(own) !== JSON.stringify(project))
             project = own;
+        // Ours too; it doesn't change while running. Without it, only the sets are lost.
+        if (!setsRead) {
+            setsRead = true;
+            const found = Keybinds.readySets(ready.text());
+            sets = found ?? [];
+            setsError = found ? "" : "The ready-made sets (config/ready-keybinds.json) couldn't be read.";
+        }
         readError = -1;
         file.reload();
         let text = file.text(); // only reading tells whether it exists

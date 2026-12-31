@@ -214,7 +214,8 @@ ShellRoot {
         const all = items();
         const width = Math.max(0, ...all.map(entry => entry.path.length));
         all.push({ path: "keybind", type: "the keybinds: vtnc get keybind" });
-        const wide = Math.max(width, "keybind".length);
+        all.push({ path: "ready-keybinds", type: "ready-made sets of them: vtnc get ready-keybinds" });
+        const wide = Math.max(width, "ready-keybinds".length);
         return all.map(entry => entry.type === "" ? entry.path : entry.path.padEnd(wide) + "  " + entry.type).join("\n");
     }
 
@@ -296,7 +297,7 @@ ShellRoot {
     // 1 refused, 3 failed, 4 the file needs preparing, 5 ask again in a moment.
     // Keybinds also say what Hyprland needs ("hypr").
     function answer(request) {
-        const keybind = /^keybind(\/|$)/.test(request.args[0] ?? "");
+        const keybind = /^(keybind|ready-keybinds)(\/|$)/.test(request.args[0] ?? "");
         if (!keybind && !request.prepared && needsPreparing(request.file))
             return { code: 4, out: "", err: "" };
         verb = request.verb;

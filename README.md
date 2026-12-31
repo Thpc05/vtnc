@@ -74,8 +74,9 @@ argument, checks it and writes it as it is. Linux limits an argument to 128 KB.
 A file in the old format (without `"version": 2`) is refused and left as it is.
 
 An action is `app <name>` (the name of the `.desktop` file, or the name the
-launcher shows), `vtnc open|close|toggle <group>` or `command <command>`. The
-command is one argument, so quote it: it is kept exactly as typed.
+launcher shows), `vtnc open|close|toggle <group>`, `hyprland <action> [value]` or
+`command <command>`. The command is one argument, so quote it: it is kept exactly
+as typed.
 
 A change works right away in Hyprland. Without Hyprland running, it is saved and
 works when it opens. If it is saved but Hyprland doesn't get it (its
@@ -83,6 +84,45 @@ works when it opens. If it is saved but Hyprland doesn't get it (its
 exits with 1. A key already in use is taken, with a warning; the key of the
 settings keybind is refused. For a keybind of your Hyprland config, resetting the
 description goes back to the one Hyprland has.
+
+### Actions of Hyprland
+
+```sh
+vtnc add keybind/SUPER+F hyprland fullscreen
+vtnc add keybind/SUPER+3 hyprland workspace 3
+```
+
+| Action | |
+|---|---|
+| `close`, `float`, `fullscreen`, `maximize`, `pin`, `center` | the focused window |
+| `pseudo`, `split` | in the dwindle layout; `split` only with `preserve_split` on |
+| `focus`, `move`, `swap` + `left`, `right`, `up` or `down` | move the focus, the window, or swap it |
+| `workspace`, `move-to-workspace` + a number, `next` or `previous` | go to a workspace, or take the window there; `next` and `previous` are among the workspaces that already exist |
+| `scratchpad`, `move-to-scratchpad` | the hidden workspace |
+
+For anything else, use `command` or your `custom` folder.
+
+### Ready-made sets
+
+Sets of common keybinds, added only if you ask, in the settings window
+(Keybinds, then Ready-made) or here:
+
+```sh
+vtnc get ready-keybinds                    # the sets, and whether they are added
+vtnc get ready-keybinds/workspaces         # its keys, and which are in use
+vtnc add ready-keybinds/workspaces
+vtnc remove ready-keybinds/workspaces
+```
+
+The sets are `windows`, `focus`, `move-windows`, `workspaces`, `scratchpad`,
+`volume-and-brightness` (needs `wpctl` and `brightnessctl`) and `media` (needs
+`playerctl`). Their keybinds are ordinary ones: change or remove each as you like.
+A key already used by another vtnc keybind is skipped, and `remove` keeps the ones
+you changed.
+
+**Moving your `hyprland.lua` keybinds to vtnc:** add the sets that match them. A
+vtnc keybind takes the place of yours on the same key, so `hyprland.lua` needs no
+change, and removing the set brings yours back.
 
 ## How commands are answered
 

@@ -3,13 +3,14 @@ import QtQuick.Controls.Basic
 import "common/Keybinds.js" as Keybinds
 import "common/Theme.js" as Theme
 
-// The keybinds page: the summary, a group's list or one keybind, under the warnings
-// that concern all of them. Only shows and asks: the changes go through KeybindStore.
+// The keybinds page: the summary, a group's list, the ready-made sets or one
+// keybind, under the warnings that concern all of them. Only shows and asks: the
+// changes go through KeybindStore.
 Flickable {
     id: root
 
     required property var store // the KeybindStore
-    required property string group // "": the summary
+    required property string group // "": the summary; "ready": the ready-made sets
     required property string entryId // "": a list
     required property var openable // names of the groups that commands open
     signal picked(var path) // id of the tree node
@@ -19,7 +20,7 @@ Flickable {
     property string lastId: "" // the entryId before
     readonly property string groupName: {
         const id = entry ? Keybinds.group(entry) : group;
-        return Keybinds.GROUPS.find(found => found.id === id)?.name ?? "";
+        return id === "ready" ? "Ready-made" : Keybinds.GROUPS.find(found => found.id === id)?.name ?? "";
     }
 
     // Saves what was typed and still waits for Enter. false if it was refused.
@@ -37,6 +38,11 @@ Flickable {
     function open(path) {
         if (!store.locked)
             picked(path);
+    }
+
+    function changeSet(set, remove) {
+        if (!store.locked)
+            store.changeSet(set, remove);
     }
 
     function add(type) {
@@ -91,6 +97,9 @@ Flickable {
     onGroupChanged: {
         if (entryId === "")
             contentY = 0;
+        // Which keys are in use may have changed.
+        if (group === "ready")
+            store.refreshBinds();
     }
     onEntryIdChanged: {
         // A new keybind that was saved is the same page.
@@ -184,7 +193,8 @@ Flickable {
         Loader {
             id: view
 
-            readonly property string file: root.entryId !== "" ? "KeybindDetail.qml" : "KeybindList.qml"
+            readonly property string file: root.entryId !== "" ? "KeybindDetail.qml"
+                : root.group === "ready" ? "KeybindReady.qml" : "KeybindList.qml"
 
             width: parent.width
             onFileChanged: setSource(file, { page: root })

@@ -58,8 +58,21 @@ local function spellings(mods)
     return result
 end
 
--- All unbinds before all binds: an unbind removes every bind of the key.
+-- Each action is made before its key is freed: one this Hyprland doesn't have is
+-- left out, and the key stays with whoever had it.
+local ready = {}
 for _, bind in ipairs(binds) do
+    local ok, action = pcall(bind.hypr or function()
+        return hl.dsp.exec_cmd(bind.vtnc and vtnc .. " " .. bind.vtnc or bind.command)
+    end)
+    if ok and action then
+        bind.action = action
+        table.insert(ready, bind)
+    end
+end
+
+-- All unbinds before all binds: an unbind removes every bind of the key.
+for _, bind in ipairs(ready) do
     for _, order in ipairs(orders(bind.mods)) do
         for _, mods in ipairs(spellings(order)) do
             for _, key in ipairs(synonyms[bind.key:lower()] or { bind.key }) do
@@ -74,11 +87,10 @@ end
 
 -- The binds made, so "custom" can take the key (see hyprland.lua).
 local made = {}
-for _, bind in ipairs(binds) do
+for _, bind in ipairs(ready) do
     local keys = combo(bind.mods, bind.key)
-    local command = bind.vtnc and vtnc .. " " .. bind.vtnc or bind.command
     -- The description is how the settings window recognizes vtnc's binds.
-    local handle = hl.bind(keys, hl.dsp.exec_cmd(command), {
+    local handle = hl.bind(keys, bind.action, {
         release = bind.bare,
         repeating = bind.repeating,
         locked = bind.locked,

@@ -1,0 +1,102 @@
+{
+  "sets": [
+    {
+      "name": "windows",
+      "title": "Windows",
+      "description": "Close, float, fullscreen and split windows.",
+      "binds": [
+        {"mods": ["SUPER"], "key": "Q", "action": {"type": "hyprland", "dispatch": "close"}},
+        {"mods": ["SUPER"], "key": "V", "action": {"type": "hyprland", "dispatch": "float"}},
+        {"mods": ["SUPER"], "key": "F", "action": {"type": "hyprland", "dispatch": "fullscreen"}},
+        {"mods": ["SUPER"], "key": "P", "action": {"type": "hyprland", "dispatch": "pseudo"}},
+        {"mods": ["SUPER"], "key": "J", "action": {"type": "hyprland", "dispatch": "split"}}
+      ]
+    },
+    {
+      "name": "focus",
+      "title": "Focus",
+      "description": "Move the focus with the arrows.",
+      "binds": [
+        {"mods": ["SUPER"], "key": "Left", "action": {"type": "hyprland", "dispatch": "focus", "value": "left"}},
+        {"mods": ["SUPER"], "key": "Right", "action": {"type": "hyprland", "dispatch": "focus", "value": "right"}},
+        {"mods": ["SUPER"], "key": "Up", "action": {"type": "hyprland", "dispatch": "focus", "value": "up"}},
+        {"mods": ["SUPER"], "key": "Down", "action": {"type": "hyprland", "dispatch": "focus", "value": "down"}}
+      ]
+    },
+    {
+      "name": "move-windows",
+      "title": "Move windows",
+      "description": "Move the focused window with the arrows.",
+      "binds": [
+        {"mods": ["SUPER", "SHIFT"], "key": "Left", "action": {"type": "hyprland", "dispatch": "move", "value": "left"}},
+        {"mods": ["SUPER", "SHIFT"], "key": "Right", "action": {"type": "hyprland", "dispatch": "move", "value": "right"}},
+        {"mods": ["SUPER", "SHIFT"], "key": "Up", "action": {"type": "hyprland", "dispatch": "move", "value": "up"}},
+        {"mods": ["SUPER", "SHIFT"], "key": "Down", "action": {"type": "hyprland", "dispatch": "move", "value": "down"}}
+      ]
+    },
+    {
+      "name": "workspaces",
+      "title": "Workspaces",
+      "description": "Go to workspaces 1 to 10, take a window there and scroll between them.",
+      "binds": [
+        {"mods": ["SUPER"], "key": "1", "action": {"type": "hyprland", "dispatch": "workspace", "value": 1}},
+        {"mods": ["SUPER", "SHIFT"], "key": "1", "action": {"type": "hyprland", "dispatch": "move-to-workspace", "value": 1}},
+        {"mods": ["SUPER"], "key": "2", "action": {"type": "hyprland", "dispatch": "workspace", "value": 2}},
+        {"mods": ["SUPER", "SHIFT"], "key": "2", "action": {"type": "hyprland", "dispatch": "move-to-workspace", "value": 2}},
+        {"mods": ["SUPER"], "key": "3", "action": {"type": "hyprland", "dispatch": "workspace", "value": 3}},
+        {"mods": ["SUPER", "SHIFT"], "key": "3", "action": {"type": "hyprland", "dispatch": "move-to-workspace", "value": 3}},
+        {"mods": ["SUPER"], "key": "4", "action": {"type": "hyprland", "dispatch": "workspace", "value": 4}},
+        {"mods": ["SUPER", "SHIFT"], "key": "4", "action": {"type": "hyprland", "dispatch": "move-to-workspace", "value": 4}},
+        {"mods": ["SUPER"], "key": "5", "action": {"type": "hyprland", "dispatch": "workspace", "value": 5}},
+        {"mods": ["SUPER", "SHIFT"], "key": "5", "action": {"type": "hyprland", "dispatch": "move-to-workspace", "value": 5}},
+        {"mods": ["SUPER"], "key": "6", "action": {"type": "hyprland", "dispatch": "workspace", "value": 6}},
+        {"mods": ["SUPER", "SHIFT"], "key": "6", "action": {"type": "hyprland", "dispatch": "move-to-workspace", "value": 6}},
+        {"mods": ["SUPER"], "key": "7", "action": {"type": "hyprland", "dispatch": "workspace", "value": 7}},
+        {"mods": ["SUPER", "SHIFT"], "key": "7", "action": {"type": "hyprland", "dispatch": "move-to-workspace", "value": 7}},
+        {"mods": ["SUPER"], "key": "8", "action": {"type": "hyprland", "dispatch": "workspace", "value": 8}},
+        {"mods": ["SUPER", "SHIFT"], "key": "8", "action": {"type": "hyprland", "dispatch": "move-to-workspace", "value": 8}},
+        {"mods": ["SUPER"], "key": "9", "action": {"type": "hyprland", "dispatch": "workspace", "value": 9}},
+        {"mods": ["SUPER", "SHIFT"], "key": "9", "action": {"type": "hyprland", "dispatch": "move-to-workspace", "value": 9}},
+        {"mods": ["SUPER"], "key": "0", "action": {"type": "hyprland", "dispatch": "workspace", "value": 10}},
+        {"mods": ["SUPER", "SHIFT"], "key": "0", "action": {"type": "hyprland", "dispatch": "move-to-workspace", "value": 10}},
+        {"mods": ["SUPER"], "key": "mouse_down", "action": {"type": "hyprland", "dispatch": "workspace", "value": "next"}},
+        {"mods": ["SUPER"], "key": "mouse_up", "action": {"type": "hyprland", "dispatch": "workspace", "value": "previous"}}
+      ]
+    },
+    {
+      "name": "scratchpad",
+      "title": "Scratchpad",
+      "description": "A hidden workspace to show over the others.",
+      "binds": [
+        {"mods": ["SUPER"], "key": "S", "action": {"type": "hyprland", "dispatch": "scratchpad"}},
+        {"mods": ["SUPER", "SHIFT"], "key": "S", "action": {"type": "hyprland", "dispatch": "move-to-scratchpad"}}
+      ]
+    },
+    {
+      "name": "volume-and-brightness",
+      "title": "Volume and brightness",
+      "description": "The volume, mute, microphone and brightness keys.",
+      "needs": ["wpctl", "brightnessctl"],
+      "binds": [
+        {"mods": [], "key": "XF86AudioRaiseVolume", "action": {"type": "command", "command": "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"}, "repeating": true, "locked": true},
+        {"mods": [], "key": "XF86AudioLowerVolume", "action": {"type": "command", "command": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"}, "repeating": true, "locked": true},
+        {"mods": [], "key": "XF86AudioMute", "action": {"type": "command", "command": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"}, "repeating": true, "locked": true},
+        {"mods": [], "key": "XF86AudioMicMute", "action": {"type": "command", "command": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"}, "repeating": true, "locked": true},
+        {"mods": [], "key": "XF86MonBrightnessUp", "action": {"type": "command", "command": "brightnessctl -e4 -n2 set 5%+"}, "repeating": true, "locked": true},
+        {"mods": [], "key": "XF86MonBrightnessDown", "action": {"type": "command", "command": "brightnessctl -e4 -n2 set 5%-"}, "repeating": true, "locked": true}
+      ]
+    },
+    {
+      "name": "media",
+      "title": "Media",
+      "description": "The play, pause, next and previous keys.",
+      "needs": ["playerctl"],
+      "binds": [
+        {"mods": [], "key": "XF86AudioNext", "action": {"type": "command", "command": "playerctl next"}, "locked": true},
+        {"mods": [], "key": "XF86AudioPause", "action": {"type": "command", "command": "playerctl play-pause"}, "locked": true},
+        {"mods": [], "key": "XF86AudioPlay", "action": {"type": "command", "command": "playerctl play-pause"}, "locked": true},
+        {"mods": [], "key": "XF86AudioPrev", "action": {"type": "command", "command": "playerctl previous"}, "locked": true}
+      ]
+    }
+  ]
+}

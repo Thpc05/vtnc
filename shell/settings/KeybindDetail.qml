@@ -81,12 +81,22 @@ Column {
             store.change(entryId, entryText, changes);
     }
 
-    // Changes the action; whatever unknown it has stays. Incomplete, it waits on
-    // screen for the rest.
+    // The action on screen for "wanted": what the file has only under its own type,
+    // so another type starts empty. Whatever unknown it has stays.
+    function actionOf(wanted) {
+        const stored = Object.assign({}, action);
+        if (wanted !== stored.type) {
+            for (const field of ["id", "name", "command", "directory", "terminal", "verb", "group", "dispatch", "value"])
+                delete stored[field];
+        }
+        return Object.assign(stored, wanted === type ? chosen : {}, { type: wanted });
+    }
+
+    // Changes the action. Incomplete, it waits on screen for the rest.
     function setAction(changes) {
         if (!commit())
             return;
-        const current = Object.assign({}, action, chosen);
+        const current = actionOf(changes.type ?? type);
         const next = Object.assign(current, typeof changes === "function" ? changes(current) : changes);
         if (!isDraft) {
             chosen = next;
@@ -404,19 +414,19 @@ Column {
                     active: root.level === "free"
                     sourceComponent: KeybindAction {
                         type: root.type
-                        action: Object.assign({}, root.action, root.chosen)
+                        action: root.actionOf(root.type)
                         openable: root.page.openable
                         onTypeChosen: value => {
                             root.waiting = null;
                             if (root.isDraft)
                                 root.setAction({ type: value });
                             else
-                                root.chosen = Object.assign({}, root.chosen, { type: value });
+                                root.chosen = { type: value };
                         }
                         onChanged: changes => root.setAction(changes)
                         // With the type on screen, which may not be in the file yet.
                         onTyped: (key, value) => root.typed(key === "terminal" && !root.isDraft ? { terminal: value }
-                            : { action: Object.assign({}, root.action, root.chosen, { type: root.type, [key]: value }) })
+                            : { action: Object.assign(root.actionOf(root.type), { [key]: value }) })
                         onDropped: root.waiting = null
                         onCommitted: root.commit()
                     }

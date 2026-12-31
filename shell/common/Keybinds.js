@@ -14,11 +14,71 @@ var MODS = [
 var LONE = /^(super|shift|control|alt)_[lr]$/i;
 // In the order they show up. "add": the action type of a keybind added there.
 var GROUPS = [
-    { id: "hyprland", name: "Hyprland" },
+    { id: "hyprland", name: "Hyprland", add: "hyprland" },
     { id: "vtnc", name: "vtnc", add: "vtnc" },
     { id: "apps", name: "Apps", add: "app" },
     { id: "others", name: "Others", add: "command" }
 ];
+
+// The actions of Hyprland a keybind may run: the only source of the Lua written for
+// them. "takes": the kind of value; "lua": the call, made from a checked value.
+var DIRECTIONS = ["left", "right", "up", "down"];
+var LAST_WORKSPACE = 999;
+var STEPS = { next: "\"e+1\"", previous: "\"e-1\"" }; // among the existing workspaces
+var DISPATCHES = [
+    { id: "close", name: "Close window", lua: "hl.dsp.window.close()" },
+    { id: "float", name: "Float or tile window", lua: "hl.dsp.window.float({ action = \"toggle\" })" },
+    { id: "fullscreen", name: "Fullscreen", lua: "hl.dsp.window.fullscreen({ mode = \"fullscreen\" })" },
+    { id: "maximize", name: "Maximize", lua: "hl.dsp.window.fullscreen({ mode = \"maximized\" })" },
+    { id: "pin", name: "Pin floating window", lua: "hl.dsp.window.pin()" },
+    { id: "center", name: "Center floating window", lua: "hl.dsp.window.center()" },
+    { id: "pseudo", name: "Pseudotile window", lua: "hl.dsp.window.pseudo()", help: "Only in the dwindle layout." },
+    { id: "split", name: "Toggle split direction", lua: "hl.dsp.layout(\"togglesplit\")", help: "Only in the dwindle layout, with preserve_split on." },
+    { id: "focus", name: "Move focus", takes: "direction", title: value => "Focus " + value,
+        lua: value => "hl.dsp.focus({ direction = \"" + value + "\" })" },
+    { id: "move", name: "Move window", takes: "direction", title: value => "Move window " + value,
+        lua: value => "hl.dsp.window.move({ direction = \"" + value + "\" })" },
+    { id: "swap", name: "Swap window", takes: "direction", title: value => "Swap window " + value,
+        lua: value => "hl.dsp.window.swap({ direction = \"" + value + "\" })" },
+    { id: "workspace", name: "Go to workspace", takes: "workspace",
+        title: value => typeof value === "number" ? "Workspace " + value : value === "next" ? "Next workspace" : "Previous workspace",
+        lua: value => "hl.dsp.focus({ workspace = " + (STEPS[value] ?? value) + " })" },
+    { id: "move-to-workspace", name: "Move window to workspace", takes: "workspace",
+        title: value => "Move window to " + (typeof value === "number" ? "workspace " + value : "the " + value + " workspace"),
+        lua: value => "hl.dsp.window.move({ workspace = " + (STEPS[value] ?? value) + " })" },
+    { id: "scratchpad", name: "Show or hide the scratchpad", lua: "hl.dsp.workspace.toggle_special(\"magic\")" },
+    { id: "move-to-scratchpad", name: "Move window to the scratchpad", lua: "hl.dsp.window.move({ workspace = \"special:magic\" })" }
+];
+
+function dispatch(id) {
+    return DISPATCHES.find(found => found.id === id) ?? null;
+}
+
+function takes(kind, value) {
+    if (kind === "direction")
+        return DIRECTIONS.indexOf(value) >= 0;
+    return value === "next" || value === "previous" || (Number.isInteger(value) && value >= 1 && value <= LAST_WORKSPACE);
+}
+
+// The values a kind accepts, in words.
+function accepted(kind) {
+    return kind === "direction" ? DIRECTIONS.join(", ") : "a number from 1 to " + LAST_WORKSPACE + ", next or previous";
+}
+
+// "focus left", as the commands take it: { dispatch, value } or { error }.
+function parseDispatch(text) {
+    const words = text.split(/\s+/).filter(word => word !== "");
+    const found = dispatch(words[0]);
+    if (!found)
+        return { error: "an action of Hyprland is one of: "
+            + DISPATCHES.map(one => one.id + (one.takes ? " <" + one.takes + ">" : "")).join(", ") + "." };
+    if (!found.takes)
+        return words.length === 1 ? { dispatch: found.id } : { error: "\"" + found.id + "\" takes no value." };
+    const value = found.takes === "workspace" && /^[1-9][0-9]*$/.test(words[1]) ? Number(words[1]) : words[1];
+    if (words.length !== 2 || !takes(found.takes, value))
+        return { error: "\"" + found.id + "\" takes " + accepted(found.takes) + "." };
+    return { dispatch: found.id, value: value };
+}
 
 function isObject(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -88,8 +148,8 @@ function quote(word) {
     return /^[A-Za-z0-9_@%+=:,.\/-]+$/.test(word) ? word : "'" + word.replace(/'/g, "'\\''") + "'";
 }
 
-// What the keybind runs: { vtnc: arguments } or { command }, or null if the action
-// is incomplete.
+// What the keybind runs: { vtnc: arguments }, { command } or { lua } (an action of
+// Hyprland), or null if the action is incomplete or wrong.
 function run(action) {
     if (!isObject(action))
         return null;
@@ -97,6 +157,12 @@ function run(action) {
         if (["open", "close", "toggle"].indexOf(action.verb) < 0 || !isText(action.group) || action.group.charAt(0) === "-")
             return null;
         return { vtnc: action.verb + " " + quote(action.group) };
+    }
+    if (action.type === "hyprland") {
+        const found = dispatch(action.dispatch);
+        if (!found || (found.takes && !takes(found.takes, action.value)))
+            return null;
+        return { lua: found.takes ? found.lua(action.value) : found.lua };
     }
     if (action.type === "app") {
         const command = action.command;
@@ -122,6 +188,10 @@ function describe(action) {
         return "Open " + (isText(action.name) ? action.name : action.command[0]);
     if (action.type === "command")
         return "Command: " + action.command;
+    if (action.type === "hyprland") {
+        const found = dispatch(action.dispatch);
+        return found.takes ? found.title(action.value) : found.name;
+    }
     const verb = { open: "Open", close: "Close", toggle: "Open or close" }[action.verb];
     return verb + (action.group === "settings" ? " settings" : " group " + action.group);
 }
@@ -130,7 +200,7 @@ function group(entry) {
     if (entry.level === "config")
         return entry.group;
     const type = entry.action?.type;
-    return type === "vtnc" ? "vtnc" : type === "app" ? "apps" : "others";
+    return type === "hyprland" || type === "vtnc" ? type : type === "app" ? "apps" : "others";
 }
 
 // The "needed" keybind that owns the key "found", other than "id". Or null.
@@ -239,14 +309,74 @@ function actionWords(action) {
         return ["app", action.id];
     if (action.type === "vtnc")
         return ["vtnc", action.verb, action.group];
+    if (action.type === "hyprland")
+        return ["hyprland", action.dispatch].concat(dispatch(action.dispatch)?.takes ? [String(action.value)] : []);
     return ["command", action.command];
 }
 
-// Whether "after" is "before" with only the keybind of one command changed, so the
-// window can tell its own changes from outside ones. "item" is the command's.
+// The ready-made sets in the text of config/ready-keybinds.json, or null if it
+// isn't a list of complete ones.
+function readySets(text) {
+    let sets = null;
+    try {
+        sets = JSON.parse(text).sets;
+    } catch (failure) {}
+    const complete = set => isObject(set) && [set.name, set.title, set.description].every(isText)
+        && (set.needs === undefined || (Array.isArray(set.needs) && set.needs.every(isText)))
+        && Array.isArray(set.binds) && set.binds.length > 0 && set.binds.every(bind => combo(bind) !== null && run(bind.action) !== null);
+    return Array.isArray(sets) && sets.length > 0 && sets.every(complete) ? sets : null;
+}
+
+// Where each keybind of a ready-made set stands among "entries": "present" are
+// vtnc's or the user's doing the same on its key, "exact" those of them still as the
+// set has them, "taken" others on the key, and "config" of the Hyprland config.
+function readyState(set, entries, header) {
+    return set.binds.map(bind => {
+        const does = JSON.stringify(run(bind.action));
+        const on = matches(combo(bind), entries, header);
+        const own = on.filter(entry => entry.level !== "config");
+        const present = own.filter(entry => JSON.stringify(run(entry.action)) === does);
+        return {
+            bind: bind,
+            present: present,
+            exact: present.filter(entry => entry.level === "free" && entry.action.type === bind.action.type
+                && (entry.repeating === true) === (bind.repeating === true) && (entry.locked === true) === (bind.locked === true)
+                && String(entry.description ?? "") === ""),
+            taken: present.length > 0 ? [] : own,
+            config: on.filter(entry => entry.level === "config")
+        };
+    });
+}
+
+// The user's file after adding a ready-made set, or removing it: { data, count }.
+// Adds what isn't there and has a free key; removes only what is still as the set.
+function readyChange(data, project, set, remove, header) {
+    const state = readyState(set, merge(project, data), header);
+    const next = JSON.parse(JSON.stringify(data));
+    if (remove) {
+        const gone = [].concat(...state.map(found => found.exact.map(entry => entry.id)));
+        next.binds = next.binds.filter((raw, i) => gone.indexOf("free:" + i) < 0);
+    } else {
+        for (const found of state.filter(one => one.present.length === 0 && one.taken.length === 0)) {
+            const key = combo(found.bind);
+            const raw = { mods: key.mods, key: key.key, action: Object.assign({}, found.bind.action) };
+            for (const field of ["repeating", "locked"]) {
+                if (found.bind[field] === true)
+                    raw[field] = true;
+            }
+            next.binds.push(raw);
+        }
+    }
+    return { data: next, count: Math.abs(next.binds.length - data.binds.length) };
+}
+
+// Whether "after" is "before" with only the change of one command, so the window
+// can tell its own changes from outside ones. "item" is the command's.
 function ownChange(before, after, item) {
     if (item.apply)
         return false;
+    if (item.set)
+        return JSON.stringify(after) === JSON.stringify(readyChange(before, item.project, item.set, item.remove, item.header).data);
     if (item.restore)
         return JSON.stringify(after) === JSON.stringify(JSON.parse(item.text));
     // The position of a "free" one that changes; -1: none.
@@ -395,7 +525,9 @@ function generate(list) {
             "key = " + luaString(found.key)];
         if (LONE.test(found.key))
             fields.push("bare = true");
-        fields.push(what.vtnc !== undefined ? "vtnc = " + luaString(what.vtnc) : "command = " + luaString(what.command));
+        fields.push(what.vtnc !== undefined ? "vtnc = " + luaString(what.vtnc)
+            : what.lua !== undefined ? "hypr = function() return " + what.lua + " end"
+            : "command = " + luaString(what.command));
         // A tap fires on release: there is nothing to hold.
         if (entry.repeating === true && !LONE.test(found.key))
             fields.push("repeating = true");
@@ -466,8 +598,21 @@ local function spellings(mods)
     return result
 end
 
--- All unbinds before all binds: an unbind removes every bind of the key.
+-- Each action is made before its key is freed: one this Hyprland doesn't have is
+-- left out, and the key stays with whoever had it.
+local ready = {}
 for _, bind in ipairs(binds) do
+    local ok, action = pcall(bind.hypr or function()
+        return hl.dsp.exec_cmd(bind.vtnc and vtnc .. " " .. bind.vtnc or bind.command)
+    end)
+    if ok and action then
+        bind.action = action
+        table.insert(ready, bind)
+    end
+end
+
+-- All unbinds before all binds: an unbind removes every bind of the key.
+for _, bind in ipairs(ready) do
     for _, order in ipairs(orders(bind.mods)) do
         for _, mods in ipairs(spellings(order)) do
             for _, key in ipairs(synonyms[bind.key:lower()] or { bind.key }) do
@@ -482,11 +627,10 @@ end
 
 -- The binds made, so "custom" can take the key (see hyprland.lua).
 local made = {}
-for _, bind in ipairs(binds) do
+for _, bind in ipairs(ready) do
     local keys = combo(bind.mods, bind.key)
-    local command = bind.vtnc and vtnc .. " " .. bind.vtnc or bind.command
     -- The description is how the settings window recognizes vtnc's binds.
-    local handle = hl.bind(keys, hl.dsp.exec_cmd(command), {
+    local handle = hl.bind(keys, bind.action, {
         release = bind.bare,
         repeating = bind.repeating,
         locked = bind.locked,
