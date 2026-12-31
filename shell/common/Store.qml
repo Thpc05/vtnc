@@ -3,29 +3,26 @@ import Quickshell
 import Quickshell.Io
 import "Values.js" as Values
 
-// The vtnc.json as the window and the API see it: reads, follows outside edits and writes.
+// The vtnc.json: reads, follows outside edits and writes one option. The settings
+// window only reads with it; the API, which answers "vtnc set" and "reset", writes.
 // Only changes the requested key, always on top of the file's current content.
 Scope {
     id: root
 
     required property string path
 
-    property var data: null // the last good version, with what is left to write
+    property var data: null // the last good content of the file, parsed
     property string error: "" // file missing or broken: nothing is written
-    property string saveError: ""
-    readonly property bool canUndo: error === "" && original !== "" && (pending.length > 0 || goodText !== original)
+    property string saveError: "" // why the last "save" didn't write
 
-    property string original: "" // where "undo" goes back to
-    property string goodText: "" // the last good content of the file
-    property var fileData: null // goodText already parsed
-    property var pending: [] // [{ id, anchor, widgetType, key, value, fallback }]
+    property string goodText: ""
     property bool writeFailed: false
-    // An outside edit took effect; "data" is still the previous one.
+    // A new content is about to take effect; "data" is still the previous one.
     signal replaced(var before, var after)
 
-    // Reads and writes right away: writing always starts from what is on disk, and
-    // the last one ends before the window goes away. "atomicWrites" swaps the file
-    // at once and, for a link, swaps the target and keeps the link.
+    // Reads and writes right away: writing always starts from what is on disk.
+    // "atomicWrites" swaps the file at once and, for a link, swaps the target and
+    // keeps the link.
     FileView {
         id: file
         path: root.path
@@ -53,17 +50,8 @@ Scope {
         onTriggered: root.sync()
     }
 
-    // Merges the changes of a dragged control or of typing.
-    Timer {
-        id: save
-        onTriggered: root.flush()
-    }
-
     Component.onCompleted: sync()
-    // The window closed before the time was up: writes what is left.
-    Component.onDestruction: flush()
 
-    // Reads the file. A good text different from the last can only come from outside.
     function sync() {
         file.reload();
         const text = file.text();
@@ -84,20 +72,11 @@ Scope {
         error = "";
         if (text === goodText)
             return;
-        const before = fileData;
         goodText = text;
-        original = text;
-        fileData = parsed;
         saveError = "";
-        if (before) {
-            const kept = pending.filter(patch => patch.widgetType === "" || samePlace(before, parsed, patch.anchor));
-            if (kept.length < pending.length) {
-                pending = kept;
-                saveError = "The change in progress was dropped: the group's widget list changed in the file.";
-            }
-            replaced(before, parsed);
-        }
-        refresh();
+        if (data)
+            replaced(data, parsed);
+        data = parsed;
     }
 
     // Whether the widget at "anchor" (["groups", name, "widgets", position]) is
@@ -153,70 +132,28 @@ Scope {
         return true;
     }
 
-    function refresh() {
-        if (!fileData)
-            return;
-        const next = JSON.parse(JSON.stringify(fileData));
-        for (const patch of pending)
-            apply(next, patch);
-        data = next;
-    }
-
     function value(anchor, widgetType, key) {
         const object = data ? locate(data, anchor, widgetType) : null;
         return object ? Values.read(object, key) : undefined;
     }
 
-    function patchId(anchor, key) {
-        return JSON.stringify([anchor, key]);
-    }
-
-    // "delay": 0 writes now; otherwise waits. Typing restarts the count; dragging
-    // doesn't, so the screen keeps up.
-    function set(anchor, widgetType, key, value, fallback, delay, typing) {
+    // Writes one option right away; "saveError" says why it couldn't.
+    function save(anchor, widgetType, key, value, fallback) {
         if (error !== "")
             return;
-        const id = patchId(anchor, key);
-        pending = pending.filter(patch => patch.id !== id)
-            .concat([{ id: id, anchor: anchor, widgetType: widgetType, key: key, value: value, fallback: fallback }]);
-        refresh();
-        if (delay === 0) {
-            flush();
-        } else if (typing || !save.running || delay < save.interval) {
-            save.interval = delay;
-            save.restart();
-        }
-    }
-
-    // Gives up on a change not yet written (the text became invalid).
-    function cancel(anchor, key) {
-        const id = patchId(anchor, key);
-        if (pending.some(patch => patch.id === id)) {
-            pending = pending.filter(patch => patch.id !== id);
-            refresh();
-        }
-    }
-
-    function flush() {
-        save.stop();
-        if (pending.length === 0)
-            return;
+        const before = data;
         sync();
-        const patches = pending;
-        pending = [];
         if (error !== "") {
             saveError = "The last change wasn't saved.";
-            refresh();
             return;
         }
-        const next = JSON.parse(JSON.stringify(fileData));
-        let differs = false;
-        for (const patch of patches)
-            differs = apply(next, patch) || differs;
-        if (differs)
+        if (data !== before && widgetType !== "" && !samePlace(before, data, anchor)) {
+            saveError = "The change in progress was dropped: the group's widget list changed in the file.";
+            return;
+        }
+        const next = JSON.parse(JSON.stringify(data));
+        if (apply(next, { anchor: anchor, widgetType: widgetType, key: key, value: value, fallback: fallback }))
             write(JSON.stringify(next, null, 2) + "\n", next);
-        else
-            refresh();
     }
 
     function write(text, parsed) {
@@ -227,19 +164,7 @@ Scope {
         } else {
             saveError = "";
             goodText = text;
-            fileData = parsed;
+            data = parsed;
         }
-        refresh();
-    }
-
-    function undo() {
-        save.stop();
-        pending = [];
-        // An outside edit not seen yet becomes the reference.
-        sync();
-        if (error === "" && goodText !== original)
-            write(original, JSON.parse(original));
-        else
-            refresh();
     }
 }

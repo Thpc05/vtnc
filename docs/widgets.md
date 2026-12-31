@@ -494,7 +494,8 @@ with `vtnc preview settings --page ...`, also in a narrow window
 
 | Logic (don't touch to restyle) | |
 |---|---|
-| `../common/Store.qml` | Reads and writes `vtnc.json`. |
+| `Editor.qml` | The changes: shows them at once, sends them with `vtnc set` and `reset`, "Undo all". |
+| `../common/Store.qml` | Reads `vtnc.json`. For the commands, also writes one option. |
 | `../common/Values.js` | What a valid value is. |
 | `../common/Schema.qml` | Reads the `options.json` files. |
 | `KeybindStore.qml`, `Keybinds.js` | Keybinds and the file generated for Hyprland. |

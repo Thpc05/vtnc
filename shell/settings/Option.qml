@@ -31,9 +31,9 @@ FocusScope {
     function nudge(direction) {
         const base = typeof shown === "number" ? shown : option.default;
         // A file value already out of limits isn't pulled the opposite way.
-        const low = Math.min(option.typeMin ?? option.min ?? -Infinity, base);
-        const high = Math.max(option.typeMax ?? option.max ?? Infinity, base);
-        const next = Math.max(low, Math.min(high, Number((base + direction * stepSize).toFixed(4))));
+        const limit = Values.bounds(option, base);
+        const stepped = Number((base + direction * stepSize).toFixed(4));
+        const next = Math.max(limit.min, Math.min(limit.max, option.integer ? Math.round(stepped) : stepped));
         if (next !== base)
             edited(next, 150, false);
     }
@@ -201,8 +201,11 @@ FocusScope {
                     id: slider
 
                     activeFocusOnTab: true
-                    from: root.option.min ?? 0
-                    to: root.option.max ?? 1
+                    // What the commands take, which depends on the value in use.
+                    readonly property var limit: Values.bounds(root.option, typeof root.shown === "number" ? root.shown : root.option.default)
+
+                    from: limit.min
+                    to: limit.max
                     stepSize: root.stepSize
                     onMoved: {
                         input.dirty = false;

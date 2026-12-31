@@ -6,7 +6,7 @@ import "common"
 
 // The settings window: the tree of what exists in the description and the options
 // of the chosen item. It knows no widget: everything comes from the options.json
-// files. It changes the screen only by writing vtnc.json.
+// files. It changes the screen only through vtnc.json, with "vtnc set" and "reset".
 FloatingWindow {
     id: window
 
@@ -37,17 +37,30 @@ FloatingWindow {
     // away the island options.
     readonly property var keys: keyStore.item
 
-    // Saves what was still waiting. Returns what couldn't be saved, or "".
+    readonly property bool saving: editor.busy
+
+    // Saves what is still waiting. Returns false if a keybind change was refused.
     function save() {
-        const refused = keyPage.item?.commit() === false;
-        store.flush();
+        const saved = keyPage.item?.commit() !== false;
+        editor.flush();
+        return saved;
+    }
+
+    // Before closing: saves, and from then on no failure is forgotten.
+    function finish() {
+        editor.closing = true;
+        return save();
+    }
+
+    // What couldn't be saved, or "". Only final when "saving" is over.
+    function unsaved(saved) {
         const lost = [];
         // An older failure still counts: that change never reached the file.
-        if (store.saveError !== "")
-            lost.push("vtnc.json: " + [store.saveError, store.error].filter(text => text !== "").join(" "));
+        if (editor.saveError !== "")
+            lost.push("vtnc.json: " + [editor.saveError, editor.error].filter(text => text !== "").join(" "));
         if (keys) {
             // With a broken file a refused commit doesn't set "saveError".
-            const failure = keys.saveError || (refused ? "The last change wasn't saved. " + keys.error : "") || keys.applyError;
+            const failure = keys.saveError || (!saved ? "The last change wasn't saved. " + keys.error : "") || keys.applyError;
             if (failure !== "")
                 lost.push("keybinds.json: " + failure);
         }
@@ -67,18 +80,18 @@ FloatingWindow {
 
     // The groups that commands open.
     function commandGroups() {
-        const groups = store.data?.groups ?? {};
+        const groups = editor.data?.groups ?? {};
         return Object.keys(groups).filter(name => Array.isArray(groups[name]?.widgets) && groups[name].autoOpen !== true && name !== "settings");
     }
 
-    Store {
-        id: store
+    Editor {
+        id: editor
         path: window.path
         onDataChanged: window.rebuild()
         // When in doubt about which widget it is, the page goes back to the group.
         onReplaced: (before, after) => {
             const anchor = window.index[window.current]?.node.page.anchor;
-            if (anchor?.length === 4 && !store.samePlace(before, after, anchor))
+            if (anchor?.length === 4 && !editor.samePlace(before, after, anchor))
                 window.trail = window.trail.slice(0, -1);
         }
     }
@@ -121,7 +134,7 @@ FloatingWindow {
     }
 
     function rebuild() {
-        const data = store.data;
+        const data = editor.data;
         // With vtnc.json broken from the start, only the keybinds show.
         const roots = data ? islandRoots(data) : [];
         if (keys)
@@ -233,7 +246,7 @@ FloatingWindow {
 
     function pick(id) {
         touched = true;
-        window.save(); // first: it may bring an outside edit and rebuild the index
+        window.save(); // what was typed on this page goes before leaving it
         if (index[id])
             select(index[id].ids);
     }
@@ -267,7 +280,7 @@ FloatingWindow {
             anchors.left: side.right
             anchors.right: parent.right
             height: visible ? message.implicitHeight + 16 : 0
-            visible: store.error !== "" || store.saveError !== ""
+            visible: editor.error !== "" || editor.saveError !== ""
             color: Theme.field
 
             Text {
@@ -275,8 +288,8 @@ FloatingWindow {
                 x: 14
                 y: 8
                 width: parent.width - 28
-                text: (store.error !== "" ? "The file has a problem, nothing is saved until it is fixed. " + store.error : "")
-                    + (store.error !== "" && store.saveError !== "" ? "\n" : "") + store.saveError
+                text: (editor.error !== "" ? "The file has a problem, nothing is saved until it is fixed. " + editor.error : "")
+                    + (editor.error !== "" && editor.saveError !== "" ? "\n" : "") + editor.saveError
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: Theme.error
@@ -293,7 +306,7 @@ FloatingWindow {
             anchors.top: banner.bottom
             anchors.bottom: footer.top
             page: JSON.parse(window.pageText)
-            store: store
+            editor: editor
             onPicked: id => {
                 window.pick(id);
                 treeView.forceActiveFocus();
@@ -358,10 +371,10 @@ FloatingWindow {
                 anchors.rightMargin: 10
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Undo all"
-                enabled: store.canUndo || window.keys?.canUndo === true
+                enabled: editor.canUndo || window.keys?.canUndo === true
                 onClicked: {
-                    if (store.canUndo)
-                        store.undo();
+                    if (editor.canUndo)
+                        editor.undo();
                     if (window.keys?.canUndo)
                         window.keys.undo();
                 }

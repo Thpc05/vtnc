@@ -26,6 +26,7 @@ ShellRoot {
     property string fileName: "" // the vtnc.json, for messages
     property var monitors: [] // the connected ones
     property string note: "" // what to say besides the answer
+    property bool restoring: false // "set --restore": putting back what was in the file
     property Store store: null
     property Schema schema: null
 
@@ -140,9 +141,27 @@ ShellRoot {
         return (current.stored === null ? "" : JSON.stringify(current.stored) + " ") + "(invalid)";
     }
 
+    // What was in the file before, which may be more than can be typed: anything
+    // the shell takes. Or undefined.
+    function restored(option) {
+        let value = text;
+        if (option.type === "number") {
+            value = text.trim() === "" ? undefined : Number(text);
+        } else if (option.type === "command" && text.charAt(0) === "[") {
+            try {
+                value = JSON.parse(text);
+            } catch (error) {
+            }
+        }
+        return Values.valid(option, value) ? value : undefined;
+    }
+
     // The typed value, or undefined if the option doesn't take it. What the window
-    // picks from a list is checked here; what it types, by Values.
-    function typed(option) {
+    // picks from a list is checked here; what it types, by Values. "base" is the
+    // value in use, which may already be beyond what can be typed.
+    function typed(option, base) {
+        if (restoring && ["number", "color", "text", "command"].includes(option.type))
+            return restored(option);
         switch (option.type) {
         case "boolean":
             return text === "true" ? true : text === "false" ? false : undefined;
@@ -151,7 +170,7 @@ ShellRoot {
         case "monitor": // any name: with no screen they aren't known
             return text;
         }
-        return Values.parse(option, text);
+        return Values.parse(option, text, base);
     }
 
     function accepted(option) {
@@ -178,7 +197,7 @@ ShellRoot {
 
     // Writes one option; "value" undefined takes it out of the file.
     function change(target, option, value) {
-        store.set(target.anchor, target.type, option.key, value, option.default, 0, false);
+        store.save(target.anchor, target.type, option.key, value, option.default);
         if (store.saveError !== "")
             refuse("couldn't save " + fileName + ". " + [store.saveError, store.error].filter(part => part !== "").join(" "));
         // The file may have changed in the meantime: the item gone, nothing written.
@@ -232,14 +251,16 @@ ShellRoot {
                 return name + "now follows the default (" + show(option.default) + ")";
             return name + before(current) + " -> " + show(option.default);
         }
-        const value = typed(option);
+        const value = typed(option, current.used);
         // What "get" answers is taken back, even beyond what can be typed.
         if (value === undefined && (current.invalid || text !== Values.format(current.used)))
             refuse("\"" + key + "\" " + accepted(option) + ".");
         if (option.type === "monitor")
             warnMonitor(text);
-        // With the type: the text of a list isn't the list.
-        if (value === undefined || (!current.invalid && JSON.stringify(value) === JSON.stringify(current.used)))
+        // With the type: the text of a list isn't the list. A null or an empty color
+        // in the file is replaced even by the default it stands for.
+        const written = current.stored === undefined ? option.default : current.stored;
+        if (value === undefined || (!current.invalid && JSON.stringify(value) === JSON.stringify(written)))
             return name + "already " + show(current.used);
         change(target, option, value);
         return name + before(current) + " -> " + show(value);
@@ -275,6 +296,7 @@ ShellRoot {
         item = request.args[0] ?? "";
         key = request.args[1] ?? "";
         text = request.args[2] ?? "";
+        restoring = request.restore === true;
         fileName = request.name;
         monitors = request.monitors.split(" ").filter(part => part !== "");
         note = "";

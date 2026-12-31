@@ -34,9 +34,13 @@ vtnc reset island/bar radius             # back to the default
 
 An item is written `island/<name>`, `group/<name>` or `group/<name>/<widget>`, the
 widget by its position, from 0, or by its name if the group has only one of it.
-Errors go to stderr, and the command exits with 1 (2 for wrong usage). Like the
-settings window, `set` and `reset` write the whole file again, so an alignment made
-by hand is lost.
+Errors go to stderr, and the command exits with 1 (2 for wrong usage). `set` and
+`reset` write the whole file again, so an alignment made by hand is lost.
+
+The settings window changes `vtnc.json` with these same commands. Its "Undo all"
+uses `vtnc set --restore <item> <option> <value>`, which puts back a value the
+file had even if it is beyond what can be typed, such as a corner radius of 500
+written by hand.
 
 So that commands stay light, a small process without a window answers them. vtnc
 opens it when needed, and opens it again if it crashes or hangs. It stays open

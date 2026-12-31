@@ -31,6 +31,8 @@ Verbs:
   get     show the items, the options of one, or the value of one option:
           vtnc get [item] [option]
   set     change an option: vtnc set <item> <option> <value>
+          with --restore, put back a value the file had, even one beyond what
+          can be typed: vtnc set --restore <item> <option> <value>
   reset   put an option back to its default: vtnc reset <item> <option>
   help    show this help
 
@@ -223,18 +225,59 @@ start() {
     echo "vtnc started. To see the log: quickshell log -p \"$base_dir\""
 }
 
-# Asks the settings window to save and quit. One that doesn't is ended by force.
-close_window() {
+# Ends process $1 and all it started.
+kill_tree() {
+    local children child
+    children=$(cat /proc/"$1"/task/*/children 2>/dev/null) || true
+    kill -KILL "$1" 2>/dev/null || true
+    for child in $children; do
+        kill_tree "$child"
+    done
+}
+
+# The settings window's answer to the IPC call $1, or nothing if it has none in
+# $2 seconds. A call that fails may still write to stdout and exit with 0, so
+# only what the window says is taken.
+ask_window() {
     local answer
-    # The window answers "ok" or what couldn't be saved; it closes either way.
-    answer=$(timeout 5 quickshell ipc -p "$settings_dir" call settings close 2>/dev/null) || true
-    if wait_closed "$settings_dir"; then
-        [[ -z $answer || $answer == ok ]] || echo "vtnc: $answer" >&2
-        return
+    answer=$(timeout "$2" quickshell ipc -p "$settings_dir" call settings "$1" 2>/dev/null) || return 0
+    case $answer in
+        open | closing | saving | ok | "vtnc.json: "* | "keybinds.json: "*) printf '%s\n' "$answer" ;;
+    esac
+}
+
+# Asks the settings window to save and quit, and waits for it; $1 is its answer
+# to "close", if already asked. One that doesn't answer or finish is ended by
+# force. Returns 1 if the result went elsewhere: to another command, or nowhere.
+# Never with the lock held: what the window runs to save may need it.
+close_window() {
+    local answer deadline=$((SECONDS + 15))
+    if (($#)); then
+        answer=$1
+    else
+        answer=$(ask_window close 5)
+    fi
+    if [[ $answer == closing ]]; then
+        # Another command asked first and gets the result.
+        while is_running "$settings_dir" && ((SECONDS < deadline)); do
+            sleep 0.1
+        done
+        is_running "$settings_dir" || return 1
+    fi
+    # "saving" while it runs "vtnc set"; then "ok" or what couldn't be saved.
+    while [[ $answer == saving ]] && ((SECONDS < deadline)); do
+        sleep 0.1
+        answer=$(ask_window result 5)
+    done
+    if [[ $answer != saving && $answer != closing ]] && wait_closed "$settings_dir"; then
+        [[ -n $answer ]] || return 1
+        [[ $answer == ok ]] || echo "vtnc: $answer" >&2
+        return 0
     fi
     local pid
+    # With the "vtnc set" it may be running, which could hold the lock.
     for pid in $(pids "$settings_dir"); do
-        kill -KILL "$pid" 2>/dev/null || true
+        kill_tree "$pid"
     done
     if ! wait_closed "$settings_dir"; then
         echo "vtnc: the settings window didn't close." >&2
@@ -245,13 +288,18 @@ close_window() {
 
 stop() {
     need_quickshell
-    lock
-    # The window first: it saves what was still waiting.
+    # The window first: it saves what was still waiting. Without the lock, so it
+    # is asked again if one is there once the lock is taken.
     local had_window=""
-    if is_running "$settings_dir"; then
-        close_window
-        had_window=1
-    fi
+    while :; do
+        if is_running "$settings_dir"; then
+            unlock
+            close_window || true
+            had_window=1
+        fi
+        lock
+        is_running "$settings_dir" || break
+    done
     local scope had_shell="" scoped="" output="" killed=0
     scope=$(scope_name)
     if is_running "$base_dir"; then
@@ -292,26 +340,42 @@ stop() {
 # open, close and toggle of the settings window, which doesn't need the shell.
 settings() {
     need_quickshell
-    lock
-    local verb=$1
-    if [[ $verb == toggle ]]; then
-        if is_running "$settings_dir"; then
-            verb=close
-        else
-            verb=open
-        fi
-    fi
-    if [[ $verb == close ]]; then
+    local verb=$1 state answer
+    while :; do
+        lock
         if ! is_running "$settings_dir"; then
-            echo "vtnc: the settings window isn't open." >&2
-            exit 1
+            if [[ $verb == close ]]; then
+                echo "vtnc: the settings window isn't open." >&2
+                exit 1
+            fi
+            create_description
+            convert_names
+            launch "$settings_dir" "the settings window"
+            return
         fi
-        close_window
-    elif ! is_running "$settings_dir"; then
-        create_description
-        convert_names
-        launch "$settings_dir" "the settings window"
-    fi
+        state=""
+        if [[ $verb != close ]]; then
+            state=$(ask_window state 1)
+            # It may have quit just now.
+            [[ -n $state ]] || is_running "$settings_dir" || continue
+            if [[ $state == closing ]]; then
+                # Already closing, but still saving: for the person it isn't open.
+                # Once it is gone, a new one opens.
+                verb=open
+            elif [[ $verb != toggle ]]; then
+                return 0 # already open
+            fi
+        fi
+        # Asked with the lock still held, so the next command sees it "closing".
+        answer=$(ask_window close 5)
+        unlock
+        if [[ $state == closing ]]; then
+            close_window "$answer" || true
+            continue
+        fi
+        # Another "close" got the result: for this one, the window wasn't open.
+        ! close_window "$answer" && [[ $verb == close ]] || return 0
+    done
 }
 
 # Sends open, close or toggle to this folder's running shell.
@@ -629,6 +693,7 @@ ask() {
         arguments+=,$quoted
     done
     request="{\"verb\":\"$verb\",\"args\":[${arguments#,}],\"prepared\":$prepared"
+    [[ -z $restore ]] || request+=",\"restore\":true"
     absolute "$file"
     quote "$absolute_path"
     request+=",\"file\":$quoted"
@@ -654,8 +719,12 @@ ask() {
 
 # get, set and reset.
 edit() {
-    local verb=$1
+    local verb=$1 restore=""
     shift
+    if [[ $verb == set && ${1:-} == --restore ]]; then
+        restore=1
+        shift
+    fi
     if { [[ $verb == get ]] && (($# > 2)); } || { [[ $verb == set ]] && (($# != 3)); } ||
         { [[ $verb == reset ]] && (($# != 2)); }; then
         usage >&2

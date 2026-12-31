@@ -81,17 +81,29 @@ function remove(object, key) {
     return true;
 }
 
+// The limits for a change that starts at the number "base": what can be typed,
+// widened to a value already beyond it, never past what the shell accepts.
+function bounds(option, base) {
+    return {
+        min: Math.max(option.min ?? -Infinity, Math.min(option.typeMin ?? option.min ?? -Infinity, base)),
+        max: Math.min(option.max ?? Infinity, Math.max(option.typeMax ?? option.max ?? Infinity, base))
+    };
+}
+
 // From typed text to value; undefined if it is half done, wrong or outside what
 // the window accepts ("typeMin" and "typeMax", so a typo doesn't wreck the
-// screen).
-function parse(option, text) {
+// screen). With "base", the value in use, the limits are those of "bounds".
+function parse(option, text, base) {
     let value = text;
     if (option.type === "number") {
         const pattern = option.integer ? /^-?\d+$/ : /^-?\d+([.,]\d+)?$/;
-        if (!pattern.test(text.trim()))
+        const typed = text.trim();
+        // As "format" writes a very small or very large number: "1e-7".
+        if (!pattern.test(typed) && String(Number(typed)) !== typed)
             return undefined;
-        value = Number(text.trim().replace(",", "."));
-        if (!inRange(value, option.typeMin, option.typeMax))
+        value = Number(typed.replace(",", "."));
+        const limit = typeof base === "number" ? bounds(option, base) : { min: option.typeMin, max: option.typeMax };
+        if (!inRange(value, limit.min, limit.max) || (option.integer && !Number.isInteger(value)))
             return undefined;
     } else if (text === "" && !option.optional) { // "optional": can be cleared
         return undefined;

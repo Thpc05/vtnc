@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import "common/Theme.js" as Theme
-import "common"
 
 // The right side: path, title and the item's options, in sections side by side
 // when they fit. Rebuilt only when the item changes, never when a value changes.
@@ -9,7 +8,7 @@ Flickable {
     id: root
 
     required property var page // { trail, title, anchor, widgetType, options, links, note }
-    required property Store store
+    required property Editor editor
     signal picked(string id)
 
     readonly property int margin: width < 500 ? Theme.narrowPageMargin : Theme.pageMargin
@@ -23,7 +22,8 @@ Flickable {
             const title = option.section ?? "Options";
             let section = list.find(entry => entry.title === title);
             if (!section)
-                list.push(section = { title: title, options: [] });
+                // "owner": equal options of another item must still make new controls.
+                list.push(section = { title: title, owner: [item[0], item[1]], options: [] });
             section.options.push(option);
         }
         return list;
@@ -114,7 +114,7 @@ Flickable {
             width: parent.width
             columns: root.columns
             spacing: Theme.gap
-            enabled: root.store.error === ""
+            enabled: root.editor.error === ""
 
             Repeater {
                 model: root.sections
@@ -162,14 +162,14 @@ Flickable {
 
                                 width: options.width
                                 option: modelData
-                                stored: root.store.value(root.item[0], root.item[1], modelData.key)
+                                stored: root.editor.value(root.item[0], root.item[1], modelData.key)
                                 Component.onCompleted: {
                                     anchor = root.item[0];
                                     widgetType = root.item[1];
                                 }
-                                onEdited: (value, delay, typing) => root.store.set(anchor, widgetType, option.key, value, option.default, delay, typing)
-                                onDropped: root.store.cancel(anchor, option.key)
-                                onCommitted: root.store.flush()
+                                onEdited: (value, delay, typing) => root.editor.set(anchor, widgetType, option, value, delay, typing)
+                                onDropped: root.editor.cancel(anchor, option.key)
+                                onCommitted: root.editor.flush()
                                 onActiveFocusChanged: {
                                     if (activeFocus)
                                         root.reveal(control);
