@@ -8,14 +8,21 @@ usuário são em português.
 1. Usabilidade  2. Modularidade  3. Confiabilidade  4. Estilização
 
 ## Pastas
-- `bin/vtnc`: a CLI, no formato `vtnc <verbo> <nome>`.
+- `bin/vtnc`: a CLI, no formato `vtnc <verbo> <nome>`. Também troca a base (`set base`), que pode
+  ser a nossa ou uma de fora, em `~/.config/vtnc/bases/<nome>/`, com o nome da escolhida em
+  `~/.config/vtnc/base`. `open`, `close`, `toggle` e `stop` valem para a que está aberta. A de fora é
+  testada ao abrir; a troca, e o `start` com uma de fora, rodam em um processo à parte, para não
+  morrerem com a base que fecha, com Ctrl+C ou com o terminal fechado. Entre fechar uma base e ter
+  outra aberta, nada (nem uma mensagem que não se consegue escrever) pode encerrar o comando. O nome
+  do scope vem sempre da pasta `shell/vtnc`, seja qual for a base.
 - `shell/vtnc/`: a base (islands, groups e widgets), um programa do Quickshell.
   `shell.qml` é a entrada; `preview.qml` desenha um widget.
 - `shell/vtnc/core/`: regras de island, group, morph e `manager`. Não conhece widgets.
 - `shell/vtnc/widgets/<nome>/`: um widget por pasta, com `Widget.qml`. Não controla a island.
   Os do usuário ficam em `~/.config/vtnc/widgets/`; um com o nome de um nosso é ignorado.
 - `shell/settings/`: a janela de settings, outro programa do Quickshell, com `shell.qml` e
-  `preview.qml` próprios. Monta as opções a partir dos `options.json` de `core/` e de cada
+  `preview.qml` próprios. O `OpenBase.qml` pergunta ao `vtnc get base` se a base aberta é outra,
+  para avisar. Monta as opções a partir dos `options.json` de `core/` e de cada
   widget, sem conhecer nenhum pelo nome. Lê o `vtnc.json`, mas não o escreve: o `Editor.qml`
   mostra cada mudança na hora e a manda, uma por vez, ao `vtnc set` ou `reset`. Os keybinds
   também vão por comandos (`KeybindStore.qml`: `add`, `set`, `reset` e `remove`), e a página só
@@ -35,8 +42,8 @@ usuário são em português.
   que põe um programa em um scope próprio do systemd: a CLI abre a base por ele, e o launcher os
   aplicativos, para o `vtnc stop` não os fechar. Cada
   programa o alcança pelo link `common`: o Quickshell não importa de fora da pasta do programa.
-- `docs/`: guia e exemplo para quem cria widgets. Mude junto quando mudar o que o group
-  oferece a um widget.
+- `docs/`: guia e exemplo para quem cria widgets, e o `bases.md` para quem cria uma base. Mude
+  junto quando mudar o que o group oferece a um widget ou o que o vtnc espera de uma base.
 - `config/`: desenho inicial das islands, os keybinds do próprio vtnc, com o nível de cada um, e
   os conjuntos prontos (`ready-keybinds.json`; o `needs` de um conjunto fica em uma linha só, que
   a CLI lê).

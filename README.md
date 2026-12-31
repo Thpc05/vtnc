@@ -17,6 +17,22 @@ To change a widget, write your own or restyle the settings window, see
 as `vtnc preview vtnc.clock`. The name of a widget says what it needs:
 `vtnc.launcher.mini` needs `vtnc.launcher`, which needs the base, `vtnc`.
 
+## Changing the base
+
+The base is what draws the desktop. You can write another one, in
+`~/.config/vtnc/bases/<name>/`, and switch to it:
+
+```sh
+vtnc get base               # the installed ones, and which is in use
+vtnc set base mybase        # switch now, and on every start
+vtnc reset base             # back to vtnc's
+```
+
+The keybinds, the settings window, the command line and your applications stay.
+A base that doesn't open gives the previous one back, or vtnc's on `vtnc start`.
+It runs with your permissions, like any program: read one you got from someone
+else first. See [docs/bases.md](docs/bases.md).
+
 ## Changing options
 
 Options are in the settings window (`vtnc open settings`) and in

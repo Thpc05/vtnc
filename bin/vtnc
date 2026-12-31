@@ -5,16 +5,42 @@ set -euo pipefail
 # Project folder, from the script itself (resolves symbolic links).
 root=$(readlink -f -- "${BASH_SOURCE[0]}")
 root=${root%/*/*}
-# The base, the settings window and the API: three Quickshell configs.
-base_dir="$root/shell/vtnc"
+# vtnc's base, the settings window and the API: three Quickshell configs.
+vtnc_base="$root/shell/vtnc"
 settings_dir="$root/shell/settings"
 # The API answers get, set, reset, add and remove; only this script talks to it.
 api_dir="$root/shell/api"
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/vtnc"
 config_file="$config_dir/vtnc.json"
+# Bases from outside, and the file with the name of the chosen one.
+bases_dir="$config_dir/bases"
+choice_file="$config_dir/base"
 # vtnc's widgets used to be named without "vtnc."; only these names change. With
 # "sed -z", the name may be on the line after "type".
 rename_old='s/("type"[[:space:]]*:[[:space:]]*")(clock|workspaces|launcher|osd|battery|network|sound|bluetooth)"/\1vtnc.\2"/g'
+
+# $1 as "quickshell list" shows the path of a config, in "clean": absolute and
+# without "//", "." or "..". Links stay.
+clean_path() {
+    local path=$1 part
+    local -a parts=() kept=()
+    [[ $path == /* ]] || path=$PWD/$path
+    IFS=/ read -r -d '' -a parts < <(printf '%s\0' "$path") || true
+    clean=""
+    for part in "${parts[@]}"; do
+        case $part in
+            "" | .) ;;
+            ..) ((${#kept[@]} == 0)) || unset 'kept[-1]' ;;
+            *) kept+=("$part") ;;
+        esac
+    done
+    for part in "${kept[@]}"; do
+        clean+=/$part
+    done
+}
+# Bases are known by the path of their folder.
+clean_path "$bases_dir"
+bases_dir=$clean
 
 usage() {
     cat <<'HELP'
@@ -40,6 +66,15 @@ Verbs:
   remove  remove a keybind you added: vtnc remove keybind/<name>
           or what is left of a set: vtnc remove ready-keybinds/<name>
   help    show this help
+
+The base is what draws the desktop. "vtnc" is ours; others go in
+$XDG_CONFIG_HOME/vtnc/bases/<name>/shell.qml (see docs/bases.md):
+  vtnc get base           the installed ones, and which is in use
+  vtnc set base <name>    switch now and keep the choice
+  vtnc reset base         back to "vtnc"
+One that doesn't open gives the previous one back, or "vtnc" at "vtnc start".
+open, close, toggle and stop act on the base that is open; islands, groups and
+their options are those of "vtnc".
 
 open, close and toggle also accept "settings", the settings window, with or
 without the shell running: vtnc toggle settings
@@ -125,6 +160,28 @@ unlock() {
     locked=""
 }
 
+# Held while a base is tested, which can take longer than "lock" waits. $@ go to
+# "flock".
+switching() {
+    exec 8>"${XDG_RUNTIME_DIR:-/tmp}/vtnc-switch.lock"
+    flock "$@" 8
+}
+
+# Between closing a base and having one open, nothing may end this command: not
+# a message that can't be written, to a full disk or a closed pipe. A trapped
+# signal, unlike an ignored one, is back to normal in the programs opened.
+keep_going() {
+    set +e
+    trap : PIPE
+}
+
+# Runs this script with "$@" where it can't be ended halfway: in a systemd scope
+# of its own, as the command may have been run by the shell that closes, and in a
+# session of its own, so Ctrl+C or a closed terminal don't reach it.
+detach() {
+    "$root/shell/common/open-app" setsid -f -w bash "$root/bin/vtnc" "$@" </dev/null
+}
+
 create_description() {
     if [[ ! -e $config_file && ! -L $config_file ]]; then
         mkdir -p -- "$config_dir" && cp -- "$root/config/vtnc.json" "$config_file" || {
@@ -164,12 +221,13 @@ convert_names() {
 }
 
 # The shell runs in a scope that holds what it and its widgets start, so "stop"
-# can close it all. The name comes from this folder and this display: another copy
-# of the project, or another session, has another scope. The display is the one
-# "quickshell list" filters by, so a shell it doesn't show is never closed.
+# can close it all. The name comes from vtnc's folder, whichever base is open, and
+# this display: another copy of the project, or another session, has another
+# scope. The display is the one "quickshell list" filters by, so a shell it
+# doesn't show is never closed.
 scope_name() {
     local sum
-    sum=$(printf '%s\n%s' "$base_dir" "${WAYLAND_DISPLAY:-${DISPLAY:-}}" | cksum)
+    sum=$(printf '%s\n%s' "$vtnc_base" "${WAYLAND_DISPLAY:-${DISPLAY:-}}" | cksum)
     echo "vtnc-${sum%% *}.scope"
 }
 
@@ -198,10 +256,99 @@ close_scope() {
     fi
 }
 
-# Whether the running shell is in the scope $1.
+is_base_name() {
+    local LC_ALL=C
+    [[ $1 =~ ^[a-z][a-z0-9]*$ ]]
+}
+
+# Whether $1 is a base from outside that is installed.
+is_installed() {
+    is_base_name "$1" && [[ $1 != vtnc && -f $bases_dir/$1/shell.qml ]]
+}
+
+# Whether process $1 is on this display, told as "quickshell list" does.
+on_this_display() {
+    local variable wayland="" x=""
+    { while IFS= read -r -d '' variable; do
+        case $variable in
+            WAYLAND_DISPLAY=*) wayland=${variable#*=} ;;
+            DISPLAY=*) x=${variable#*=} ;;
+        esac
+    done <"/proc/$1/environ"; } 2>/dev/null || return 1
+    [[ ${wayland:-$x} == "${WAYLAND_DISPLAY:-${DISPLAY:-}}" ]]
+}
+
+# The base open on this display, whichever is chosen and even if its folder is
+# gone: its name in "open_name", its pids in "open_pids" and, in "open_target",
+# what "quickshell ipc" and "quickshell kill" take to reach it. Returns 1 if none
+# is open.
+find_open() {
+    open_name=vtnc
+    open_target=(-p "$vtnc_base")
+    open_pids=$(pids "$vtnc_base")
+    [[ -z $open_pids ]] || return 0
+    open_name=""
+    local line name="" prefix pid
+    # By pid: "-p" doesn't take a folder that is gone.
+    quote "$bases_dir/"
+    prefix="\"config_path\": ${quoted%\"}"
+    while IFS= read -r line; do
+        case $line in
+            *'"config_path":'*)
+                name=""
+                if [[ $line == *"$prefix"*'/shell.qml",' ]]; then
+                    name=${line#*"$prefix"}
+                    name=${name%'/shell.qml",'}
+                    is_base_name "$name" || name=""
+                fi
+                ;;
+            *'"pid":'*)
+                [[ -n $name ]] || continue
+                pid=${line//[!0-9]/}
+                on_this_display "$pid" || continue
+                [[ -n $open_name ]] || open_target=(--pid "$pid")
+                open_name=$name
+                open_pids+="$pid "
+                ;;
+        esac
+    done < <(quickshell list --all --json 2>/dev/null)
+    [[ -n $open_name ]]
+}
+
+# Waits up to 5 s for the processes of "find_open" to end.
+wait_gone() {
+    local pid alive
+    for _ in {1..500}; do
+        alive=""
+        for pid in $open_pids; do
+            ! kill -0 "$pid" 2>/dev/null || alive=1
+        done
+        [[ -n $alive ]] || return 0
+        sleep 0.01
+    done
+    return 1
+}
+
+# When process $1 started, in "since": with the pid, it tells a process apart.
+started() {
+    local stat
+    since=""
+    { read -r stat <"/proc/$1/stat"; } 2>/dev/null || return 0
+    local -a field
+    # What follows the name, which is in parentheses and may have spaces.
+    read -ra field <<<"${stat##*) }" || return 0
+    since=${field[19]:-}
+}
+
+# Whether this command runs in the scope $1: it was started by the shell.
+inside() {
+    grep -qF -- "/$1" "/proc/$$/cgroup" 2>/dev/null
+}
+
+# Whether the shell found by "find_open" is in the scope $1.
 in_scope() {
     local pid
-    for pid in $(pids "$base_dir"); do
+    for pid in $open_pids; do
         grep -qF -- "/$1" "/proc/$pid/cgroup" 2>/dev/null && return 0
     done
     return 1
@@ -219,34 +366,352 @@ launch() {
     [[ -z $scope ]] || command=("$root/shell/common/open-app" --unit "$scope" "${command[@]}")
     # Quickshell also exits 0 when the QML fails to load: check afterwards.
     # "9>&-" keeps the opened program from holding the lock.
-    output=$("${command[@]}" 2>&1 9>&-) || status=$?
+    output=$("${command[@]}" 2>&1 8>&- 9>&-) || status=$?
     if ((status)) || ! is_running "$1"; then
         printf '%s\n' "$output" >&2
         echo "vtnc: couldn't open $2." >&2
         [[ -z $scope ]] || close_scope "$scope" || true
-        exit 1
+        return 1
     fi
 }
 
+# The chosen base, in "chosen": "vtnc" without the file, "" if it names none.
+read_choice() {
+    chosen=vtnc
+    [[ -e $choice_file || -L $choice_file ]] || return 0
+    chosen=""
+    [[ -f $choice_file ]] || return 0
+    { read -r chosen <"$choice_file"; } 2>/dev/null || true
+    is_base_name "$chosen" || chosen=""
+}
+
+# Writes the choice $1 to a new file, in "choice_new", that "commit_choice" puts
+# in place: never a half-written one, and a link stays a link.
+prepare_choice() {
+    choice_new=""
+    mkdir -p -- "$config_dir" 2>/dev/null &&
+        choice_target=$(readlink -f -- "$choice_file") &&
+        { [[ ! -e $choice_target ]] || [[ -f $choice_target && -w $choice_target ]]; } &&
+        choice_new=$(mktemp -- "$choice_target.XXXXXX" 2>/dev/null) &&
+        printf '%s\n' "$1" >"$choice_new" &&
+        chmod 644 -- "$choice_new" && return
+    [[ -z $choice_new ]] || rm -f -- "$choice_new"
+    echo "vtnc: couldn't save $choice_file." >&2
+    exit 1
+}
+
+commit_choice() {
+    mv -fT -- "$choice_new" "$choice_target" && return
+    rm -f -- "$choice_new"
+    echo "vtnc: couldn't save $choice_file." >&2
+    exit 1
+}
+
+# Whether the Quickshell of pid $1 has the three commands vtnc sends, each one
+# taking a group and answering with text. None is called.
+has_commands() {
+    timeout -k 1 1 quickshell ipc --pid "$1" show 2>/dev/null | awk '
+        /^target / { target = $2 }
+        target == "vtnc" && /^  function (open|close|toggle)\([^:()]+: string\): string$/ {
+            split($2, name, "("); seen[name[1]] = 1
+        }
+        END { exit !(seen["open"] && seen["close"] && seen["toggle"]) }'
+}
+
+# The time in milliseconds.
+now() {
+    local micro=${EPOCHREALTIME//[!0-9]/}
+    echo "${micro%???}"
+}
+
+# Opens the base from outside $1, in the scope $2, and tests it: it has to load,
+# have the commands and stay open for 2 s. If it fails, nothing of it is left
+# open, "problem" says why and its messages are written to stderr.
+try_base() {
+    local folder=$bases_dir/$1 scope=$2 output pid="" status=0 deadline messages
+    problem=""
+    if ! is_installed "$1"; then
+        problem="it isn't installed"
+        return 1
+    fi
+    # To a file: a base that never finishes loading would hold a pipe open. The
+    # time limit is for one like that.
+    # Without one, the base is still tested: only its messages are lost.
+    output=$(mktemp) || output=""
+    VTNC_OPEN_APP="$root/shell/common/open-app" timeout -k 1 10 "$root/shell/common/open-app" --unit "$scope" \
+        quickshell -p "$folder" --no-duplicate --daemonize --no-color \
+        >"${output:-/dev/null}" 2>&1 8>&- 9>&- || status=$?
+    pid=$(pids "$folder")
+    pid=${pid%%$'\n'*}
+    if ((status)) || [[ -z $pid ]]; then
+        problem="it didn't load"
+    else
+        deadline=$(($(now) + 5000))
+        until has_commands "$pid"; do
+            if ! kill -0 "$pid" 2>/dev/null; then
+                problem="it closed right after opening"
+                break
+            fi
+            if (($(now) >= deadline)); then
+                problem="it doesn't answer \"open\", \"close\" and \"toggle\" on the \"vtnc\" IPC target"
+                break
+            fi
+            sleep 0.1
+        done
+        if [[ -z $problem ]]; then
+            sleep 2
+            kill -0 "$pid" 2>/dev/null || problem="it closed right after opening"
+        fi
+    fi
+    if [[ -z $problem ]]; then
+        rm -f -- "$output"
+        return
+    fi
+    # What the base said; after it loaded, only its log has it.
+    messages=$(<"${output:-/dev/null}")
+    [[ -z $pid ]] || messages=$(quickshell log -p "$folder" --newest --no-color 2>/dev/null) || true
+    messages=$(log_messages "$messages")
+    [[ -n $messages || -n $pid ]] || messages=$(<"${output:-/dev/null}")
+    [[ -z $messages ]] || printf '%s\n' "$messages" >&2
+    rm -f -- "$output"
+    close_scope "$scope" || true
+    # Without systemd, or if it didn't close.
+    for pid in $(pids "$folder"); do
+        kill -KILL "$pid" 2>/dev/null || true
+    done
+    return 1
+}
+
+# A warning on the screen, for when there is no terminal to read one.
+notify() {
+    [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] ||
+        timeout -k 1 2 hyprctl notify 0 15000 0 "$1" >/dev/null 2>&1 || true
+}
+
+# With $1, in the copy that "detach" runs to test a base from outside.
 start() {
     need_quickshell
+    read_choice
+    if [[ -z ${1:-} ]] && is_installed "$chosen"; then
+        detach __start
+        return
+    fi
+    [[ $chosen == vtnc ]] || keep_going
     lock
-    if is_running "$base_dir"; then
+    if find_open; then
         echo "vtnc is already running."
         return
     fi
+    [[ $chosen == vtnc ]] || switching -x
     create_description
     convert_names
-    local scope status=0
+    local scope status=0 folder=""
     scope=$(scope_name)
     # What a shell that crashed left behind. systemd also refuses two scopes with
     # the same name.
     close_scope "$scope" || status=$?
     ((status != 3)) || exit 1
-    launch "$base_dir" "the shell" "$scope"
+    if [[ -z $chosen ]]; then
+        echo "vtnc: $choice_file doesn't name a base; opening \"vtnc\" instead." >&2
+        notify "vtnc: the file of the chosen base is wrong, so \"vtnc\" is open. Run: vtnc get base"
+    elif [[ $chosen != vtnc ]]; then
+        if try_base "$chosen" "$scope"; then
+            folder=$bases_dir/$chosen
+        else
+            echo "vtnc: couldn't open the base \"$chosen\": $problem. Opening \"vtnc\" instead; your choice is kept." >&2
+            notify "vtnc: the base \"$chosen\" couldn't open, so \"vtnc\" is open. To see why: vtnc set base $chosen"
+        fi
+    fi
+    if [[ -z $folder ]]; then
+        folder=$vtnc_base
+        launch "$folder" "the shell" "$scope" || exit 1
+    fi
+    find_open || true
     in_scope "$scope" || warn_no_scope
     keep_api
-    echo "vtnc started. To see the log: quickshell log -p \"$base_dir\""
+    # With a base from outside, a message that can't be written isn't a failure.
+    echo "vtnc started. To see the log: quickshell log -p \"$folder\"" || [[ $chosen != vtnc ]]
+}
+
+# Closes the open base and everything it started, or what a shell that crashed
+# left behind. "had_shell": one was open; "scoped": it was in its scope;
+# "scope_status": what "close_scope" returned. Returns 1 if the shell stayed.
+close_shell() {
+    local scope output="" killed=0 pid since
+    local -A first=()
+    had_shell="" scoped="" scope_status=0
+    scope=$(scope_name)
+    if find_open; then
+        had_shell=1
+        for pid in $open_pids; do
+            started "$pid"
+            first[$pid]=$since
+        done
+        # Asked now: the scope goes away with the last program in it.
+        ! in_scope "$scope" || scoped=1
+        # A shell that hangs never answers, hence the time limit.
+        output=$(timeout -k 1 5 quickshell kill "${open_target[@]}" 2>&1 9>&-) || killed=$?
+        ((killed)) || wait_gone || true
+    fi
+    # Then everything it started. This also ends a shell that didn't close.
+    close_scope "$scope" || scope_status=$?
+    # Without the scope, a frozen shell is still there: end it, if it is the same
+    # process.
+    for pid in ${had_shell:+$open_pids}; do
+        started "$pid"
+        [[ -z $since || $since != "${first[$pid]}" ]] || kill -KILL "$pid" 2>/dev/null || true
+    done
+    if [[ -n $had_shell ]] && ! wait_gone; then
+        if ((killed)); then
+            [[ -z $output ]] || printf '%s\n' "$output" >&2
+            echo "vtnc: couldn't close the shell." >&2
+        else
+            echo "vtnc: the shell didn't close." >&2
+        fi
+        return 1
+    fi
+}
+
+# Opens base $1 in the scope $2; one from outside is tested.
+open_base() {
+    if [[ $1 == vtnc ]]; then
+        problem="it didn't load"
+        launch "$vtnc_base" "the shell" "$2"
+    else
+        try_base "$1" "$2"
+    fi
+}
+
+# "set base" and "reset base", run by "set_base" apart from the shell.
+switch_base() {
+    local name=$1 previous scope
+    need_quickshell
+    trap : PIPE
+    scope=$(scope_name)
+    lock
+    # From a terminal outside the session, or with the shell closed: only saved.
+    if [[ -z ${WAYLAND_DISPLAY:-} ]] || ! find_open; then
+        prepare_choice "$name"
+        commit_choice
+        echo "Base set to \"$name\"; it opens at the next \"vtnc start\"." || true
+        return
+    fi
+    previous=$open_name
+    if [[ $previous == "$name" ]]; then
+        prepare_choice "$name"
+        commit_choice
+        echo "The base \"$name\" is already in use." || true
+        return
+    fi
+    if inside "$scope"; then
+        echo "vtnc: couldn't leave the shell's systemd scope; run this command in a terminal." >&2
+        exit 1
+    fi
+    # Before closing: nothing that fails here may leave you without a shell.
+    create_description
+    convert_names
+    prepare_choice "$name"
+    switching -x
+    keep_going
+    if ! close_shell; then
+        rm -f -- "$choice_new"
+        exit 1
+    fi
+    if open_base "$name" "$scope"; then
+        find_open
+        in_scope "$scope" || warn_no_scope
+        commit_choice
+        keep_api
+        echo "Base changed from \"$previous\" to \"$name\"."
+        return 0
+    fi
+    rm -f -- "$choice_new"
+    echo "vtnc: couldn't open the base \"$name\": $problem." >&2
+    if ! open_base "$previous" "$scope"; then
+        if [[ $previous == vtnc ]] || ! open_base vtnc "$scope"; then
+            echo "vtnc: no base could be opened. Try: vtnc start" >&2
+            exit 1
+        fi
+        previous=vtnc
+    fi
+    find_open
+    in_scope "$scope" || warn_no_scope
+    keep_api
+    echo "vtnc: \"$previous\" is open again; your choice didn't change." >&2
+    exit 1
+}
+
+# The installed bases, a line each.
+base_names() {
+    local folder name
+    echo vtnc
+    for folder in "$bases_dir"/*/; do
+        name=${folder%/}
+        name=${name##*/}
+        ! is_installed "$name" || echo "$name"
+    done
+}
+
+# "set base": checks the name here, and switches apart from the shell.
+set_base() {
+    local name=$1
+    if [[ $name != vtnc ]] && ! is_installed "$name"; then
+        echo "vtnc: there is no base \"$name\". Bases: $(base_names | paste -sd ' ')" >&2
+        exit 1
+    fi
+    need_quickshell
+    detach __switch "$name"
+}
+
+get_base() {
+    local folder name mark
+    need_quickshell
+    for folder in "$bases_dir"/*/; do
+        [[ -d $folder ]] || continue
+        folder=${folder%/}
+        name=${folder##*/}
+        if [[ $name == vtnc ]]; then
+            echo "vtnc: $folder is ignored: the name is vtnc's own." >&2
+        elif ! is_base_name "$name"; then
+            echo "vtnc: $folder is ignored: a base's name is lowercase letters and digits, starting with a letter." >&2
+        elif [[ ! -f $folder/shell.qml ]]; then
+            echo "vtnc: $folder is ignored: it has no shell.qml." >&2
+        fi
+    done
+    read_choice
+    find_open || true
+    if [[ -z $chosen ]]; then
+        echo "vtnc: $choice_file doesn't name a base." >&2
+    elif [[ $chosen != vtnc ]] && ! is_installed "$chosen"; then
+        echo "vtnc: the chosen base \"$chosen\" isn't installed." >&2
+    fi
+    # The settings window looks for "(in use".
+    while IFS= read -r name; do
+        mark=""
+        if [[ $name == "$open_name" ]]; then
+            mark="  (in use)"
+            [[ $name == vtnc ]] || is_installed "$name" || mark="  (in use, not installed)"
+        elif [[ $name == "$chosen" ]]; then
+            mark="  (chosen)"
+            [[ -z $open_name ]] || mark="  (chosen, not open)"
+            [[ $name == vtnc ]] || is_installed "$name" || mark="  (chosen, not installed)"
+        fi
+        echo "$name$mark"
+    done < <({ base_names; printf '%s\n' "$chosen" "$open_name"; } | awk 'NF && !seen[$0]++')
+}
+
+# get, set and reset of the base.
+base_command() {
+    if [[ $1 == get ]] && (($# == 2)); then
+        get_base
+    elif [[ $1 == set ]] && (($# == 3)) && [[ $2 == base ]]; then
+        set_base "$3"
+    elif [[ $1 == reset ]] && (($# == 2)); then
+        set_base vtnc
+    else
+        usage >&2
+        exit 2
+    fi
 }
 
 # Ends process $1 and all it started.
@@ -312,6 +777,12 @@ close_window() {
 
 stop() {
     need_quickshell
+    # A base being changed: give up before closing anything.
+    switching -w 10 || {
+        echo "vtnc: another command is still running." >&2
+        exit 1
+    }
+    exec 8>&-
     # The window first: it saves what was still waiting. Without the lock, so it
     # is asked again if one is there once the lock is taken.
     local had_window=""
@@ -324,29 +795,9 @@ stop() {
         lock
         is_running "$settings_dir" || break
     done
-    local scope had_shell="" scoped="" output="" killed=0
-    scope=$(scope_name)
-    if is_running "$base_dir"; then
-        had_shell=1
-        # Asked now: the scope goes away with the last program in it.
-        ! in_scope "$scope" || scoped=1
-        # A shell that hangs never answers, hence the time limit.
-        output=$(timeout -k 1 5 quickshell kill -p "$base_dir" 2>&1 9>&-) || killed=$?
-        ((killed)) || wait_closed "$base_dir" || true
-    fi
-    # Then everything it started, or what a shell that crashed left behind. This
-    # also ends a shell that didn't close.
-    local status=0
-    close_scope "$scope" || status=$?
-    if [[ -n $had_shell ]] && ! wait_closed "$base_dir"; then
-        if ((killed)); then
-            [[ -z $output ]] || printf '%s\n' "$output" >&2
-            echo "vtnc: couldn't close the shell." >&2
-        else
-            echo "vtnc: the shell didn't close." >&2
-        fi
-        exit 1
-    fi
+    local had_shell scoped scope_status
+    close_shell || exit 1
+    local status=$scope_status
     # The API last.
     local had_api=""
     ! close_api || had_api=1
@@ -374,7 +825,10 @@ settings() {
             fi
             create_description
             convert_names
-            launch "$settings_dir" "the settings window"
+            # Run by the shell, it would close along with it on a change of base.
+            local scope=""
+            ! inside "$(scope_name)" || scope=app-vtnc-settings-$$.scope
+            launch "$settings_dir" "the settings window" "$scope" || exit 1
             return
         fi
         state=""
@@ -402,15 +856,15 @@ settings() {
     done
 }
 
-# Sends open, close or toggle to this folder's running shell.
+# Sends open, close or toggle to the base that is open.
 send() {
     need_quickshell
-    if ! is_running "$base_dir"; then
+    if ! find_open; then
         echo "vtnc: the shell isn't running. Start it with: vtnc start" >&2
         exit 1
     fi
     # The shell answers "ok" or the error message.
-    if ! output=$(quickshell ipc -p "$base_dir" call vtnc "$1" "$2") || [[ -z $output ]]; then
+    if ! output=$(quickshell ipc "${open_target[@]}" call vtnc "$1" "$2") || [[ -z $output ]]; then
         echo "vtnc: couldn't talk to the shell." >&2
         exit 1
     fi
@@ -527,7 +981,7 @@ tree_changed() {
 # Whether the code the API may have loaded changed.
 api_outdated() {
     local folder
-    for folder in "$api_dir" "$root/shell/common" "$base_dir/core" "$base_dir/widgets" "$widgets_dir"; do
+    for folder in "$api_dir" "$root/shell/common" "$vtnc_base/core" "$vtnc_base/widgets" "$widgets_dir"; do
         ! tree_changed "$folder" 4 || return 0
     done
     return 1
@@ -536,12 +990,15 @@ api_outdated() {
 # One "list" of every Quickshell, whatever its display (the API has none): the
 # pids of this folder's API in "api_pids", and "shell_on" if its shell runs. The
 # whole path is compared, so another copy of the project is never taken for it.
+# A base from outside counts as the shell too.
 find_running() {
-    local line api base of_api=""
+    local line api base outside of_api=""
     quote "$api_dir/shell.qml"
     api="\"config_path\": $quoted,"
-    quote "$base_dir/shell.qml"
+    quote "$vtnc_base/shell.qml"
     base="\"config_path\": $quoted,"
+    quote "$bases_dir/"
+    outside="\"config_path\": ${quoted%\"}"
     api_pids=""
     shell_on=""
     while IFS= read -r line; do
@@ -549,7 +1006,7 @@ find_running() {
             *"$api") of_api=1 ;;
             *'"config_path":'*)
                 of_api=""
-                [[ $line != *"$base" ]] || shell_on=1
+                [[ $line != *"$base" && $line != *"$outside"*'/shell.qml",' ]] || shell_on=1
                 ;;
             *'"pid":'*) [[ -z $of_api ]] || api_pids+="${line//[!0-9]/} " ;;
         esac
@@ -1061,7 +1518,7 @@ preview() {
         theme=(QT_QPA_PLATFORMTHEME=gtk3 GSETTINGS_BACKEND=keyfile)
     fi
 
-    local status entry=$base_dir/preview.qml
+    local status entry=$vtnc_base/preview.qml
     [[ $name != settings ]] || entry=$settings_dir/preview.qml
     while true; do
         local session=(-u DISPLAY)
@@ -1103,7 +1560,7 @@ preview() {
 # The pieces of this base that are installed, vtnc's and the user's.
 widget_names() {
     local folder name
-    for folder in "$base_dir"/widgets/*/ "$config_dir"/widgets/*/; do
+    for folder in "$vtnc_base"/widgets/*/ "$config_dir"/widgets/*/; do
         name=$(basename -- "$folder")
         if [[ $name =~ ^vtnc(\.[a-z0-9]+)+$ && -e ${folder}Widget.qml ]]; then
             echo "$name"
@@ -1136,11 +1593,12 @@ case "${1:-}" in
         preview "$@"
         ;;
     get | set | reset)
-        if [[ $1 != get && (${2:-} == ready-keybinds || ${2:-} == ready-keybinds/*) ]]; then
+        if [[ ${2:-} == base || (${2:-} == --restore && ${3:-} == base) ]]; then
+            base_command "$@"
+        elif [[ $1 != get && (${2:-} == ready-keybinds || ${2:-} == ready-keybinds/*) ]]; then
             usage >&2
             exit 2
-        fi
-        if [[ ${2:-} == keybind || ${2:-} == keybind/* || ${2:-} == ready-keybinds || ${2:-} == ready-keybinds/* ]] ||
+        elif [[ ${2:-} == keybind || ${2:-} == keybind/* || ${2:-} == ready-keybinds || ${2:-} == ready-keybinds/* ]] ||
             [[ $1 == set && ${2:-} == --restore && ${3:-} == keybind ]]; then
             keybinds "$@"
         else
@@ -1161,6 +1619,9 @@ case "${1:-}" in
                 ;;
         esac
         ;;
+    # Only "detach" runs these.
+    __switch) switch_base "$2" ;;
+    __start) start detached ;;
     help) usage ;;
     *)
         usage >&2

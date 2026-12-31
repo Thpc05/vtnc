@@ -12,6 +12,8 @@ FloatingWindow {
     id: window
 
     required property string path // the vtnc.json
+    property string otherBase: "" // the open base, when it isn't "vtnc"
+    signal focused
 
     title: "vtnc — settings"
     color: Theme.background
@@ -284,6 +286,11 @@ FloatingWindow {
         objectName: "scene" // what "vtnc preview settings" takes the picture of
         anchors.fill: parent
 
+        Window.onActiveChanged: {
+            if (Window.active)
+                window.focused();
+        }
+
         Rectangle {
             id: side
 
@@ -308,23 +315,42 @@ FloatingWindow {
 
             anchors.left: side.right
             anchors.right: parent.right
-            height: visible ? message.implicitHeight + 16 : 0
-            visible: message.text !== ""
+            height: visible ? lines.implicitHeight + 16 : 0
+            visible: message.text !== "" || notice.text !== ""
             color: Theme.field
 
-            Text {
-                id: message
+            Column {
+                id: lines
+
                 x: 14
                 y: 8
                 width: parent.width - 28
-                text: [editor.error !== "" ? "The file has a problem, nothing is saved until it is fixed. " + editor.error : "",
-                    // Why a keybind change wasn't made shows on its page, when open.
-                    editor.saveError, keyPage.active ? "" : window.keys?.failure ?? "", window.keys?.discarded ?? ""]
-                    .filter(line => line !== "").join("\n")
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: Theme.error
-                font.pixelSize: Theme.noteSize
+
+                Text {
+                    id: message
+                    width: parent.width
+                    visible: text !== ""
+                    text: [editor.error !== "" ? "The file has a problem, nothing is saved until it is fixed. " + editor.error : "",
+                        // Why a keybind change wasn't made shows on its page, when open.
+                        editor.saveError, keyPage.active ? "" : window.keys?.failure ?? "", window.keys?.discarded ?? ""]
+                        .filter(line => line !== "").join("\n")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: Theme.error
+                    font.pixelSize: Theme.noteSize
+                }
+
+                // Not an error: the islands and groups on screen aren't these.
+                Text {
+                    id: notice
+                    width: parent.width
+                    visible: text !== ""
+                    text: keyPage.active || window.otherBase === "" ? "" : "The base in use is \"" + window.otherBase + "\". The islands and groups here are those of \"vtnc\"."
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: Theme.dim
+                    font.pixelSize: Theme.noteSize
+                }
             }
         }
 

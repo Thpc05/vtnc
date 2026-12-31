@@ -215,6 +215,7 @@ ShellRoot {
         const width = Math.max(0, ...all.map(entry => entry.path.length));
         all.push({ path: "keybind", type: "the keybinds: vtnc get keybind" });
         all.push({ path: "ready-keybinds", type: "ready-made sets of them: vtnc get ready-keybinds" });
+        all.push({ path: "base", type: "what draws the desktop: vtnc get base" });
         const wide = Math.max(width, "ready-keybinds".length);
         return all.map(entry => entry.type === "" ? entry.path : entry.path.padEnd(wide) + "  " + entry.type).join("\n");
     }

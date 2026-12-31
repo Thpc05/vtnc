@@ -51,11 +51,19 @@ ShellRoot {
         id: window
 
         path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/vtnc/vtnc.json"
+        otherBase: openBase.other
+        onFocused: openBase.check()
         onSavingChanged: root.end()
         onClosed: {
             root.leave();
             root.end();
         }
+    }
+
+    // Not in the preview, which draws only your files.
+    OpenBase {
+        id: openBase
+        path: window.path.substring(0, window.path.lastIndexOf("/")) + "/base"
     }
 
     // Nothing here waits for a command: an answer goes out at once.
